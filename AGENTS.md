@@ -6,11 +6,6 @@ Human = Katte; only he merges, deploys, and approves PRs.
 ## Domain language
 `GLOSSARY.md` is the glossary. Use those exact terms; never the "Avoid" synonyms.
 
-## Knowledge Base (vault): out of date, read-only
-The markdown vault (path is machine-specific) has not been maintained since
-mid-October 2026 and is marked [OUT OF DATE]. Do not rely on it; this repo
-(`docs/`, this file) is the source of truth. Never write to it.
-
 ## Where it runs
 Production is Cloudflare only: static pages from `npm run build` (`out/`), the
 Worker in `workers/`, and the D1 database `bokli`. The laptop server was retired
