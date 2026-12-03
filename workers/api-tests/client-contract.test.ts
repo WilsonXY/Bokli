@@ -1,4 +1,4 @@
-import { env } from "cloudflare:test";
+import { env, fetchMock } from "cloudflare:test";
 import { afterEach, expect, it, vi } from "vitest";
 import worker from "../index";
 import { jwks } from "./jwt-fixtures";
@@ -10,7 +10,7 @@ const origin = "https://synthetic.invalid";
 type Fixture = Awaited<ReturnType<typeof writeFixture>>;
 // The Worker shares this global: its own requests (Access keys) must still reach the real fetch.
 const realFetch = globalThis.fetch;
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); fetchMock.assertNoPendingInterceptors(); fetchMock.deactivate(); });
 
 interface PageOptions { lose?: (request: Request) => boolean; storage?: Map<string, string>; signedIn?: () => string }
 /**
@@ -71,7 +71,14 @@ it("saves and reads every page through the browser client", async () => {
   expect((await admin.cloudRead("sheets", `?date=${daily.date}`)).data).toBeNull();
 });
 
-it("a save whose reply was lost is checked with the server after a reload and stored once", async () => {
+it("a save whose reply was lost is checked with the server and stored once", async () => {
+  const fx = await writeFixture();
+  const page = await openPage(fx, fx.mom, { lose: (r) => r.method === "POST" });
+  expect(await page.save("expense.add", expense)).toMatchObject({ saved: true, result: { expense: { amountSen: 1200 } } });
+  expect((await records()).operating_expenses).toMatchObject([{ amount_sen: "1200" }]);
+});
+
+it("a save whose outcome stayed unknown is checked with the server after a reload and stored once", async () => {
   const fx = await writeFixture();
   const storage = new Map<string, string>();
   // Lose the add's reply and the client's own status check: the outcome is unknown.
