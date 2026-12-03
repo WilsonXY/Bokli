@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import type { ApiErrorCode } from "./cloud-contract";
 
 export type Language = "zh" | "en";
 
@@ -380,8 +381,9 @@ export function apiErrorPayloadFrom(err: unknown): ApiErrorPayload {
  * This record is the ONLY place a server error code becomes a user-facing
  * string. `notFound` and `futureDate` have no dedicated i18n case, so they
  * intentionally land on the generic save error rather than inventing one.
+ * `null`: no message of its own yet; the prose fallback below decides.
  */
-export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap> = {
+export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap | null> = {
   unauthorized: "unauthorizedError",
   identityChanged: "unauthorizedError",
   forbidden: "forbiddenError",
@@ -396,7 +398,20 @@ export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap> = {
   futureDate: "saveError",
   sheetChanged: "sheetChangedError",
   saveError: "saveError",
-};
+  closeChanged: null,
+  identityUnavailable: null,
+  invalidConfiguration: null,
+  invalidIdentity: null,
+  invalidQuery: null,
+  invalidRecord: null,
+  legacyReceiptUnscoped: null,
+  maintenance: null,
+  moneyRange: null,
+  mutationNotSupported: null,
+  operationConflict: null,
+  readUnavailable: null,
+  unknownIdentity: null,
+} satisfies Record<ApiErrorCode | "unauthorized" | "network", keyof TranslationMap | null>;
 
 /**
  * Translates an API error for display.

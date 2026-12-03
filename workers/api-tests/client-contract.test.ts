@@ -1,0 +1,83 @@
+import { env } from "cloudflare:test";
+import { afterEach, expect, it, vi } from "vitest";
+import worker from "../index";
+import { jwks } from "./jwt-fixtures";
+import { close, daily, expense, records, writeFixture } from "./write-fixtures";
+
+// The screens' real save client against the real Worker. The stub adds only what
+// the browser and Cloudflare Access add; every other header must come from the client.
+const origin = "https://synthetic.invalid";
+type Fixture = Awaited<ReturnType<typeof writeFixture>>;
+// The Worker shares this global: its own requests (Access keys) must still reach the real fetch.
+const realFetch = globalThis.fetch;
+afterEach(() => void vi.unstubAllGlobals());
+
+/** A fresh page load signed in as `identity`; `lose` drops the reply to matching requests after the Worker ran them. */
+async function openPage(fx: Fixture, identity: string, lose: (request: Request) => boolean = () => false) {
+  vi.resetModules();
+  const storage = new Map<string, string>();
+  vi.stubGlobal("window", { localStorage: {
+    getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k),
+  } });
+  vi.stubGlobal("location", new URL(origin));
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(typeof input === "string" ? new URL(input, origin) : input, init);
+    if (new URL(request.url).origin !== origin) return realFetch(request);
+    const headers = new Headers(request.headers);
+    headers.set("Cf-Access-Jwt-Assertion", identity);
+    headers.set("Sec-Fetch-Site", "same-origin");
+    if (request.method !== "GET") headers.set("Origin", origin);
+    jwks([fx.key]);
+    const reply = await worker.fetch(new Request(request, { headers }), env);
+    if (lose(request)) throw new TypeError("Failed to fetch");
+    return reply;
+  });
+  return import("@/lib/cloud-client");
+}
+
+async function saved<T>(outcome: Promise<{ saved: true; result: T } | { saved: false; error: unknown }>): Promise<T> {
+  const reply = await outcome;
+  if (!reply.saved) throw new Error(`refused: ${JSON.stringify(reply.error)}`);
+  return reply.result;
+}
+
+it("saves and reads every page through the browser client", async () => {
+  const fx = await writeFixture();
+  const mom = await openPage(fx, fx.mom);
+  expect((await mom.cloudIdentity()).id).toBe(1);
+
+  const sheet = (await saved(mom.save("sheet.save", daily))).sheet;
+  expect(sheet).toMatchObject({ date: daily.date, cashSen: 1200, tngSen: 300 });
+  expect((await mom.cloudRead("sheets", `?date=${daily.date}`)).data?.costLines).toMatchObject([{ category: "gas", amountSen: 250 }]);
+
+  const added = (await saved(mom.save("expense.add", expense))).expense;
+  expect((await mom.cloudRead("expenses", "?month=2026-01")).expenses.map((e) => e.id)).toEqual([added.id]);
+  await saved(mom.save("expense.delete", { ids: [added.id] }));
+  expect((await mom.cloudRead("expenses", "?month=2026-01")).expenses).toEqual([]);
+
+  await saved(mom.save("month.close", close));
+  expect((await mom.cloudRead("close", "?month=2026-01")).closeRecord).toMatchObject({ month: "2026-01", reopenedAt: null });
+  expect((await mom.cloudRead("dashboard", "?month=2026-01")).tiles.find((t) => t.month === "2026-01")).toMatchObject({ status: "closed" });
+  expect((await mom.cloudRead("history")).map((h) => h.month)).toEqual(["2026-01"]);
+
+  const admin = await openPage(fx, fx.admin);
+  await saved(admin.save("month.reopen", { month: "2026-01", reason: "Fix a typo" }));
+  const current = (await admin.cloudRead("sheets", `?date=${daily.date}`)).data!.sheet;
+  await saved(admin.save("sheet.delete", { date: daily.date, id: current.id, updatedAt: current.updatedAt }));
+  expect((await admin.cloudRead("sheets", `?date=${daily.date}`)).data).toBeNull();
+});
+
+it("a save whose reply was lost is checked with the server and stored once", async () => {
+  const fx = await writeFixture();
+  // Lose the add's reply and the client's own status check: the outcome is unknown.
+  let lossy = true;
+  const mom = await openPage(fx, fx.mom, (r) => lossy && (r.method === "POST" || r.url.includes("operations/status")));
+  const first = await mom.save("expense.add", expense);
+  expect(first).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect((await records()).operating_expenses).toMatchObject([{ amount_sen: "1200" }]);
+
+  lossy = false;
+  const again = await mom.save("expense.add", expense);
+  expect(again.saved).toBe(true);
+  expect((await records()).operating_expenses).toMatchObject([{ amount_sen: "1200" }]);
+});
