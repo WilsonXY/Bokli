@@ -46,10 +46,11 @@ jobs:
           [[ "$CF_ACCESS_CLIENT_ID" =~ ^[A-Za-z0-9_-]+\.access$ && -n "$CF_ACCESS_CLIENT_SECRET" ]] ||
             { echo "::error::Set the CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET secrets (docs/runbook-cloud.md)"; exit 1; }
           # A header file keeps the secret off curl's command line; it is gone before npm ci runs.
-          printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers"
-          reply=$(curl -sS --max-time 10 -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
+          trap 'rm -f "$RUNNER_TEMP/access-headers"' EXIT
+          (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
+          reply=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
           rm "$RUNNER_TEMP/access-headers"
-          jq -e '.status == "ok" or .code == "forbidden"' <<<"$reply" > /dev/null 2>&1 ||
+          jq -e '.status == "ok" or .code == "forbidden"' <<<"${reply% (HTTP *}" > /dev/null 2>&1 ||
             { echo "::error::Cloudflare Access did not pass the health token to the Worker (docs/runbook-cloud.md). Reply: ${reply:0:300}"; exit 1; }
           # CI's latest run on main for this commit (a later scheduled or manual run counts) must have
           # passed as a whole, with every job below in it.
@@ -106,7 +107,8 @@ jobs:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers"
+          trap 'rm -f "$RUNNER_TEMP/access-headers"' EXIT
+          (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
           for _ in $(seq 12); do
             got=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
             [ "$(jq -r 'select(.status == "ok") | .version' <<<"${got% (HTTP *}" 2>/dev/null)" = "$TAG" ] && { echo "Live: $got"; exit 0; }
