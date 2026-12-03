@@ -1,0 +1,195 @@
+// Bookkeeping rules, called through runOperation on local D1. Ported from the retired SQLite service tests.
+import { env } from "cloudflare:test";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { adminActor, operationFixture } from "./write-fixtures";
+
+const day = (date: string, costLines: unknown[] = [], cashSen = 1000, tngSen = 500) => ({date,cashSen,tngSen,costLines});
+const line = (category: string, amountSen: unknown, note: unknown = null) => ({category,amountSen,note});
+const count = async (table: string) => env.BOKLI_DB.prepare(`SELECT count(*) AS n FROM ${table}`).first("n");
+afterEach(() => { vi.useRealTimers(); });
+
+describe("Daily Sheet save", () => {
+  it("uses the Kuala Lumpur date: today saves, tomorrow is futureDate", async () => {
+    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-01-01T16:30:00Z")); // 00:30 on 2 Jan in KL
+    const f = await operationFixture();
+    expect((await f.run("sheet.save", day("2026-01-02"))).status).toBe(201);
+    await expect(f.run("sheet.save", day("2026-01-03"))).rejects.toMatchObject({status:400,code:"futureDate"});
+  });
+
+  it.each([["2026-13-01"],["2026-02-30"],["20260101"],[42]])("rejects the invalid date %j", async date => {
+    const f = await operationFixture();
+    await expect(f.run("sheet.save", day(date as string))).rejects.toMatchObject({status:400,code:"saveError"});
+  });
+
+  it("checks Cost Lines: category, note on other, positive safe integer sen", async () => {
+    const f = await operationFixture();
+    const refused = async (costLines: unknown[], code: string) =>
+      expect(f.run("sheet.save", day("2026-01-02", costLines))).rejects.toMatchObject({status:400,code});
+    await refused([line("snacks",100)], "saveError");
+    await refused([line("other",100,"   ")], "otherNoteRequired");
+    await refused([line("gas",0)], "invalidAmount");
+    await refused([line("gas",-1)], "invalidAmount");
+    await refused([line("gas",1.5)], "invalidAmount");
+    await refused([line("gas",Number.MAX_SAFE_INTEGER+1)], "invalidAmount");
+    await refused([line("gas",100,5)], "saveError");
+    expect(await count("daily_sheets")).toBe(0);
+  });
+
+  it("allows zero revenue and refuses negative revenue", async () => {
+    const f = await operationFixture();
+    expect((await f.run("sheet.save", day("2026-01-02", [], 0, 0))).body.totalRevenueSen).toBe(0);
+    await expect(f.run("sheet.save", day("2026-01-02", [], -5, 0))).rejects.toMatchObject({status:400,code:"invalidAmount"});
+  });
+
+  it("merges Cost Lines with the same category and note, blank notes counting as none", async () => {
+    const f = await operationFixture();
+    const {body} = await f.run("sheet.save", day("2026-01-02", [line("gas",100,null),line("gas",150,"  "),line("gas",7,"tank"),line("restock",40)]));
+    expect(body.costLines.map((l: {category:string;amountSen:number;note:string|null}) => [l.category,l.amountSen,l.note]))
+      .toEqual([["gas",250,null],["gas",7,"tank"],["restock",40,null]]);
+    expect(body).toMatchObject({totalCostSen:297,totalRevenueSen:1500,grossProfitSen:1203});
+  });
+
+  it("replaces the whole sheet and keeps revenue that a save leaves out", async () => {
+    const f = await operationFixture();
+    await f.run("sheet.save", day("2026-01-02", [line("gas",100)]));
+    const {body} = await f.run("sheet.save", {date:"2026-01-02",tngSen:50,costLines:[line("restock",30)]});
+    expect(body.sheet).toMatchObject({cashSen:1000,tngSen:50});
+    expect(body.costLines).toHaveLength(1);
+    expect(await count("daily_sheets")).toBe(1);
+  });
+});
+
+describe("Daily Sheet delete", () => {
+  it("is notFound for a missing sheet and monthClosed in a closed month", async () => {
+    const f = await operationFixture();
+    await expect(f.run("sheet.delete", {date:"2026-01-02",id:"1",updatedAt:"x"})).rejects.toMatchObject({status:404,code:"notFound"});
+    const {body} = await f.run("sheet.save", day("2026-01-02", [line("gas",100)]));
+    await f.run("month.close", {month:"2026-01",cashOnHandSen:1400,tngOnHandSen:0,note:null});
+    await expect(f.run("sheet.delete", {date:"2026-01-02",id:String(body.sheet.id),updatedAt:body.sheet.updatedAt}))
+      .rejects.toMatchObject({status:409,code:"monthClosed"});
+    expect(await count("cost_lines")).toBe(1);
+  });
+
+  it("refuses a malformed id or missing updatedAt", async () => {
+    const f = await operationFixture();
+    await expect(f.run("sheet.delete", {date:"2026-01-02",id:"0",updatedAt:"x"})).rejects.toMatchObject({status:400});
+    await expect(f.run("sheet.delete", {date:"2026-01-02",id:"1",updatedAt:null})).rejects.toMatchObject({status:400});
+  });
+});
+
+describe("Month Close", () => {
+  async function january() {
+    const f = await operationFixture();
+    await f.run("sheet.save", day("2026-01-01", [line("gas",300)], 1000, 500));
+    await f.run("expense.add", {month:"2026-01",type:"rental",amountSen:200,note:null});
+    return f;
+  }
+
+  it("snapshots revenue, Daily Costs, Gross, Operating Expenses and Net in sen", async () => {
+    const f = await january();
+    const {status,body} = await f.run("month.close", {month:"2026-01",cashOnHandSen:1000,tngOnHandSen:0,note:null});
+    expect(status).toBe(201);
+    expect(body.close).toMatchObject({month:"2026-01",revenueSen:1500,dailyCostSen:300,grossSen:1200,operatingSen:200,netSen:1000,cashOnHandSen:1000,tngOnHandSen:0,reopenedAt:null});
+    expect(body).toMatchObject({balanced:true,expectedSen:1000,actualSen:1000,differenceSen:0});
+    expect(body.warning).toBeUndefined();
+  });
+
+  it("needs a note when Reconciliation doesn't balance, then only warns", async () => {
+    const f = await january();
+    await expect(f.run("month.close", {month:"2026-01",cashOnHandSen:900,tngOnHandSen:0,note:"  "}))
+      .rejects.toMatchObject({status:400,code:"varianceNoteRequired"});
+    expect(await count("month_closes")).toBe(0);
+    expect(await count("month_close_events")).toBe(0);
+    const {body} = await f.run("month.close", {month:"2026-01",cashOnHandSen:900,tngOnHandSen:0,note:" short 1 RM "});
+    expect(body).toMatchObject({balanced:false,differenceSen:-100,close:{note:"short 1 RM"}});
+    expect(body.warning).toMatch(/mismatch/);
+  });
+
+  it("refuses a second close, a bad month and a future month", async () => {
+    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-02-10T04:00:00Z"));
+    const f = await january();
+    await f.run("month.close", {month:"2026-01",cashOnHandSen:1000,tngOnHandSen:0,note:null});
+    await expect(f.run("month.close", {month:"2026-01",cashOnHandSen:1000,tngOnHandSen:0,note:null})).rejects.toMatchObject({status:409,code:"monthClosed"});
+    await expect(f.run("month.close", {month:"2026-1",cashOnHandSen:0,tngOnHandSen:0,note:null})).rejects.toMatchObject({status:400,code:"saveError"});
+    await expect(f.run("month.close", {month:"2026-03",cashOnHandSen:0,tngOnHandSen:0,note:null,confirmEmpty:true})).rejects.toMatchObject({status:400,code:"futureDate"});
+  });
+
+  it("closes a month with no Daily Sheets only when confirmed, as all zeros", async () => {
+    const f = await operationFixture();
+    await expect(f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:null})).rejects.toMatchObject({status:400,code:"saveError"});
+    expect(await count("month_closes")).toBe(0);
+    const {body} = await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:null,confirmEmpty:true});
+    expect(body.close).toMatchObject({revenueSen:0,dailyCostSen:0,grossSen:0,operatingSen:0,netSen:0});
+  });
+
+  it("reopens only with a reason, only a closed month, and lets edits through again", async () => {
+    const f = await january();
+    await expect(f.run("month.reopen", {month:"2026-01",reason:"x"}, adminActor)).rejects.toMatchObject({status:404,code:"notFound"});
+    await f.run("month.close", {month:"2026-01",cashOnHandSen:1000,tngOnHandSen:0,note:null});
+    await expect(f.run("sheet.save", day("2026-01-05"))).rejects.toMatchObject({status:409,code:"monthClosed"});
+    await expect(f.run("expense.add", {month:"2026-01",type:"wages",amountSen:1,note:null})).rejects.toMatchObject({status:409,code:"monthClosed"});
+    await expect(f.run("month.reopen", {month:"2026-01",reason:"  "}, adminActor)).rejects.toMatchObject({status:400,code:"reopenReasonRequired"});
+    await expect(f.run("month.reopen", {month:"2026-01"}, adminActor)).rejects.toMatchObject({status:400,code:"reopenReasonRequired"});
+    const {body} = await f.run("month.reopen", {month:"2026-01",reason:" recount "}, adminActor);
+    expect(body.close).toMatchObject({reopenReason:"recount"});
+    expect(body.close.reopenedAt).toEqual(expect.any(String));
+    await expect(f.run("month.reopen", {month:"2026-01",reason:"again"}, adminActor)).rejects.toMatchObject({status:400,code:"saveError"});
+    expect((await f.run("sheet.save", day("2026-01-05"))).status).toBe(201);
+    expect(await env.BOKLI_DB.prepare("SELECT group_concat(action) AS a FROM (SELECT action FROM month_close_events ORDER BY id)").first("a")).toBe("close,reopen");
+  });
+});
+
+describe("Operating Expense add", () => {
+  it("checks month, type, note on other and amount", async () => {
+    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-02-10T04:00:00Z"));
+    const f = await operationFixture();
+    const refused = async (input: Record<string,unknown>, code: string) =>
+      expect(f.run("expense.add", {month:"2026-01",type:"rental",amountSen:100,note:null,...input})).rejects.toMatchObject({status:400,code});
+    await refused({month:"2026-1"}, "saveError");
+    await refused({month:"2026-03"}, "saveError");
+    await refused({type:"petrol"}, "saveError");
+    await refused({type:"other",note:" "}, "otherNoteRequired");
+    await refused({amountSen:-1}, "invalidAmount");
+    await refused({amountSen:1.5}, "invalidAmount");
+    await refused({note:7}, "saveError");
+    expect((await f.run("expense.add", {month:"2026-02",type:"rental",amountSen:0,note:null})).status).toBe(201);
+    expect(await count("operating_expenses")).toBe(1);
+  });
+
+  it("uses the Kuala Lumpur month for the future-month check", async () => {
+    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-01-31T16:30:00Z")); // 00:30 on 1 Feb in KL
+    const f = await operationFixture();
+    expect((await f.run("expense.add", {month:"2026-02",type:"rental",amountSen:1,note:null})).status).toBe(201);
+  });
+
+  it("merges into the row with the same month, type and note, blank notes counting as none", async () => {
+    const f = await operationFixture();
+    const first = await f.run("expense.add", {month:"2026-01",type:"utilities",amountSen:100,note:null});
+    const merged = await f.run("expense.add", {month:"2026-01",type:"utilities",amountSen:50,note:"  "});
+    expect(merged).toMatchObject({status:200,body:{merged:true,expense:{id:first.body.expense.id,amountSen:150}}});
+    await f.run("expense.add", {month:"2026-01",type:"utilities",amountSen:5,note:"water"});
+    await f.run("expense.add", {month:"2026-01",type:"wages",amountSen:5,note:"water"});
+    expect(await count("operating_expenses")).toBe(3);
+  });
+});
+
+describe("Operating Expense delete", () => {
+  it("deletes the given rows, counts only what existed, and refuses bad ids", async () => {
+    const f = await operationFixture();
+    const a = await f.run("expense.add", {month:"2026-01",type:"rental",amountSen:1,note:null});
+    const b = await f.run("expense.add", {month:"2026-01",type:"wages",amountSen:1,note:null});
+    expect((await f.run("expense.delete", {ids:[a.body.expense.id,b.body.expense.id,999]})).body).toEqual({deleted:2});
+    await expect(f.run("expense.delete", {ids:[]})).rejects.toMatchObject({status:400,code:"saveError"});
+    await expect(f.run("expense.delete", {ids:["abc"]})).rejects.toMatchObject({status:400,code:"saveError"});
+    await expect(f.run("expense.delete", {})).rejects.toMatchObject({status:400,code:"saveError"});
+  });
+
+  it("refuses rows in a closed month and deletes them after a reopen", async () => {
+    const f = await operationFixture();
+    const {body} = await f.run("expense.add", {month:"2026-01",type:"rental",amountSen:1,note:null});
+    await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:"x",confirmEmpty:true});
+    await expect(f.run("expense.delete", {ids:[body.expense.id]})).rejects.toMatchObject({status:409,code:"monthClosed"});
+    await f.run("month.reopen", {month:"2026-01",reason:"fix"}, adminActor);
+    expect((await f.run("expense.delete", {ids:[body.expense.id]})).body).toEqual({deleted:1});
+  });
+});
