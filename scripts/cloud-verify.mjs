@@ -61,7 +61,7 @@ const shot = async (name, target = page) => {
 };
 try {
   await flow({ page, shot, openAs });
-  if (problems.length) throw new Error(problems.join("\n"));
+  if (problems.length) throw new Error(problems.splice(0).join("\n"));
   ok = true;
 } catch (err) {
   console.error("FAIL:", err?.stack || err);
