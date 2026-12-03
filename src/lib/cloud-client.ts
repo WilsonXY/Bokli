@@ -47,14 +47,19 @@ const routes = Object.fromEntries(
 // stored twice; changed input is a new save with a new key. Unconfirmed saves are
 // kept in browser storage for a day (one entry per key, so tabs and reloads
 // don't erase each other's), and a reused key is checked with the server first.
+// Saves that replace a record (a Daily Sheet's date, a Month Close's month) keep
+// only the newest unconfirmed save per record: an older one must not answer for
+// a later save of the same figures.
 // Built for one tab at a time: two tabs share the storage without coordination.
-// Known limit: when unsure, a stored key is reused (never double count). If
+// Known limits: when unsure, a stored key is reused (never double count). If
 // storage cleanup fails after an OK reply, one genuine identical repeat save
-// within a day can be taken as a replay.
-export interface PendingSave { operation: CloudOperation; input: string; key: string; createdAt: number; reported?: boolean }
-export const PENDING_SAVES_KEY = "bokli.pendingSaves";
+// within a day can be taken as a replay. A change made on another device
+// between the two saves (an Admin reopening the month) is not seen: the save
+// reports success, and the refreshed page shows the real state.
+interface PendingSave { operation: CloudOperation; input: string; key: string; createdAt: number; reported?: boolean }
+const PENDING_SAVES_KEY = "bokli.pendingSaves";
 const LEGACY_EXPENSE_KEY = "bokli.pendingExpenseAdds";
-export const PENDING_SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const PENDING_SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 let unstored: PendingSave[] = []; // only when browser storage failed
 const settled = new Set<string>();
 
@@ -106,6 +111,14 @@ function store(entries: PendingSave[]) {
     unstored = entries;
   }
 }
+/** The record a save replaces, or null for saves that add (Operating Expenses). */
+function record(operation: CloudOperation, input: string): string | null {
+  const { date, month } = JSON.parse(input) as { date?: string; month?: string };
+  if (operation === "sheet.save" || operation === "sheet.delete") return `sheet ${date}`;
+  if (operation === "month.close" || operation === "month.reopen") return `month ${month}`;
+  return null;
+}
+
 function settle(key: string) {
   settled.add(key);
   store(load());
@@ -152,7 +165,11 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
         return { saved: true, result: status.result as Saves[O]["result"] };
       }
     } else {
-      store([...entries, { operation, input: body, key, createdAt: now }]);
+      const replaced = record(operation, body);
+      store([
+        ...entries.filter((e) => replaced === null || record(e.operation, e.input) !== replaced),
+        { operation, input: body, key, createdAt: now },
+      ]);
     }
 
     const url = new URL(`${CLOUD_API_PREFIX}/${page}`, location.origin);
@@ -175,24 +192,28 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
 
 /**
  * Saves of this kind left unconfirmed by an earlier page or another tab: asks the
- * server once about each. `notSaved` lists each one only once; its key stays
- * stored so saving the same input again still can't count twice.
+ * server once about each. Once the screen has shown the answer it calls
+ * `shown()`: saved ones are forgotten, and each not-saved one is listed only
+ * once (its key stays stored, so saving the same input again can't count twice).
  */
-export async function checkUnconfirmed<O extends CloudOperation>(operation: O): Promise<{ saved: SaveInput<O>[]; notSaved: SaveInput<O>[] }> {
+export async function checkUnconfirmed<O extends CloudOperation>(
+  operation: O,
+): Promise<{ saved: SaveInput<O>[]; notSaved: SaveInput<O>[]; shown: () => void }> {
+  const found = { saved: [] as SaveInput<O>[], notSaved: [] as SaveInput<O>[], shown: () => {} };
   const entries = load().filter((e) => e.operation === operation);
-  const found = { saved: [] as SaveInput<O>[], notSaved: [] as SaveInput<O>[] };
   if (!entries.length) return found;
   const actor = await cloudIdentity().then((i) => String(i.id), () => null);
   if (!actor) return found;
   const answers = await Promise.all(entries.map((e) => lookup(operation, e.key, actor)));
-  entries.forEach((e, i) => {
-    if (answers[i]?.saved === true) {
-      settle(e.key);
-      found.saved.push(JSON.parse(e.input));
-    } else if (answers[i]?.saved === false && !e.reported) {
-      store(load().map((x) => (x.key === e.key ? { ...x, reported: true } : x)));
-      found.notSaved.push(JSON.parse(e.input));
-    }
-  });
-  return found;
+  const saved = entries.filter((_, i) => answers[i]?.saved === true);
+  const notSaved = entries.filter((e, i) => answers[i]?.saved === false && !e.reported);
+  return {
+    saved: saved.map((e) => JSON.parse(e.input)),
+    notSaved: notSaved.map((e) => JSON.parse(e.input)),
+    shown: () => {
+      for (const e of saved) settle(e.key);
+      const reported = new Set(notSaved.map((e) => e.key));
+      store(load().map((e) => (reported.has(e.key) ? { ...e, reported: true } : e)));
+    },
+  };
 }

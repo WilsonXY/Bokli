@@ -493,7 +493,7 @@ export function DailySheetForm({
       startTransition(() => {
         refresh();
       });
-    } catch (err) {
+    } catch (err) { // save() never throws; this is a local failure after the reply
       setErrorMessage(translateApiError(apiErrorPayloadFrom(err), t));
     } finally {
       dispatch({ type: "saveEnded" });
@@ -545,7 +545,7 @@ export function DailySheetForm({
       startTransition(() => {
         refresh();
       });
-    } catch (err) {
+    } catch (err) { // save() never throws; this is a local failure after the reply
       setDeleteSheetError(translateApiError(apiErrorPayloadFrom(err), t));
     } finally {
       mutationInFlightRef.current = null;

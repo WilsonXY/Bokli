@@ -125,12 +125,15 @@ it("tells the Expenses screen once which unconfirmed adds went through", async (
     (r) => Response.json(r.url.includes(rentalKey!) ? { saved: true, status: 201, result: {} } : { saved: false }),
     (r) => Response.json(r.url.includes(rentalKey!) ? { saved: true, status: 201, result: {} } : { saved: false }),
   );
-  expect(await checkUnconfirmed("expense.add")).toEqual({ saved: [rental], notSaved: [wages] });
+  const answer = await checkUnconfirmed("expense.add");
+  expect(answer).toMatchObject({ saved: [rental], notSaved: [wages] });
+  expect(pending()).toHaveLength(2); // nothing changes until the screen has shown it
+  answer.shown();
   expect(pending()).toMatchObject([{ key: wagesKey, reported: true }]); // kept: re-adding still can't count twice
 
   replies.push(() => Response.json({ saved: false }));
-  expect(await checkUnconfirmed("expense.add")).toEqual({ saved: [], notSaved: [] }); // not repeated
-  expect(await checkUnconfirmed("sheet.save")).toEqual({ saved: [], notSaved: [] });
+  expect(await checkUnconfirmed("expense.add")).toMatchObject({ saved: [], notSaved: [] }); // not repeated
+  expect(await checkUnconfirmed("sheet.save")).toMatchObject({ saved: [], notSaved: [] });
 });
 
 it("picks up adds the Expenses screen stored before this module", async () => {
@@ -172,4 +175,24 @@ it("still reuses a key within the page when browser storage is blocked", async (
   replies.push(() => Response.json({ saved: false }), () => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   expect((await save("sheet.save", sheet(100))).saved).toBe(true);
   expect(sent[3]).toMatchObject({ method: "POST", key: sent[0].key });
+});
+
+it("never lets an older unconfirmed save answer for a later save of the same record", async () => {
+  const { save } = await page();
+  replies.push(lost, lost); // A: stored by the server, reply lost
+  await save("sheet.save", sheet(100));
+  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 })); // B
+  await save("sheet.save", sheet(150));
+  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 })); // A again
+  expect((await save("sheet.save", sheet(100))).saved).toBe(true);
+  expect(sent[3]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" }); // sent, not answered by A's key
+  expect(sent[3].key).not.toBe(sent[0].key);
+});
+
+it("keeps every unconfirmed Operating Expense add: each one adds", async () => {
+  const { save } = await page();
+  replies.push(lost, lost, lost, lost);
+  await save("expense.add", { month: "2026-05", type: "rental", amountSen: 5000 });
+  await save("expense.add", { month: "2026-05", type: "wages", amountSen: 7000 });
+  expect(pending()).toHaveLength(2);
 });

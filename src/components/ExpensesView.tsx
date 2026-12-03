@@ -233,8 +233,10 @@ export function ExpensesView({
     const describe = ({ type, amountSen }: { type: string; amountSen: number }) =>
       `${getCategoryLabel(type)} ${formatMyr(BigInt(amountSen))}`;
 
-    checkUnconfirmed("expense.add").then(({ saved, notSaved }) => {
+    checkUnconfirmed("expense.add").then(({ saved, notSaved, shown }) => {
+      // Not shown: the next page load asks again.
       if (cancelled || addAttemptedRef.current) return;
+      shown();
       if (saved.length > 0) {
         // No auto-hide: this answers "did my last Save count?".
         clearSuccessTimer();
