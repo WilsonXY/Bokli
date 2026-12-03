@@ -15,7 +15,7 @@ it("measures statements and parameters on actual local Worker/D1 reads at 10x Co
   await env.BOKLI_DB.batch(inserts);
   const key=await signingKey();const jwt=await token(key);
   const evidence=[];
-  for(const [path,statements] of [["identity",1],["dashboard?month=2026-01",4],["expenses?month=2026-01",3],["close?month=2026-01",2],["history",2],["sheets?date=2026-01-01",2],["sheets?date=2026-01-31",2],["dashboard",4],["expenses",3],["close",2]] as const){
+  for(const [path,statements] of [["identity",1],["dashboard?month=2026-01",4],["expenses?month=2026-01",4],["close?month=2026-01",3],["history",2],["sheets?date=2026-01-01",2],["sheets?date=2026-01-31",2],["dashboard",4],["expenses",4],["close",3]] as const){
     const measured=instrument(env.BOKLI_DB);
     jwks([key]);
     const response=await worker.fetch(new Request(`https://synthetic.invalid/api/cloud-v1/${path}`,{headers:{"Cf-Access-Jwt-Assertion":jwt}}),{...env,BOKLI_DB:measured.binding});

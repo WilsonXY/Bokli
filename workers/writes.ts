@@ -1,9 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
+import { monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
 import type { D1Database } from "@cloudflare/workers-types";
 import { ApiError, normalizeEmail, type CloudIdentity, type WorkerEnv } from "./auth";
 import { getTodayInKualaLumpur } from "../src/lib/datetime";
-import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
+import { isValidDateStr, isValidMonthStr, sumSen, subSen, evaluateReconciliation } from "../src/lib/money";
 import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES } from "../src/lib/vocab";
 import { groupCostLines, CostLineAmountOverflowError } from "../src/lib/cost-line-group";
 import { parseJsonBody, parsePositiveId } from "../src/lib/parse";
@@ -122,15 +123,6 @@ const expenseJson = sql`json_object('id',e.id,'month',e.month,'type',e.type,'amo
 const closeJson = sql`json_object('id',c.id,'month',c.month,'revenueSen',c.revenue_sen,'dailyCostSen',c.daily_cost_sen,'grossSen',c.gross_sen,
   'operatingSen',c.operating_sen,'netSen',c.net_sen,'cashOnHandSen',c.cash_on_hand_sen,'tngOnHandSen',c.tng_on_hand_sen,
   'note',c.note,'closedAt',c.closed_at,'reopenedAt',c.reopened_at,'reopenReason',c.reopen_reason)`;
-function previewQuery(businessMonth: string) {
-  return sql`SELECT
-    (SELECT CAST(COALESCE(SUM(cash_sen),0) AS TEXT) FROM daily_sheets WHERE date LIKE ${businessMonth+"-%"}) AS cash,
-    (SELECT CAST(COALESCE(SUM(tng_sen),0) AS TEXT) FROM daily_sheets WHERE date LIKE ${businessMonth+"-%"}) AS tng,
-    (SELECT CAST(COALESCE(SUM(l.amount_sen),0) AS TEXT) FROM cost_lines l JOIN daily_sheets s ON s.id=l.daily_sheet_id WHERE s.date LIKE ${businessMonth+"-%"}) AS cost,
-    (SELECT CAST(COALESCE(SUM(amount_sen),0) AS TEXT) FROM operating_expenses WHERE month=${businessMonth}) AS operating,
-    (SELECT CAST(COUNT(*) AS TEXT) FROM daily_sheets WHERE date LIKE ${businessMonth+"-%"}) AS sheetCount`;
-}
-interface Preview { cash:string;tng:string;cost:string;operating:string;sheetCount:string }
 const guardErrors: Record<string,[number,string]> = {
   BOKLI_MONTH_LOCKED:[409,"monthClosed"], BOKLI_MAINTENANCE:[503,"maintenance"], BOKLI_FORBIDDEN:[403,"forbidden"], BOKLI_MONEY_RANGE:[422,"moneyRange"],
   BOKLI_NOT_FOUND:[404,"notFound"], BOKLI_SHEET_CHANGED:[409,"sheetChanged"], BOKLI_LEGACY_SCOPE:[409,"legacyReceiptUnscoped"],
@@ -295,10 +287,8 @@ const closeMonth: Run = async (db, {identity, email}, key, body) => {
   const [receipt] = await db.all<Receipt>(receiptQuery(identity,"month.close",key));
   if (receipt) return result(receipt,payload,"");
   for (let attempt=0;attempt<3;attempt++) {
-    const [snapshot] = await db.all<Preview>(previewQuery(businessMonth));
-    const cashSen = sumSen([BigInt(snapshot.cash)]), tngSen = sumSen([BigInt(snapshot.tng)]);
-    const revenue = sumSen([cashSen,tngSen]), cost = sumSen([BigInt(snapshot.cost)]), operating = sumSen([BigInt(snapshot.operating)]);
-    const {grossSen,netSen} = computeProfit({revenueSen:revenue,dailyCostSen:cost,operatingSen:operating});
+    const [snapshot] = await db.all<MonthTotals>(monthTotalsQuery(sql`${businessMonth}`));
+    const {revenueSen:revenue,dailyCostSen:cost,operatingSen:operating,grossSen,netSen} = monthFigures(businessMonth,snapshot);
     const r = evaluateReconciliation({expectedSen:netSen,cashOnHandSen:BigInt(cash),tngOnHandSen:BigInt(tng)});
     const at = new Date().toISOString();
     const warning = r.balanced ? null : `Reconciliation mismatch: expected ${r.expectedSen} sen, actual ${r.actualSen} sen (difference: ${r.differenceSen} sen)`;
@@ -306,7 +296,7 @@ const closeMonth: Run = async (db, {identity, email}, key, body) => {
     try {
       return await commit(db,identity,email,"month.close",key,payload,(pending,guard)=>[
         guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND (reopened_at IS NULL OR reopened_at=''))`,"BOKLI_MONTH_LOCKED"),
-        guard(sql`EXISTS(SELECT 1 FROM (${previewQuery(businessMonth)}) live WHERE cash<>${snapshot.cash} OR tng<>${snapshot.tng} OR cost<>${snapshot.cost} OR operating<>${snapshot.operating} OR sheetCount<>${snapshot.sheetCount})`,"BOKLI_STALE_CLOSE"),
+        guard(sql`EXISTS(SELECT 1 FROM (${monthTotalsQuery(sql`${businessMonth}`)}) live WHERE cash<>${snapshot.cash} OR tng<>${snapshot.tng} OR cost<>${snapshot.cost} OR operating<>${snapshot.operating} OR sheetCount<>${snapshot.sheetCount})`,"BOKLI_STALE_CLOSE"),
         guard(sql`${snapshot.sheetCount}='0' AND ${confirmEmpty?1:0}=0`,"BOKLI_EMPTY_MONTH"),
         guard(sql`${r.balanced?1:0}=0 AND ${trimmed} IS NULL`,"BOKLI_VARIANCE_NOTE"),
         sql`UPDATE month_closes SET revenue_sen=${revenueSen},daily_cost_sen=${dailyCostSen},gross_sen=${gross},operating_sen=${operatingSen},net_sen=${net},

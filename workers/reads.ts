@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
+import { monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
 import { getTodayInKualaLumpur } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { resolveActiveMonthView } from "../src/lib/months";
@@ -104,6 +105,8 @@ export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close"
   if (page==="expenses") queries.push(sql`
     SELECT CAST(id AS TEXT) AS id,month,type,CAST(amount_sen AS TEXT) AS amountSen,note,created_at AS createdAt,updated_at AS updatedAt
     FROM operating_expenses WHERE month=${active} ORDER BY operating_expenses.id`);
+  // The Month Close and Operating Expenses pages preview exactly what Month Close would snapshot.
+  if (page!=="dashboard") queries.push(monthTotalsQuery(active));
   if (page==="dashboard") queries.push(sql`
     SELECT s.date,CAST(s.cash_sen AS TEXT) AS cash,CAST(s.tng_sen AS TEXT) AS tng,
       COALESCE(CAST(SUM(l.amount_sen) AS TEXT),'0') AS cost FROM daily_sheets s LEFT JOIN cost_lines l ON l.daily_sheet_id=s.id
@@ -118,10 +121,12 @@ export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close"
   const selected=recorded.find(r=>r.row.month===month);
   const preview=selected?.preview??{month,revenueSen:0n,dailyCostSen:0n,grossSen:0n,operatingSen:0n,netSen:0n};
   const tile=selected?.tile??{...preview,status:"open" as const};
-  if (page==="close") return {...view,financials:wire(preview),closeRecord:selected?.close??null,hasSheetsInMonth:(selected?.row.sheetCount??0)>0,userRole:identity.role};
-  if (page==="expenses") {
+  if (page!=="dashboard") {
+    const totals=results[results.length-1].results[0] as MonthTotals;
+    const figures=wire(monthFigures(month,totals));
+    if (page==="close") return {...view,financials:figures,closeRecord:selected?.close??null,hasSheetsInMonth:Number(totals.sheetCount)>0,userRole:identity.role};
     const rows=results[1].results as {id:string;month:string;type:string;amountSen:string;note:string|null;createdAt:string;updatedAt:string}[];
-    return {...view,expenses:rows.map(r=>({...r,id:id(r.id),amountSen:Number(sen(r.amountSen))})),summary:wire(preview),isClosed:tile.status==="closed"};
+    return {...view,expenses:rows.map(r=>({...r,id:id(r.id),amountSen:Number(sen(r.amountSen))})),summary:figures,isClosed:tile.status==="closed"};
   }
   const trendRows=results[1].results as {date:string;cash:string;tng:string;cost:string}[];
   const trend=trendRows.map(r=>({date:r.date,cashSen:sen(r.cash),tngSen:sen(r.tng),totalSen:sumSen([sen(r.cash),sen(r.tng)]),costSen:sen(r.cost)}));
