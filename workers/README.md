@@ -126,7 +126,8 @@ bundle includes neither Node/Next/auth/SQLite runtime nor test authorization.
 `wrangler.json` disables workers.dev and preview URLs; `/api/*` runs before assets.
 Its top level has no routes, database IDs or auth values; `env.production` holds the
 live database binding, health-ping cron and public Access settings (secrets live in
-Cloudflare, see `docs/runbook-cloud.md`). Production
+Cloudflare, see `docs/runbook-cloud.md`). `env.staging` is left over from the staging
+deploy dropped on 2026-10-16. Production
 deploys only from a `vX.Y.Z` release tag (`docs/runbook-cloud.md`).
 Nothing is deployed by tests or feature pushes.
 

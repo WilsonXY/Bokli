@@ -2,7 +2,7 @@
 
 Bokli ran as one Next.js process with SQLite and Auth.js on an old laptop ([ADR-0001](0001-modular-monolith-nextjs-sqlite.md), [ADR-0003](0003-credentials-auth.md), [ADR-0005](0005-staged-production-deploy.md)), so the books were only as available as that laptop. We moved to Cloudflare's free plan: the four screens are static pages from `npm run build`, a Worker in `workers/` reads and saves, and the data lives in the D1 database `bokli`. Live since 2026-10-16; the laptop was retired on 2026-11-01.
 
-- **Login:** Cloudflare Access (email PIN) in front of everything. The Worker verifies the signed Access assertion and maps the email to a `users` row through `user_emails`; there are no passwords in the app.
+- **Login:** Cloudflare Access (email PIN) in front of everything. The Worker verifies the signed Access assertion and maps the email to a `users` row through `user_emails`; login uses no passwords (the old `users.password_hash` column is unused).
 - **Saves:** D1 has no interactive transactions, so each save is one native D1 batch that claims an operation key, checks guards and writes the result. A phone retrying a save it didn't hear back from gets the stored result instead of a second save.
 - **Deploys:** only GitHub deploys, and only from a `vX.Y.Z` release tag on `main` that Katte creates (`docs/runbook-cloud.md`). The staging deploy was dropped on 2026-10-16.
 

@@ -20,7 +20,9 @@ on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 - `src/services/` and `src/db/index.ts` (SQLite) no longer run in production and
   are being retired (Katte, 2026-12-03): the Worker is the only implementation of
   the bookkeeping rules. Don't add or change rules there; their test cases are
-  moving to the Worker tests, then the folder is deleted.
+  moving to the Worker tests, then both are deleted. Until then `test:d1` still
+  compares Worker responses against them and `workers/reads.ts` imports types
+  from them.
 
 ## Verification (before claiming any change done)
 ```bash
