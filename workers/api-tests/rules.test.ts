@@ -1,7 +1,10 @@
 // Bookkeeping rules, called through runOperation on local D1. Ported from the retired SQLite service tests.
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { adminActor, operationFixture } from "./write-fixtures";
+import { adminActor, momActor, operationFixture } from "./write-fixtures";
+import { createD1Adapter } from "../d1";
+import { readMonthPage } from "../reads";
+import type { CloudReads } from "../../src/lib/cloud-contract";
 
 const day = (date: string, costLines: unknown[] = [], cashSen = 1000, tngSen = 500) => ({date,cashSen,tngSen,costLines});
 const line = (category: string, amountSen: unknown, note: unknown = null) => ({category,amountSen,note});
@@ -92,6 +95,18 @@ describe("Month Close", () => {
     expect(body.close).toMatchObject({month:"2026-01",revenueSen:1500,dailyCostSen:300,grossSen:1200,operatingSen:200,netSen:1000,cashOnHandSen:1000,tngOnHandSen:0,reopenedAt:null});
     expect(body).toMatchObject({balanced:true,expectedSen:1000,actualSen:1000,differenceSen:0});
     expect(body.warning).toBeUndefined();
+  });
+
+  it("snapshots exactly the figures the Month Close and Operating Expenses pages preview", async () => {
+    const f = await january();
+    await f.run("sheet.save", day("2026-01-09", [line("restock",1234),line("other",5,"ice")], 77, 0));
+    const db = createD1Adapter(env.BOKLI_DB);
+    const page = await readMonthPage(db, "close", momActor.identity, "2026-01") as CloudReads["close"];
+    expect(await readMonthPage(db, "close", momActor.identity)).toEqual(page); // no ?month=: the latest month with data
+    expect((await readMonthPage(db, "expenses", momActor.identity, "2026-01") as CloudReads["expenses"]).summary).toEqual(page.financials);
+    const {body} = await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:"short"});
+    const {month,revenueSen,dailyCostSen,grossSen,operatingSen,netSen} = body.close;
+    expect({month,revenueSen,dailyCostSen,grossSen,operatingSen,netSen}).toEqual(page.financials);
   });
 
   it("needs a note when Reconciliation doesn't balance, then only warns", async () => {

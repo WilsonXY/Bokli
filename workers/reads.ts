@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
+import { monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
 import { getTodayInKualaLumpur } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { resolveActiveMonthView } from "../src/lib/months";
@@ -63,10 +64,10 @@ function closeRecord(raw: RawClose): Wire<MonthCloseWithReconciliation> {
 function wire<T>(value: T): Wire<T> {
   return JSON.parse(JSON.stringify(value,(_,v)=>typeof v === "bigint"?Number(sumSen([v])):v));
 }
-interface MonthRow { month:string;cash:string;tng:string;cost:string;operating:string;sheetCount:number;closeJson:string|null }
+interface MonthRow { month:string;cash:string;tng:string;cost:string;operating:string;closeJson:string|null }
 function monthsQuery(current: string) {
   return sql`
-    WITH sheets AS (SELECT substr(date,1,7) AS month,SUM(cash_sen) AS cash,SUM(tng_sen) AS tng,COUNT(*) AS sheetCount
+    WITH sheets AS (SELECT substr(date,1,7) AS month,SUM(cash_sen) AS cash,SUM(tng_sen) AS tng
       FROM daily_sheets WHERE substr(date,1,7)<=${current} GROUP BY substr(date,1,7)),
     costs AS (SELECT substr(s.date,1,7) AS month,SUM(l.amount_sen) AS cost FROM cost_lines l JOIN daily_sheets s ON s.id=l.daily_sheet_id
       WHERE substr(s.date,1,7)<=${current} GROUP BY substr(s.date,1,7)),
@@ -74,21 +75,20 @@ function monthsQuery(current: string) {
     available AS (SELECT month FROM sheets UNION SELECT month FROM expenses UNION SELECT month FROM month_closes WHERE month<=${current})
     SELECT a.month,COALESCE(CAST(s.cash AS TEXT),'0') AS cash,COALESCE(CAST(s.tng AS TEXT),'0') AS tng,
       COALESCE(CAST(k.cost AS TEXT),'0') AS cost,COALESCE(CAST(e.operating AS TEXT),'0') AS operating,
-      COALESCE(s.sheetCount,0) AS sheetCount,CASE WHEN c.id IS NULL THEN NULL ELSE ${closeJson} END AS closeJson
+      CASE WHEN c.id IS NULL THEN NULL ELSE ${closeJson} END AS closeJson
     FROM available a LEFT JOIN sheets s ON s.month=a.month LEFT JOIN costs k ON k.month=a.month
       LEFT JOIN expenses e ON e.month=a.month LEFT JOIN month_closes c ON c.month=a.month ORDER BY a.month DESC`;
 }
 function months(rows: MonthRow[]) {
   return rows.map(row=> {
     const cashSen=sen(row.cash),tngSen=sen(row.tng),revenueSen=sumSen([cashSen,tngSen]),dailyCostSen=sen(row.cost),operatingSen=sen(row.operating);
-    const preview={month:row.month,revenueSen,dailyCostSen,operatingSen,...computeProfit({revenueSen,dailyCostSen,operatingSen})};
     const close=row.closeJson===null?null:closeRecord(JSON.parse(row.closeJson) as RawClose);
     const closed=close!==null&&!close.reopenedAt;
     const tile: MonthTile=closed?{
       month:row.month,revenueSen:BigInt(close.revenueSen),dailyCostSen:BigInt(close.dailyCostSen),grossSen:BigInt(close.grossSen),
       operatingSen:BigInt(close.operatingSen),netSen:BigInt(close.netSen),status:"closed",balanced:close.balanced,
-    }:{...preview,status:close?.reopenedAt?"reopened":"open"};
-    return {row,tile,preview,close,cashSen,tngSen};
+    }:{month:row.month,revenueSen,dailyCostSen,operatingSen,...computeProfit({revenueSen,dailyCostSen,operatingSen}),status:close?.reopenedAt?"reopened":"open"};
+    return {row,tile,close,cashSen,tngSen};
   });
 }
 
@@ -104,6 +104,8 @@ export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close"
   if (page==="expenses") queries.push(sql`
     SELECT CAST(id AS TEXT) AS id,month,type,CAST(amount_sen AS TEXT) AS amountSen,note,created_at AS createdAt,updated_at AS updatedAt
     FROM operating_expenses WHERE month=${active} ORDER BY operating_expenses.id`);
+  // The Month Close and Operating Expenses pages preview exactly what Month Close would snapshot.
+  if (page!=="dashboard") queries.push(monthTotalsQuery(active));
   if (page==="dashboard") queries.push(sql`
     SELECT s.date,CAST(s.cash_sen AS TEXT) AS cash,CAST(s.tng_sen AS TEXT) AS tng,
       COALESCE(CAST(SUM(l.amount_sen) AS TEXT),'0') AS cost FROM daily_sheets s LEFT JOIN cost_lines l ON l.daily_sheet_id=s.id
@@ -116,12 +118,13 @@ export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close"
   const view=resolveActiveMonthView(requestedMonth,tiles,current);
   const month=view.activeMonth;
   const selected=recorded.find(r=>r.row.month===month);
-  const preview=selected?.preview??{month,revenueSen:0n,dailyCostSen:0n,grossSen:0n,operatingSen:0n,netSen:0n};
-  const tile=selected?.tile??{...preview,status:"open" as const};
-  if (page==="close") return {...view,financials:wire(preview),closeRecord:selected?.close??null,hasSheetsInMonth:(selected?.row.sheetCount??0)>0,userRole:identity.role};
-  if (page==="expenses") {
+  const tile=selected?.tile??{month,revenueSen:0n,dailyCostSen:0n,grossSen:0n,operatingSen:0n,netSen:0n,status:"open" as const};
+  if (page!=="dashboard") {
+    const totals=results[results.length-1].results[0] as MonthTotals;
+    const figures=wire(monthFigures(totals));
+    if (page==="close") return {...view,financials:figures,closeRecord:selected?.close??null,hasSheetsInMonth:Number(totals.sheetCount)>0,userRole:identity.role};
     const rows=results[1].results as {id:string;month:string;type:string;amountSen:string;note:string|null;createdAt:string;updatedAt:string}[];
-    return {...view,expenses:rows.map(r=>({...r,id:id(r.id),amountSen:Number(sen(r.amountSen))})),summary:wire(preview),isClosed:tile.status==="closed"};
+    return {...view,expenses:rows.map(r=>({...r,id:id(r.id),amountSen:Number(sen(r.amountSen))})),summary:figures,isClosed:tile.status==="closed"};
   }
   const trendRows=results[1].results as {date:string;cash:string;tng:string;cost:string}[];
   const trend=trendRows.map(r=>({date:r.date,cashSen:sen(r.cash),tngSen:sen(r.tng),totalSen:sumSen([sen(r.cash),sen(r.tng)]),costSen:sen(r.cost)}));
