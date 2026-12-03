@@ -65,6 +65,7 @@ try {
   ok = true;
 } catch (err) {
   console.error("FAIL:", err?.stack || err);
+  for (const problem of problems) console.error("ALSO:", problem);
   await shot("failure").catch(() => {});
 } finally {
   for (const [i, context] of contexts.entries()) {

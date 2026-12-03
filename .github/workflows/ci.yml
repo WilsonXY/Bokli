@@ -155,7 +155,7 @@ jobs:
           failed=""
           while read -r f pid; do wait "$pid" || failed="$failed $f"; done < "$RUNNER_TEMP/pids"
           for f in $flows; do
-            echo "::group::$f"; grep -vE '^\[wrangler:info\]' "$RUNNER_TEMP/$f.log"; echo "::endgroup::"
+            echo "::group::$f"; grep -vE '^\[wrangler:info\]' "$RUNNER_TEMP/$f.log" || true; echo "::endgroup::"
           done
           if [ -n "$failed" ]; then echo "::error::Browser flows failed:$failed"; exit 1; fi
       - name: Keep the screenshots and video of a failed run

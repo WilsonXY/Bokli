@@ -124,9 +124,11 @@ export async function startCloudLocal({ port = 8787, testIdentity = false, build
   run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
   run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
 
+  let inspectorPort;
+  do inspectorPort = await freePort(); while (inspectorPort === port); // port is not bound yet
   const child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(port),
     // Its own debugger port, so several local servers can run at once.
-    "--inspector-port", String(await freePort()), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "inherit", "inherit"], detached: true });
+    "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "inherit", "inherit"], detached: true });
   const baseURL = `http://127.0.0.1:${port}`;
   const stop = () => {
     try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }

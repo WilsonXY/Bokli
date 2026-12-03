@@ -5,7 +5,9 @@ const kl = new Date(Date.now() + 8 * 3600e3);
 const month = new Date(Date.UTC(kl.getUTCFullYear(), kl.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 const reopenButton = (page) => page.getByRole("button", { name: "Reopen Month (Admin Only)" });
 const stored = (page) => page.evaluate(async (m) => {
-  const { closeRecord: c } = await (await fetch(`/api/cloud-v1/close?month=${m}`)).json();
+  const res = await fetch(`/api/cloud-v1/close?month=${m}`);
+  if (!res.ok) throw new Error(`close read ${res.status}`);
+  const { closeRecord: c } = await res.json();
   return c && `cash ${c.cashOnHandSen}, tng ${c.tngOnHandSen}, ${c.reopenedAt ? "reopened" : "closed"}`;
 }, month);
 const expectStored = async (page, want) => {

@@ -3,8 +3,15 @@
 const month = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 7); // KL month
 const stored = (page) => page.evaluate(async (m) => {
   const res = await fetch(`/api/cloud-v1/expenses?month=${m}`);
-  return (await res.json()).expenses.map((e) => `${e.type}:${e.amountSen}`).sort().join(",");
+  if (!res.ok) throw new Error(`expenses read ${res.status}`);
+  return (await res.json()).expenses.map((e) => `${e.type}:${e.amountSen}:${e.note ?? ""}`).sort().join(",");
 }, month);
+// The success banner pushes the form down when it auto-dismisses: wait it out before the next click.
+async function added(page) {
+  const banner = page.getByText("Expense added successfully");
+  await banner.waitFor();
+  await banner.waitFor({ state: "detached" });
+}
 async function draft(page, category, amount) {
   await page.getByRole("button", { name: "Add Expense" }).click();
   const form = page.locator("form");
@@ -28,14 +35,14 @@ export default async function flow({ page, shot }) {
   await expectStored(page, "");
   await page.locator("form").getByPlaceholder("Please specify description (Required)").fill("tape");
   await page.locator("form").getByRole("button", { name: "Add Expense" }).click();
-  await page.getByText("Expense added successfully").waitFor();
-  await expectStored(page, "other:700");
+  await added(page);
+  await expectStored(page, "other:700:tape");
   await shot("other-needs-note");
 
   // Double click on Save.
   await (await draft(page, "Utilities", "12.34")).dblclick();
-  await page.getByText("Expense added successfully").waitFor();
-  await expectStored(page, "other:700,utilities:1234");
+  await added(page);
+  await expectStored(page, "other:700:tape,utilities:1234:");
   await shot("double-click-one-row");
 
   // Reply lost after the server saved, and the status check fails too.
@@ -51,12 +58,12 @@ export default async function flow({ page, shot }) {
   await shot("lost-reply");
   await page.unrouteAll({ behavior: "wait" });
   if (lost < 2) throw new Error(`only ${lost} requests were dropped`);
-  await expectStored(page, "other:700,rental:5000,utilities:1234");
+  await expectStored(page, "other:700:tape,rental:5000:,utilities:1234:");
 
   // Save again: asks the server first, finds it saved, adds nothing.
   await page.locator("form").getByRole("button", { name: "Add Expense" }).click();
-  await page.getByText("Expense added successfully").waitFor();
-  await expectStored(page, "other:700,rental:5000,utilities:1234");
+  await added(page);
+  await expectStored(page, "other:700:tape,rental:5000:,utilities:1234:");
   await page.reload();
   await page.getByText("RM50.00").first().waitFor();
   await shot("retried-one-row");
@@ -66,7 +73,7 @@ export default async function flow({ page, shot }) {
   await rent.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.getByText("Expense deleted").waitFor();
-  await expectStored(page, "other:700,utilities:1234");
+  await expectStored(page, "other:700:tape,utilities:1234:");
   await page.reload();
   await page.getByText("RM12.34").first().waitFor();
   if (await page.getByText("RM50.00").count()) throw new Error("Stall Rent still shown");

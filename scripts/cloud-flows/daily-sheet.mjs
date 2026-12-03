@@ -6,7 +6,9 @@ const expectValue = async (input, value) => {
 };
 // Today's sheet as the Worker stored it: cash, TnG and each Cost Line.
 const stored = (page) => page.evaluate(async () => {
-  const { data } = await (await fetch("/api/cloud-v1/sheets")).json();
+  const res = await fetch("/api/cloud-v1/sheets");
+  if (!res.ok) throw new Error(`sheet read ${res.status}`);
+  const { data } = await res.json();
   if (!data) return "none";
   const lines = data.costLines.map((l) => `${l.category}:${l.amountSen}:${l.note ?? ""}`).sort().join(",");
   return `cash ${data.sheet.cashSen}, tng ${data.sheet.tngSen}, costs ${lines}`;
