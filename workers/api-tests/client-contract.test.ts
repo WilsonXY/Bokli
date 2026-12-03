@@ -12,10 +12,14 @@ type Fixture = Awaited<ReturnType<typeof writeFixture>>;
 const realFetch = globalThis.fetch;
 afterEach(() => void vi.unstubAllGlobals());
 
-/** A fresh page load signed in as `identity`; `lose` drops the reply to matching requests after the Worker ran them. */
-async function openPage(fx: Fixture, identity: string, lose: (request: Request) => boolean = () => false) {
+interface PageOptions { lose?: (request: Request) => boolean; storage?: Map<string, string>; signedIn?: () => string }
+/**
+ * A fresh page load signed in as `identity`. `lose` drops the reply to matching requests after the
+ * Worker ran them; `storage` is the browser storage, shared to simulate a reload; `signedIn` lets
+ * the Access login change under the open page.
+ */
+async function openPage(fx: Fixture, identity: string, { lose = () => false, storage = new Map(), signedIn = () => identity }: PageOptions = {}) {
   vi.resetModules();
-  const storage = new Map<string, string>();
   vi.stubGlobal("window", { localStorage: {
     getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k),
   } });
@@ -24,7 +28,7 @@ async function openPage(fx: Fixture, identity: string, lose: (request: Request) 
     const request = new Request(typeof input === "string" ? new URL(input, origin) : input, init);
     if (new URL(request.url).origin !== origin) return realFetch(request);
     const headers = new Headers(request.headers);
-    headers.set("Cf-Access-Jwt-Assertion", identity);
+    headers.set("Cf-Access-Jwt-Assertion", signedIn());
     headers.set("Sec-Fetch-Site", "same-origin");
     if (request.method !== "GET") headers.set("Origin", origin);
     jwks([fx.key]);
@@ -67,17 +71,27 @@ it("saves and reads every page through the browser client", async () => {
   expect((await admin.cloudRead("sheets", `?date=${daily.date}`)).data).toBeNull();
 });
 
-it("a save whose reply was lost is checked with the server and stored once", async () => {
+it("a save whose reply was lost is checked with the server after a reload and stored once", async () => {
   const fx = await writeFixture();
+  const storage = new Map<string, string>();
   // Lose the add's reply and the client's own status check: the outcome is unknown.
-  let lossy = true;
-  const mom = await openPage(fx, fx.mom, (r) => lossy && (r.method === "POST" || r.url.includes("operations/status")));
-  const first = await mom.save("expense.add", expense);
+  const lost = await openPage(fx, fx.mom, { storage, lose: (r) => r.method === "POST" || r.url.includes("operations/status") });
+  const first = await lost.save("expense.add", expense);
   expect(first).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
   expect((await records()).operating_expenses).toMatchObject([{ amount_sen: "1200" }]);
 
-  lossy = false;
-  const again = await mom.save("expense.add", expense);
+  const reloaded = await openPage(fx, fx.mom, { storage });
+  const again = await reloaded.save("expense.add", expense);
   expect(again.saved).toBe(true);
   expect((await records()).operating_expenses).toMatchObject([{ amount_sen: "1200" }]);
+});
+
+it("refuses a save after the signed-in user changed under an open page", async () => {
+  const fx = await writeFixture();
+  let login = fx.mom;
+  const page = await openPage(fx, fx.mom, { signedIn: () => login });
+  expect((await page.cloudIdentity()).id).toBe(1);
+  login = fx.admin;
+  expect(await page.save("expense.add", expense)).toMatchObject({ saved: false, error: { code: "identityChanged" } });
+  expect((await records()).operating_expenses).toEqual([]);
 });
