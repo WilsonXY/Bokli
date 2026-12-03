@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { amountSizeClass, formatMyr, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
-import { apiFetch } from "@/lib/cloud-client";
+import { save } from "@/lib/cloud-client";
 import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
 import { CalendarPopover } from "@/components/CalendarPopover";
 import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
@@ -872,27 +872,23 @@ export function DailySheetForm({
     let navigatedAway = false;
 
     try {
-      const res = await apiFetch("/api/sheets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date,
-          cashSen: Number(cashSen),
-          tngSen: Number(tngSen),
-          costLines: consolidated
-            .filter((l) => l.amountSen > 0)
-            .map((l) => ({
-              category: l.category,
-              amountSen: l.amountSen,
-              note: (l.note || "").trim() || undefined,
-            })),
-        }),
+      const reply = await save("sheet.save", {
+        date,
+        cashSen: Number(cashSen),
+        tngSen: Number(tngSen),
+        costLines: consolidated
+          .filter((l) => l.amountSen > 0)
+          .map((l) => ({
+            category: l.category,
+            amountSen: l.amountSen,
+            note: (l.note || "").trim() || undefined,
+          })),
       });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw Object.assign(new Error(data.error ?? ""), { code: data.code });
+      if (!reply.saved) {
+        setErrorMessage(translateApiError(reply.error, t));
+        return;
       }
+      const data = reply.result;
 
       if (data.sheet && Array.isArray(data.costLines)) {
         const savedCostLines: CostLineItem[] = mergeCostLines(
@@ -968,17 +964,21 @@ export function DailySheetForm({
     try {
       // The confirmed record's identity: the server refuses (409 sheetChanged)
       // if the stored sheet was changed or replaced since this snapshot loaded.
-      const params = new URLSearchParams({
+      const reply = await save("sheet.delete", {
         date,
-        id: String(savedSheet.id),
+        id: savedSheet.id,
         updatedAt: savedSheet.updatedAt,
       });
-      const res = await apiFetch(`/api/sheets?${params.toString()}`, {
-        method: "DELETE",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw Object.assign(new Error(data.error ?? ""), { code: data.code });
+      if (!reply.saved) {
+        // Failure keeps the modal open with the error shown, so she can retry or
+        // cancel. On a conflict, reload so the modal shows the current figures.
+        setDeleteSheetError(translateApiError(reply.error, t));
+        if (reply.error.code === "sheetChanged") {
+          startTransition(() => {
+            refresh();
+          });
+        }
+        return;
       }
 
       // Cross-date guard, same as handleSave: if she navigated to another date
@@ -1003,14 +1003,7 @@ export function DailySheetForm({
         refresh();
       });
     } catch (err) {
-      // Failure keeps the modal open with the error shown, so she can retry or
-      // cancel. On a conflict, reload so the modal shows the current figures.
       setDeleteSheetError(translateApiError(apiErrorPayloadFrom(err), t));
-      if ((err as { code?: string }).code === "sheetChanged") {
-        startTransition(() => {
-          refresh();
-        });
-      }
     } finally {
       mutationInFlightRef.current = null;
       setDeletingSheet(false);

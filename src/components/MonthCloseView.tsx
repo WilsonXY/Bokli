@@ -3,8 +3,8 @@
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatMyr, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
-import { apiFetch } from "@/lib/cloud-client";
-import { useI18n, translateApiError, apiErrorPayloadFrom, type TranslationMap } from "@/lib/i18n";
+import { save } from "@/lib/cloud-client";
+import { useI18n, translateApiError, type TranslationMap } from "@/lib/i18n";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 
 interface FinancialSnapshot {
@@ -117,7 +117,7 @@ export interface SubmitMonthCloseParams {
   setSubmitting: (submitting: boolean) => void;
   setSuccessMessage: (message: string | null) => void;
   onClosed: () => void;
-  fetchImpl?: (url: string, init?: RequestInit) => Promise<Response>;
+  saveImpl?: typeof save;
 }
 
 // Month Close submission; the gating result is the single source for validation and parsed amounts.
@@ -132,7 +132,7 @@ export async function submitMonthClose({
   setSubmitting,
   setSuccessMessage,
   onClosed,
-  fetchImpl = apiFetch,
+  saveImpl = save,
 }: SubmitMonthCloseParams): Promise<void> {
   if (submitting) return;
   setErrorMessage(null);
@@ -147,33 +147,21 @@ export async function submitMonthClose({
 
   setSubmitting(true);
 
-  try {
-    const res = await fetchImpl("/api/close", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        month: currentMonth,
-        cashOnHandSen: Number(cashOnHandSen),
-        tngOnHandSen: Number(tngOnHandSen),
-        note: closeNote.trim() || undefined,
-        confirmEmpty,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw Object.assign(new Error(data.error ?? ""), { code: data.code });
-    }
-
-    setSuccessMessage(t.closeSuccess);
-    setTimeout(() => setSuccessMessage(null), 3500);
-
-    onClosed();
-  } catch (err) {
-    setErrorMessage(translateApiError(apiErrorPayloadFrom(err), t));
-  } finally {
-    setSubmitting(false);
+  const reply = await saveImpl("month.close", {
+    month: currentMonth,
+    cashOnHandSen: Number(cashOnHandSen),
+    tngOnHandSen: Number(tngOnHandSen),
+    note: closeNote.trim() || undefined,
+    confirmEmpty,
+  });
+  setSubmitting(false);
+  if (!reply.saved) {
+    setErrorMessage(translateApiError(reply.error, t));
+    return;
   }
+  setSuccessMessage(t.closeSuccess);
+  setTimeout(() => setSuccessMessage(null), 3500);
+  onClosed();
 }
 
 export function MonthCloseView({
@@ -269,34 +257,22 @@ export function MonthCloseView({
 
     setSubmitting(true);
 
-    try {
-      const res = await apiFetch("/api/close/reopen", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          month: currentMonth,
-          reason: reopenReasonInput.trim(),
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw Object.assign(new Error(data.error ?? ""), { code: data.code });
-      }
-
-      setShowReopenBox(false);
-      setReopenReasonInput("");
-      setSuccessMessage(t.reopenSuccess);
-      setTimeout(() => setSuccessMessage(null), 3500);
-
-      startTransition(() => {
-        refresh();
-      });
-    } catch (err) {
-      setErrorMessage(translateApiError(apiErrorPayloadFrom(err), t));
-    } finally {
-      setSubmitting(false);
+    const reply = await save("month.reopen", {
+      month: currentMonth,
+      reason: reopenReasonInput.trim(),
+    });
+    setSubmitting(false);
+    if (!reply.saved) {
+      setErrorMessage(translateApiError(reply.error, t));
+      return;
     }
+    setShowReopenBox(false);
+    setReopenReasonInput("");
+    setSuccessMessage(t.reopenSuccess);
+    setTimeout(() => setSuccessMessage(null), 3500);
+    startTransition(() => {
+      refresh();
+    });
   }
 
   return (
