@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
-import { findMissingOtherNoteIndex } from "@/components/DailySheetForm";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -11,20 +10,20 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+import { DailySheetForm, canOpenDeleteSheetModal } from "./DailySheetForm";
 import {
-  DailySheetForm,
   mergeCostLines,
   consolidateCostLines,
   consolidateCostLinesForSave,
   tryConsolidateCostLines,
   toggleCostLineExpansion,
   createNewCostLine,
+  findMissingOtherNoteIndex,
   findZeroCostLineIndex,
   getCostLineKey,
   rebaseCostLinesAfterSave,
-  canOpenDeleteSheetModal,
   type CostLineItem,
-} from "./DailySheetForm";
+} from "./daily-sheet-draft";
 import { DICTIONARY, translateApiError } from "@/lib/i18n";
 import { CostLineAmountOverflowError } from "@/lib/cost-line-group";
 import { tryParseSen } from "@/lib/money";
