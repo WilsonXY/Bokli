@@ -99,3 +99,63 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
         run: npm run test:d1
+
+  browser-flows:
+    # The app in a real browser against the local Worker with fake data
+    # (scripts/cloud-flows). PRs run at phone size, where Mom uses it; main runs
+    # at desktop size, so a release tag's commit has been checked at both.
+    name: browser-flows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Does this change touch the app?
+        # Docs and test-only PRs skip the browser run but still report success,
+        # so this check can be required.
+        id: app
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] &&
+             ! git diff --name-only "origin/${{ github.base_ref }}...HEAD" |
+               grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)'; then
+            echo "Only docs or tests changed: skipping the browser run."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.app.outputs.run == 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.app.outputs.run == 'true'
+        run: npm ci --no-audit --no-fund
+      - if: steps.app.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.app.outputs.run == 'true'
+        run: npm run build
+      - name: Browser flows (side by side, each with its own local Worker)
+        if: steps.app.outputs.run == 'true'
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          SIZE: ${{ github.event_name == 'pull_request' && '--mobile' || '' }}
+        run: |
+          flows="daily-sheet expenses month-close tour"
+          for f in $flows; do
+            node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $SIZE --no-build > "$RUNNER_TEMP/$f.log" 2>&1 &
+            echo "$f $!" >> "$RUNNER_TEMP/pids"
+          done
+          failed=""
+          while read -r f pid; do wait "$pid" || failed="$failed $f"; done < "$RUNNER_TEMP/pids"
+          for f in $flows; do
+            echo "::group::$f"; grep -vE '^\[wrangler:info\]' "$RUNNER_TEMP/$f.log"; echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::Browser flows failed:$failed"; exit 1; fi
+      - name: Keep the screenshots and video of a failed run
+        if: failure() && steps.app.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-flows-evidence
+          path: .evidence/
+          retention-days: 7

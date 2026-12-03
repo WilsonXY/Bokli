@@ -1,18 +1,33 @@
 // Month Close on the cloud build: the Operator closes last month and cannot
-// reopen it; the Admin can. Run as mom (the flow opens katte itself).
+// reopen it; the Admin can. The stored figures, the Dashboard's Month Tile and the
+// Close Month screen follow each step. Run as mom (the flow opens katte itself).
 const kl = new Date(Date.now() + 8 * 3600e3);
 const month = new Date(Date.UTC(kl.getUTCFullYear(), kl.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 const reopenButton = (page) => page.getByRole("button", { name: "Reopen Month (Admin Only)" });
+const stored = (page) => page.evaluate(async (m) => {
+  const { closeRecord: c } = await (await fetch(`/api/cloud-v1/close?month=${m}`)).json();
+  return c && `cash ${c.cashOnHandSen}, tng ${c.tngOnHandSen}, ${c.reopenedAt ? "reopened" : "closed"}`;
+}, month);
+const expectStored = async (page, want) => {
+  const got = await stored(page);
+  if (got !== want) throw new Error(`stored ${got}, want ${want}`);
+};
+async function expectTile(page, status) {
+  await page.goto(`/dashboard?month=${month}`);
+  await page.getByRole("button", { name: "Switch to English" }).click();
+  await page.getByText(status, { exact: true }).first().waitFor();
+}
 
 export default async function flow({ page, shot, openAs }) {
   await page.goto(`/close?month=${month}`);
   await page.getByRole("button", { name: "Switch to English" }).click();
-  // Seeded month: net profit RM305.00, all counted as cash.
-  await page.getByPlaceholder("0.00").nth(0).fill("305");
-  await page.getByPlaceholder("0.00").nth(1).fill("0");
+  // Seeded month: net profit RM305.00, counted as RM300 cash and RM5 TnG.
+  await page.getByPlaceholder("0.00").nth(0).fill("300");
+  await page.getByPlaceholder("0.00").nth(1).fill("5");
   await shot("operator-before-close");
   await page.getByRole("button", { name: "Close Month" }).click();
   await page.getByText("Month closed and locked successfully").waitFor();
+  await expectStored(page, "cash 30000, tng 500, closed");
   await page.reload();
   await page.getByText("Closed At").first().waitFor();
   if (await reopenButton(page).count()) throw new Error("Operator sees Reopen");
@@ -22,6 +37,7 @@ export default async function flow({ page, shot, openAs }) {
   })).text(), month);
   if (!refused.includes("Admin role required")) throw new Error(`Operator reopen returned ${refused}`);
   await shot("operator-closed-no-reopen");
+  await expectTile(page, "Closed");
 
   const admin = await openAs("katte");
   await admin.goto(`/close?month=${month}`);
@@ -33,5 +49,8 @@ export default async function flow({ page, shot, openAs }) {
   await admin.getByText("Month reopened successfully").waitFor();
   await admin.reload();
   await admin.getByText("Fix a typo in a sheet").waitFor();
+  await admin.getByRole("button", { name: "Close Month" }).waitFor();
+  await expectStored(admin, "cash 30000, tng 500, reopened");
   await shot("admin-reopened", admin);
+  await expectTile(admin, "Reopened");
 };
