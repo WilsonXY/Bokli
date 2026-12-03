@@ -51,11 +51,11 @@ jobs:
           reply=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
           rm "$RUNNER_TEMP/access-headers"
           jq -e '.status == "ok" or .code == "forbidden"' <<<"${reply% (HTTP *}" > /dev/null 2>&1 ||
-            { echo "::error::Cloudflare Access did not pass the health token to the Worker (docs/runbook-cloud.md). Reply: ${reply:0:300}"; exit 1; }
+            { body=${reply% (HTTP *}; body=${body:0:300}; echo "::error::Cloudflare Access did not pass the health token to the Worker (docs/runbook-cloud.md). Reply${reply#"${reply% (HTTP *}"}: ${body//$'\n'/ }"; exit 1; }
           # CI's latest run on main for this commit (a later scheduled or manual run counts) must have
           # passed as a whole, with every job below in it.
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&per_page=100" \
-            -q '.workflow_runs | (max_by(.run_started_at) // {id: "-", status: "never", conclusion: "run"}) | "\(.id) \(.status) \(.conclusion)"')
+            -q '.workflow_runs | (max_by([.run_started_at // .created_at, .id]) // {id: "-", status: "never run"}) | "\(.id) \(.status)\(if .conclusion then " \(.conclusion)" else "" end)"')
           [ "${run#* }" = "completed success" ] || { echo "::error::CI's latest run on $GITHUB_SHA is '${run#* }' (run ${run%% *}). If it is still going, wait; if it failed, re-run it. Then re-run this deploy."; exit 1; }
           run=${run%% *}
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
@@ -114,5 +114,6 @@ jobs:
             [ "$(jq -r 'select(.status == "ok") | .version' <<<"${got% (HTTP *}" 2>/dev/null)" = "$TAG" ] && { echo "Live: $got"; exit 0; }
             sleep 5
           done
-          echo "::error::/api/health did not answer ok with $TAG. Last answer: ${got:0:300}"; exit 1
+          body=${got% (HTTP *}; body=${body:0:300}
+          echo "::error::/api/health did not answer ok with $TAG. Last answer${got#"${got% (HTTP *}"}: ${body//$'\n'/ }"; exit 1
 
