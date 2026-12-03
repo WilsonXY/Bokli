@@ -1,13 +1,13 @@
 import { env,fetchMock } from "cloudflare:test";
 import { expect,it } from "vitest";
 import { writeFixture } from "./write-fixtures";
-import type { WriteReference } from "./legacy-write-reference";
+interface WriteReference {path:string;method:string;body?:unknown;key:string;admin?:boolean;status:number;expected:unknown}
 function comparable(value:any):any {
   if(Array.isArray(value)) return value.map(comparable);
   if(value && typeof value==="object") return Object.fromEntries(Object.entries(value).filter(([key])=>!["id","dailySheetId","createdAt","updatedAt","closedAt","reopenedAt","error"].includes(key)).map(([key,v])=>[key,comparable(v)]));
   return value;
 }
-it("matches retained SQLite business results through all six real D1 consumers",async()=>{
+it("matches the frozen SQLite reference results through all six real D1 consumers",async()=>{
   const f=await writeFixture();
   try {
     const steps=(JSON.parse(env.TEST_READ_CASES)[0] as {writes:WriteReference[]}).writes;
@@ -22,6 +22,6 @@ it("matches retained SQLite business results through all six real D1 consumers",
       expect(response.status,step.key).toBe(step.status);
       expect(comparable(await response.json()),step.key).toEqual(comparable(step.expected));
     }
-    console.log("STAGE4_WRITE_PARITY",JSON.stringify({steps:steps.length,consumers:6,reference:"retained SQLite services",storage:"real local workerd/D1"}));
+    console.log("STAGE4_WRITE_PARITY",JSON.stringify({steps:steps.length,consumers:6,reference:"frozen SQLite reference",storage:"real local workerd/D1"}));
   } finally {fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();}
 });

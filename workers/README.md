@@ -117,8 +117,10 @@ failures roll back the complete batch, including its pending claim and audit.
 
 `npm run test:d1` retains the foundation/migration suites and then runs the actual
 Worker in isolated workerd with ephemeral local D1, signed synthetic JWTs and
-network-disabled JWKS fixtures. SQLite reference responses are generated using
-current retained services over an in-memory synthetic DB. No remote database,
+network-disabled JWKS fixtures. Reference responses come from
+`api-tests/reference-cases.json`: the retired SQLite services' answers, frozen on
+2026-12-03. Bookkeeping rules are tested through `runOperation` in
+`api-tests/rules.test.ts`. No remote database,
 external Wrangler config, persistence path or account credentials are used.
 Bundle/config checks run in `test:deploy`; the independent esbuild
 bundle includes neither Node/Next/auth/SQLite runtime nor test authorization.
