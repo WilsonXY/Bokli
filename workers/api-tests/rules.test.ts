@@ -117,6 +117,7 @@ describe("Month Close", () => {
   it("closes a month with no Daily Sheets only when confirmed, as all zeros", async () => {
     const f = await operationFixture();
     await expect(f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:null})).rejects.toMatchObject({status:400,code:"saveError"});
+    expect(await count("month_closes")).toBe(0);
     const {body} = await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:null,confirmEmpty:true});
     expect(body.close).toMatchObject({revenueSen:0,dailyCostSen:0,grossSen:0,operatingSen:0,netSen:0});
   });
