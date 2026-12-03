@@ -29,7 +29,7 @@ export type { OperatingExpense } from "@/db/schema";
 export type { OperatingExpenseType };
 
 /**
- * Checks whether a type is a valid Operating Expense type per CONTEXT.md and schema.
+ * Checks whether a type is a valid Operating Expense type per GLOSSARY.md and schema.
  */
 export function isValidOperatingExpenseType(
   type: unknown,

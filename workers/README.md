@@ -124,8 +124,10 @@ Bundle/config checks run in `test:deploy`; the independent esbuild
 bundle includes neither Node/Next/auth/SQLite runtime nor test authorization.
 
 `wrangler.json` disables workers.dev and preview URLs; `/api/*` runs before assets.
-It contains no routes, database IDs, account settings or auth values. Deployment and
-approved bindings/configuration/real identity/remote CPU gates remain later work.
+Its top level has no routes, database IDs or auth values; `env.production` holds the
+live database binding, health-ping cron and public Access settings (secrets live in
+Cloudflare, see `docs/runbook-cloud.md`). Production
+deploys only from a `vX.Y.Z` release tag (`docs/runbook-cloud.md`).
 Nothing is deployed by tests or feature pushes.
 
 ## Static screens
