@@ -135,7 +135,8 @@ async function lookup(operation: CloudOperation, key: string, actor: string): Pr
   url.searchParams.set("operationId", key);
   try {
     const answer = await getJson<CloudOperationStatus>(url.href, { "X-Bokli-Actor-Id": actor });
-    return typeof answer?.saved === "boolean" ? answer : null;
+    const valid = answer?.saved === false || (answer?.saved === true && typeof answer.result === "object" && answer.result !== null);
+    return valid ? answer : null;
   } catch {
     return null;
   }

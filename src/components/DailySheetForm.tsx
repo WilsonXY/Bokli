@@ -111,7 +111,7 @@ export function DailySheetForm({
   const [showDeleteSheetModal, setShowDeleteSheetModal] = useState(false);
   const [deletingSheet, setDeletingSheet] = useState(false);
   // The delete-sheet modal's own error, apart from the shared errorMessage: the
-  // router.refresh() after a refused (409) delete takes the prop-sync full-reset
+  // refresh after a refused (409) delete takes the prop-sync full-reset
   // branch, which clears errorMessage, and the Operator would lose the only sign
   // that nothing was deleted. Cleared only when she reopens or retries.
   const [deleteSheetError, setDeleteSheetError] = useState<string | null>(null);
@@ -276,7 +276,8 @@ export function DailySheetForm({
   const [saving, setSaving] = useState(false);
 
   // The prop-sync effect reads the draft through a ref, so it does not re-run
-  // (and reset the form) on every keystroke.
+  // (and reset the form) on every keystroke. Keep this effect above it: effects
+  // run in order, so the ref is current when new page data arrives.
   const draftRef = useRef(draft);
   useEffect(() => {
     draftRef.current = draft;
@@ -545,8 +546,6 @@ export function DailySheetForm({
       startTransition(() => {
         refresh();
       });
-    } catch (err) { // save() never throws; this is a local failure after the reply
-      setDeleteSheetError(translateApiError(apiErrorPayloadFrom(err), t));
     } finally {
       mutationInFlightRef.current = null;
       setDeletingSheet(false);

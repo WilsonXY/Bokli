@@ -230,8 +230,9 @@ export function ExpensesView({
   // add them again. Their keys stay stored for reuse until then.
   useEffect(() => {
     let cancelled = false;
-    const describe = ({ type, amountSen }: { type: string; amountSen: number }) =>
-      `${getCategoryLabel(type)} ${formatMyr(BigInt(amountSen))}`;
+    // Stored entries come from browser storage: describe them without trusting them.
+    const describe = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
+      `${getCategoryLabel(String(type))} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
 
     checkUnconfirmed("expense.add").then(({ saved, notSaved, shown }) => {
       // Not shown: the next page load asks again.

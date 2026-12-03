@@ -196,3 +196,12 @@ it("keeps every unconfirmed Operating Expense add: each one adds", async () => {
   await save("expense.add", { month: "2026-05", type: "wages", amountSen: 7000 });
   expect(pending()).toHaveLength(2);
 });
+
+it("treats a status answer of saved without a result as unknown", async () => {
+  const { save } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  replies.push(() => Response.json({ saved: true }));
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect(pending()).toHaveLength(1);
+});

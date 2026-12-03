@@ -68,6 +68,30 @@ describe("a save in flight", () => {
 });
 
 describe("new page data", () => {
+  it("after a save, a refresh keeps her retyped formatting", () => {
+    const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "edited", field: "cash", value: "120.0" },
+      { type: "loaded", date: day, snapshot: saved },
+    );
+    expect(draft).toMatchObject({ cashInput: "120.0", baseline: saved });
+  });
+
+  it("keeps the in-flight window open when the same day reloads mid-save", () => {
+    const saved = snapshot("100.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "saveStarted" },
+      { type: "loaded", date: day, snapshot: loaded.baseline },
+      { type: "edited", field: "tng", value: "30" },
+      { type: "saved", date: day, snapshot: saved },
+    );
+    expect(draft).toMatchObject({ tngInput: "30", baseline: saved });
+  });
+
   const fresh = snapshot("130.00", "20.00", [line(500, "ice", 1)]);
 
   it("replaces an untouched draft", () => {
