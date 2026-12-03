@@ -12,12 +12,10 @@ Worker in `workers/`, and the D1 database `bokli`. The laptop server was retired
 on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 - Never run a command against the remote D1 database (`--remote`) unless Katte
   asked for it in this task. Use `npm run cloud:local` or the tests (fake data).
-- `src/services/` and `src/db/index.ts` (SQLite) no longer run in production and
-  are being retired (Katte, 2026-12-03): the Worker is the only implementation of
-  the bookkeeping rules. Don't add or change rules there; their test cases are
-  moving to the Worker tests, then both are deleted. Until then `test:d1` still
-  compares Worker responses against them and `workers/reads.ts` imports types
-  from them.
+- The Worker is the only implementation of the bookkeeping rules. Test a rule
+  through `runOperation` (`workers/api-tests/rules.test.ts`); the old SQLite
+  services were deleted on 2026-12-03 and live on only as the frozen answers in
+  `workers/api-tests/reference-cases.json`.
 
 ## Verification (before claiming any change done)
 ```bash
@@ -25,7 +23,7 @@ npx tsc --noEmit
 npm run lint           # ESLint, zero warnings allowed
 npm run test:unit      # fast (~20 s)
 npm run test:d1        # Worker + local D1 tests: when touching workers/, drizzle/,
-                       # src/db/, src/lib/ or src/services/
+                       # src/db/ or src/lib/
 npm run test:deploy    # Worker bundle + migration folder: when touching workers/,
                        # drizzle/, package*.json or .nvmrc
 npm run build          # static pages into out/

@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
+import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { openDb, type Db } from "./index";
+import * as schema from "./schema";
 import {
   costLines,
   dailySheets,
@@ -13,11 +15,17 @@ import {
   users,
 } from "./schema";
 
-import { runMigrations } from "./migrate";
 
 let tmpDir: string;
+type Db = BetterSQLite3Database<typeof schema>;
 let db: Db;
-let sqlite: import("better-sqlite3").Database;
+let sqlite: Database.Database;
+
+function openDb(dbPath: string): { db: Db; sqlite: Database.Database } {
+  const raw = new Database(dbPath);
+  raw.pragma("foreign_keys = ON");
+  return { db: drizzle(raw, { schema }), sqlite: raw };
+}
 
 beforeAll(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-test-"));
@@ -25,7 +33,7 @@ beforeAll(() => {
   const opened = openDb(dbPath);
   db = opened.db;
   sqlite = opened.sqlite;
-  runMigrations(dbPath);
+  migrate(db, { migrationsFolder: path.resolve(process.cwd(), "drizzle") });
 });
 
 afterAll(() => {

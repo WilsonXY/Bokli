@@ -19,7 +19,7 @@ import {
 /**
  * SQL predicate: column holds a note that is not NULL, empty or whitespace-only.
  * Trims space, tab, LF, VT, FF and CR; every one of those is also stripped by the
- * services' String.prototype.trim(), so the DB never rejects a note they accept.
+ * Worker's String.prototype.trim(), so the DB never rejects a note it accepts.
  */
 function notBlank(column: AnySQLiteColumn): SQL {
   return sql`(${column} IS NOT NULL AND trim(${column}, char(32, 9, 10, 11, 12, 13)) <> '')`;

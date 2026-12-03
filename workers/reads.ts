@@ -4,8 +4,9 @@ import { getTodayInKualaLumpur } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { resolveActiveMonthView } from "../src/lib/months";
 import { COST_CATEGORIES, type CostCategory } from "../src/lib/vocab";
-import type { CloudReads } from "../src/lib/cloud-contract";
-import { ApiError } from "./auth";
+import type { CloudReads, MonthCloseWithReconciliation, MonthTile, Wire } from "../src/lib/cloud-contract";
+import type { MonthClose } from "../src/db/schema";
+import { ApiError, type CloudIdentity } from "./auth";
 type Db = ReturnType<typeof createD1Adapter>;
 
 /** SQL INTEGERs cross the D1/JS boundary as decimal text, never rounded numbers. */
@@ -43,7 +44,7 @@ export async function readDailySheet(db: Db, requestedDate?: string): Promise<Cl
   return {date,todayKl,isClosed,data:{sheet,costLines,totalCostSen:Number(totalCostSen),totalRevenueSen:Number(totalRevenueSen),grossProfitSen:Number(grossProfitSen)}};
 }
 
-type RawClose = { [K in keyof import("../src/db/schema").MonthClose]: NonNullable<import("../src/db/schema").MonthClose[K]> extends number ? string | Extract<import("../src/db/schema").MonthClose[K],null> : import("../src/db/schema").MonthClose[K] };
+type RawClose = { [K in keyof MonthClose]: NonNullable<MonthClose[K]> extends number ? string | Extract<MonthClose[K],null> : MonthClose[K] };
 // Fixed identifiers only. Every INTEGER inside JSON is cast before D1 encodes it.
 const closeJson = sql`json_object('id',CAST(c.id AS TEXT),'month',c.month,
   'revenueSen',CAST(c.revenue_sen AS TEXT),'dailyCostSen',CAST(c.daily_cost_sen AS TEXT),
@@ -51,7 +52,7 @@ const closeJson = sql`json_object('id',CAST(c.id AS TEXT),'month',c.month,
   'cashOnHandSen',CAST(c.cash_on_hand_sen AS TEXT),'tngOnHandSen',CAST(c.tng_on_hand_sen AS TEXT),
   'note',c.note,'closedAt',c.closed_at,'reopenedAt',c.reopened_at,'reopenReason',c.reopen_reason)`;
 
-function closeRecord(raw: RawClose): import("../src/lib/cloud-contract").Wire<import("../src/services/month-close").MonthCloseWithReconciliation> {
+function closeRecord(raw: RawClose): Wire<MonthCloseWithReconciliation> {
   const row = {...raw,id:id(raw.id),
     revenueSen:Number(sen(raw.revenueSen)),dailyCostSen:Number(sen(raw.dailyCostSen)),grossSen:Number(sen(raw.grossSen)),
     operatingSen:Number(sen(raw.operatingSen)),netSen:Number(sen(raw.netSen)),
@@ -59,7 +60,7 @@ function closeRecord(raw: RawClose): import("../src/lib/cloud-contract").Wire<im
   const reconciliation = evaluateReconciliation({expectedSen:BigInt(row.netSen),cashOnHandSen:BigInt(row.cashOnHandSen??0),tngOnHandSen:BigInt(row.tngOnHandSen??0)});
   return {...row,...wire(reconciliation),...(reconciliation.balanced?{}:{warning:`Reconciliation mismatch: expected ${reconciliation.expectedSen} sen, actual ${reconciliation.actualSen} sen (difference: ${reconciliation.differenceSen} sen)`})};
 }
-function wire<T>(value: T): import("../src/lib/cloud-contract").Wire<T> {
+function wire<T>(value: T): Wire<T> {
   return JSON.parse(JSON.stringify(value,(_,v)=>typeof v === "bigint"?Number(sumSen([v])):v));
 }
 interface MonthRow { month:string;cash:string;tng:string;cost:string;operating:string;sheetCount:number;closeJson:string|null }
@@ -83,7 +84,7 @@ function months(rows: MonthRow[]) {
     const preview={month:row.month,revenueSen,dailyCostSen,operatingSen,...computeProfit({revenueSen,dailyCostSen,operatingSen})};
     const close=row.closeJson===null?null:closeRecord(JSON.parse(row.closeJson) as RawClose);
     const closed=close!==null&&!close.reopenedAt;
-    const tile: import("../src/services/dashboard").MonthTile=closed?{
+    const tile: MonthTile=closed?{
       month:row.month,revenueSen:BigInt(close.revenueSen),dailyCostSen:BigInt(close.dailyCostSen),grossSen:BigInt(close.grossSen),
       operatingSen:BigInt(close.operatingSen),netSen:BigInt(close.netSen),status:"closed",balanced:close.balanced,
     }:{...preview,status:close?.reopenedAt?"reopened":"open"};
@@ -91,7 +92,7 @@ function months(rows: MonthRow[]) {
   });
 }
 
-export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close", identity: import("./auth").CloudIdentity, requestedMonth?: string): Promise<CloudReads[typeof page]> {
+export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close", identity: CloudIdentity, requestedMonth?: string): Promise<CloudReads[typeof page]> {
   const current = getTodayInKualaLumpur().slice(0,7);
   // Match resolveActiveMonthView inside the same read transaction, before JS consumes its rows.
   const active = requestedMonth && isValidMonthStr(requestedMonth) ? sql`${requestedMonth>current?current:requestedMonth}` : sql`
