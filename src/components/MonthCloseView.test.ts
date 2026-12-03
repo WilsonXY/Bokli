@@ -66,7 +66,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "600.00",
@@ -108,7 +109,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "300.00",
@@ -160,7 +162,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "abc",
@@ -185,7 +188,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "300.00",

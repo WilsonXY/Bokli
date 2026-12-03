@@ -92,7 +92,8 @@ describe("ExpensesView frontend review fixes", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           initialExpenses: [],
           summary: null,
           isClosed: false,
@@ -118,7 +119,8 @@ describe("ExpensesView frontend review fixes", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           initialExpenses: [
             {
               id: 1,
@@ -155,7 +157,8 @@ describe("ExpensesView frontend review fixes", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           initialExpenses: [],
           isClosed: false,
           initialIsDraftOpen: true,
@@ -177,7 +180,8 @@ describe("ExpensesView frontend review fixes", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           initialExpenses: [],
           isClosed: false,
           initialIsDraftOpen: true,
@@ -194,7 +198,8 @@ describe("ExpensesView frontend review fixes", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           initialExpenses: [],
           isClosed: false,
           initialIsDraftOpen: true,
@@ -231,7 +236,8 @@ describe("ExpensesView frontend review fixes", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           initialExpenses: [
             {
               id: 1,
@@ -286,7 +292,8 @@ describe("ExpensesView frontend review fixes", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           initialExpenses: [
             {
               id: 1,

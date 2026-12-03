@@ -11,7 +11,6 @@ async function load(query: string) {
   const c = page.closeRecord;
   return {
     currentMonth: page.activeMonth,
-    availableMonths: page.availableMonths,
     monthOptions: page.monthOptions,
     financials: page.financials,
     hasSheetsInMonth: page.hasSheetsInMonth,

@@ -26,8 +26,8 @@ export interface CostLineItem {
 }
 
 export interface DailySheetFormProps {
-  /** Cloud build: re-fetch the page data; router.refresh() only re-renders a static page. */
-  onRefresh?: () => void;
+  /** Re-fetches the page data (the page is static, so router.refresh() would not). */
+  onRefresh: () => void;
   date: string;
   initialCashSen: number;
   initialTngSen: number;
@@ -432,7 +432,7 @@ export function DailySheetForm({
   initialExpandedIndex,
 }: DailySheetFormProps) {
   const router = useRouter();
-  const refresh = onRefresh ?? (() => router.refresh());
+  const refresh = onRefresh;
   const { t } = useI18n();
   const [, startTransition] = useTransition();
 
