@@ -52,8 +52,9 @@ const routes = Object.fromEntries(
 // a later save of the same figures.
 // Built for one tab at a time: two tabs share the storage without coordination.
 // Known limits: when unsure, a stored key is reused (never double count). If
-// storage cleanup fails after an OK reply, one genuine identical repeat save
-// within a day can be taken as a replay. A change made on another device
+// storage cleanup fails after an OK reply, or an add that saved is still
+// stored because its "last add" answer was never shown, one genuine identical
+// repeat save within a day can be taken as a replay. A change made on another device
 // between the two saves (an Admin reopening the month) is not seen: the save
 // reports success, and the refreshed page shows the real state.
 interface PendingSave { operation: CloudOperation; input: string; key: string; createdAt: number; reported?: boolean }
@@ -111,7 +112,7 @@ function store(entries: PendingSave[]) {
     unstored = entries;
   }
 }
-/** The record a save replaces, or null for saves that add (Operating Expenses). */
+/** The record a save replaces, or null for Operating Expense adds and deletes, which replace none. */
 function record(operation: CloudOperation, input: string): string | null {
   const { date, month } = JSON.parse(input) as { date?: string; month?: string };
   if (operation === "sheet.save" || operation === "sheet.delete") return `sheet ${date}`;
@@ -135,7 +136,8 @@ async function lookup(operation: CloudOperation, key: string, actor: string): Pr
   url.searchParams.set("operationId", key);
   try {
     const answer = await getJson<CloudOperationStatus>(url.href, { "X-Bokli-Actor-Id": actor });
-    const valid = answer?.saved === false || (answer?.saved === true && typeof answer.result === "object" && answer.result !== null);
+    const result = answer?.saved === true ? answer.result : null;
+    const valid = answer?.saved === false || (typeof result === "object" && result !== null && !Array.isArray(result));
     return valid ? answer : null;
   } catch {
     return null;
@@ -214,7 +216,7 @@ export async function checkUnconfirmed<O extends CloudOperation>(
     shown: () => {
       for (const e of saved) settle(e.key);
       const reported = new Set(notSaved.map((e) => e.key));
-      store(load().map((e) => (reported.has(e.key) ? { ...e, reported: true } : e)));
+      if (reported.size) store(load().map((e) => (reported.has(e.key) ? { ...e, reported: true } : e)));
     },
   };
 }

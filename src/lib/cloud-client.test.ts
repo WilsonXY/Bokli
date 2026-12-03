@@ -226,3 +226,16 @@ it("leaves unconfirmed adds untouched when the server can't be asked", async () 
   answer.shown();
   expect(pending()).toEqual(before);
 });
+
+it("lets a Month Close after a reopen go through, even with the same counts", async () => {
+  const counts = { month: "2026-09", cashOnHandSen: 100, tngOnHandSen: 0, confirmEmpty: true };
+  const { save } = await page();
+  replies.push(lost, lost); // close: stored by the server, reply lost
+  await save("month.close", counts);
+  replies.push(() => Response.json({ close: {}, message: "reopened" }));
+  await save("month.reopen", { month: "2026-09", reason: "fix a sheet" });
+  replies.push(() => Response.json({ balanced: true }, { status: 201 }));
+  expect((await save("month.close", counts)).saved).toBe(true);
+  expect(sent[3]).toMatchObject({ method: "POST", url: "/api/cloud-v1/close" });
+  expect(sent[3].key).not.toBe(sent[0].key);
+});

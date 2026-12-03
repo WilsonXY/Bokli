@@ -232,7 +232,7 @@ export function ExpensesView({
     let cancelled = false;
     // Stored entries come from browser storage: describe them without trusting them.
     const describe = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
-      `${getCategoryLabel(String(type))} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
+      `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
 
     checkUnconfirmed("expense.add").then(({ saved, notSaved, shown }) => {
       // Not shown: the next page load asks again.
