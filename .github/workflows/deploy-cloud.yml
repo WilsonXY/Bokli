@@ -11,7 +11,7 @@ on:
 
 permissions:
   contents: read
-  checks: read # read this commit's CI results
+  actions: read # read this commit's CI run
 
 concurrency:
   group: deploy-cloud-production
@@ -34,9 +34,10 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && ${#TAG} -le 80 ]] || { echo "Tag must look like v2.0.0"; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-      - name: CI passed on this commit and the health login is set up
+      - name: CI passed on this commit and the health login gets through Cloudflare Access
         # Before any database step. The Client ID goes into the Worker's config, and a malformed one
-        # would make the Worker refuse every request, so it is checked here.
+        # would make the Worker refuse every request, so it is checked here. The live Worker must
+        # answer the token with JSON (403 until this deploy sets the ID, then ok), not the login page.
         env:
           GH_TOKEN: ${{ github.token }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
@@ -44,10 +45,19 @@ jobs:
         run: |
           [[ "$CF_ACCESS_CLIENT_ID" =~ ^[A-Za-z0-9_-]+\.access$ && -n "$CF_ACCESS_CLIENT_SECRET" ]] ||
             { echo "::error::Set the CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET secrets (docs/runbook-cloud.md)"; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" > "$RUNNER_TEMP/checks.json"
+          # A header file keeps the secret off curl's command line.
+          printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers"
+          curl -sS --max-time 10 -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health | jq -e 'type == "object"' > /dev/null ||
+            { echo "::error::Cloudflare Access did not let the health token through to the Worker (docs/runbook-cloud.md)"; exit 1; }
+          # CI's latest run on main for this commit (a later scheduled or manual run counts) must have
+          # passed as a whole, with every job below in it.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&per_page=100" \
+            -q '.workflow_runs | max_by(.id) // empty | select(.status == "completed" and .conclusion == "success") | .id')
+          [ -n "$run" ] || { echo "::error::CI's latest run on $GITHUB_SHA has not passed. Wait for CI on main to finish green, then re-run this deploy."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
           for c in check build deploy-scripts d1-foundation browser-flows; do
-            jq -e --arg c "$c" 'any(.check_runs[]; .name == $c and .app.slug == "github-actions" and .conclusion == "success")' "$RUNNER_TEMP/checks.json" > /dev/null ||
-              { echo "::error::CI's $c has not passed on $GITHUB_SHA. Wait for CI on main to finish green, then re-run this deploy."; exit 1; }
+            jq -e --arg c "$c" 'any(.jobs[]; .name == $c and .conclusion == "success")' "$RUNNER_TEMP/jobs.json" > /dev/null ||
+              { echo "::error::CI run $run on $GITHUB_SHA has no passed $c job."; exit 1; }
           done
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -89,14 +99,10 @@ jobs:
           npx wrangler deployments status --config workers/wrangler.json --env production | tee /dev/stderr | grep -qF "$TAG $GITHUB_SHA"
           bash scripts/cloud-route.sh status | tee /dev/stderr | grep -q '^CLOUD:'
       - name: bokli.ktte.me answers through the login with this version and its database
-        env:
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           for _ in $(seq 12); do
-            got=$(curl -sS --max-time 10 -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
-              https://bokli.ktte.me/api/health) || true
-            [ "$(jq -r 'select(.status == "ok") | .version' <<<"$got" 2>/dev/null)" = "$TAG" ] && { echo "Live: $got"; exit 0; }
+            got=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
+            [ "$(jq -r 'select(.status == "ok") | .version' <<<"${got% (HTTP *}" 2>/dev/null)" = "$TAG" ] && { echo "Live: $got"; exit 0; }
             sleep 5
           done
           echo "::error::/api/health did not answer ok with $TAG. Last answer: ${got:0:300}"; exit 1
