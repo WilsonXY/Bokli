@@ -205,3 +205,24 @@ it("treats a status answer of saved without a result as unknown", async () => {
   expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
   expect(pending()).toHaveLength(1);
 });
+
+it("keeps the key when the resend after a not-saved answer loses its reply too", async () => {
+  const { save } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  replies.push(() => Response.json({ saved: false }), lost, lost);
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect(pending()).toMatchObject([{ key: sent[0].key }]);
+});
+
+it("leaves unconfirmed adds untouched when the server can't be asked", async () => {
+  replies.push(lost, lost);
+  await (await page()).save("expense.add", { month: "2026-05", type: "rental", amountSen: 5000 });
+  const before = pending();
+  const { checkUnconfirmed } = await page();
+  replies.push(lost);
+  const answer = await checkUnconfirmed("expense.add");
+  expect(answer).toMatchObject({ saved: [], notSaved: [] });
+  answer.shown();
+  expect(pending()).toEqual(before);
+});
