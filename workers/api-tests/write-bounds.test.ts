@@ -80,10 +80,10 @@ it("records actual authenticated write/status/replay/error statement and paramet
     ["sheets","POST",{...daily,costLines:[]},"max-save",f.mom,409], // operation ID reused with a new body
   ];
   const evidence=[];
-  for(const [path,method,body,key,identity,status] of cases) {
+  for(const [index,[path,method,body,key,identity,status]] of cases.entries()) {
     const measured=instrument(env.BOKLI_DB);
     const response=await f.send(path,method,body,key,identity,measured.binding);
-    expect(response.status,`${method} ${path} ${key}`).toBe(status);
+    expect(response.status,`case ${index}: ${method} ${path}`).toBe(status);
     const executed=measured.queries.filter(q=>q.executed);
     expect(executed.length).toBeGreaterThan(0);expect(executed.length).toBeLessThanOrEqual(50);
     expect(Math.max(...executed.map(q=>q.parameters.length))).toBeLessThanOrEqual(100);
