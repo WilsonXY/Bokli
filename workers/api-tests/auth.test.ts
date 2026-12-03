@@ -49,12 +49,13 @@ it.each([
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,claims)}});
   expect(response.status).toBe(401);
 });
-it("rejects a token in the second it expires, and accepts the same token a minute earlier",async()=>{
+it("rejects a token in its expiry second; accepts one that expires a minute later",async()=>{
   const now=Math.floor(Date.now()/1000);
   const send=async(exp:number)=>(await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{exp,iat:now-60,nbf:now-60})}})).status;
+  // First, while the clock is most likely still in that second; it is refused before the keys are fetched.
+  expect(await send(now)).toBe(401);
   jwks([key]);
   expect(await send(now+60)).toBe(200);
-  expect(await send(now)).toBe(401); // refused before the keys are fetched
 });
 it.each(["", "invalid", "a.b.c", "a.b", "a.b.c.d", "x".repeat(16385)])("rejects malformed JWT #%#",async jwt=>{
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":jwt}});

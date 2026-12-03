@@ -87,7 +87,7 @@ it("records actual authenticated write/status/replay/error statement and paramet
     expect(Math.max(...executed.map(q=>q.parameters.length))).toBeLessThanOrEqual(100);
     evidence.push({path,method,status:response.status,statements:executed.length,maxParameters:Math.max(...executed.map(q=>q.parameters.length)),maxSqlBytes:Math.max(...executed.map(q=>new TextEncoder().encode(q.sql).length)),queries:executed.map(q=>({sql:q.sql,parameters:q.parameters.length,executed:q.executed}))});
   }
-  // Each case did what it should: the last reuses an operation ID with a different body.
+  // No case was refused by mistake (replays are proven in write-safety); the last reuses an operation ID with a new body.
   expect(evidence.map(e=>e.status)).toEqual([201,201,200,200,200,200,201,200,409]);
   console.log("STAGE4_WRITE_METRICS",JSON.stringify({costLines:30,deleteIds:50,evidence}));
 },60000);

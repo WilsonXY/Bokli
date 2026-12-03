@@ -94,16 +94,14 @@ it("rolls back a trigger abort and restores the entire existing payload", async 
   await env.BOKLI_TEST_DB.prepare(`CREATE TRIGGER foundation_abort BEFORE INSERT ON cost_lines
     WHEN NEW.note = 'abort-fixture'
     BEGIN SELECT RAISE(ABORT, 'FOUNDATION_TEST_ABORT'); END`).run();
-  const failure = await db.batch([
+  await expect(db.batch([
     db.update(dailySheets).set({ cashSen: 9999, tngSen: 8888, note: "replacement" }).where(eq(dailySheets.id, 41)),
     db.delete(costLines).where(eq(costLines.dailySheetId, 41)),
     db.insert(costLines).values({ dailySheetId: 41, amountSen: 777, category: "other", note: "new valid line" }),
     db.insert(monthCloseEvents).values({ month: "2026-01", action: "close", at: "2026-01-31", snapshot: "synthetic" }),
     db.insert(costLines).values({ dailySheetId: 41, amountSen: 888, category: "other", note: "abort-fixture" }),
     db.insert(dailySheets).values({ date: "2026-01-03", cashSen: 4321 }),
-  ]).catch((error: unknown) => error);
-  expect(failure).toBeInstanceOf(Error);
-  expect(String((failure as Error).cause ?? failure)).toContain("FOUNDATION_TEST_ABORT");
+  ])).rejects.toThrow(/FOUNDATION_TEST_ABORT/);
   expect(await db.select().from(dailySheets)).toEqual(originalSheets);
   expect(await db.select().from(costLines).orderBy(costLines.id)).toEqual(originalLines);
   expect(await db.select().from(monthCloseEvents)).toEqual([]);
@@ -134,12 +132,10 @@ it("enforces the existing cascading Cost Line foreign key", async () => {
 
 it("rolls back earlier batch statements on an SQL error", async () => {
   const db = createD1Adapter(env.BOKLI_TEST_DB);
-  const failure = await db.batch([
+  await expect(db.batch([
     db.insert(dailySheets).values({ id: 41, date: "2026-01-02" }),
     db.run(sql`INSERT INTO foundation_missing_table VALUES (1)`),
-  ]).catch((error: unknown) => error);
-  expect(failure).toBeInstanceOf(Error);
-  expect(String((failure as Error).cause ?? failure)).toContain("no such table");
+  ])).rejects.toThrow(/no such table/);
   expect(await db.select().from(dailySheets)).toEqual([]);
 });
 
