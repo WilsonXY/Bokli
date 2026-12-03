@@ -19,10 +19,18 @@ Before each use, bring it to the latest `main`: `git -C ~/projects/bokli-cloud p
 
 Only GitHub deploys (`.github/workflows/deploy-cloud.yml`); the local token cannot.
 - **Production:** merge the PR, then create a release tag `vX.Y.Z` on `main` (GitHub → Releases → Draft a new
-  release → new tag). The workflow checks the tag is on `main` and the database has no steps that commit lacks
-  (so an older commit can still be released if no database step came after it), applies new database steps,
-  deploys, and checks bokli.ktte.me still points to the Worker. `https://bokli.ktte.me/api/health` is behind the login; the
-  version shows in Cloudflare (Workers & Pages → bokli → Deployments, message `vX.Y.Z <commit>`).
+  release → new tag). The workflow checks the tag is on `main`, that CI passed on that commit (check, build,
+  deploy-scripts, d1-foundation, browser-flows; if CI is still running, wait for it and re-run the deploy), and
+  that the database has no steps that commit lacks (so an older commit can still be released if no database step
+  came after it). Then it applies new database steps, deploys, checks bokli.ktte.me still points to the Worker,
+  and calls `https://bokli.ktte.me/api/health` through the login, which must answer `ok` with the tag's version.
+  The version also shows in Cloudflare (Workers & Pages → bokli → Deployments, message `vX.Y.Z <commit>`).
+- **Health login (one-time setup; deploys stop until it is done):** Cloudflare Zero Trust → Access → Service
+  Auth → Create service token (name `bokli-deploy-health`, no expiry, or note the expiry date). Then Access →
+  Applications → the bokli.ktte.me application → add a policy with action **Service Auth** that includes that
+  token. Then GitHub → Settings → Environments → production → add secrets `CF_ACCESS_CLIENT_ID` (ends in
+  `.access`) and `CF_ACCESS_CLIENT_SECRET`. The deploy passes the Client ID to the Worker, which lets that
+  token read only `/api/health`.
 - **Try a change first:** `npm run cloud:local` (local Worker and database, fake data). There is no
   staging deploy any more (dropped 2026-10-16, so the deploy token only ever serves release tags).
 - **Undo a bad deploy:** Cloudflare → Workers & Pages → bokli → Deployments → the previous version → Rollback.

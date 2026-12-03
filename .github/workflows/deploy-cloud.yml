@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  checks: read # read this commit's CI results
 
 concurrency:
   group: deploy-cloud-production
@@ -33,6 +34,21 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && ${#TAG} -le 80 ]] || { echo "Tag must look like v2.0.0"; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: CI passed on this commit and the health login is set up
+        # Before any database step. The Client ID goes into the Worker's config, and a malformed one
+        # would make the Worker refuse every request, so it is checked here.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          [[ "$CF_ACCESS_CLIENT_ID" =~ ^[A-Za-z0-9_-]+\.access$ && -n "$CF_ACCESS_CLIENT_SECRET" ]] ||
+            { echo "::error::Set the CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET secrets (docs/runbook-cloud.md)"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" > "$RUNNER_TEMP/checks.json"
+          for c in check build deploy-scripts d1-foundation browser-flows; do
+            jq -e --arg c "$c" 'any(.check_runs[]; .name == $c and .app.slug == "github-actions" and .conclusion == "success")' "$RUNNER_TEMP/checks.json" > /dev/null ||
+              { echo "::error::CI's $c has not passed on $GITHUB_SHA. Wait for CI on main to finish green, then re-run this deploy."; exit 1; }
+          done
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
@@ -61,7 +77,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --config workers/wrangler.json --env production --message "$TAG $GITHUB_SHA" --var "APP_VERSION:$TAG"
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+        run: >-
+          npx wrangler deploy --config workers/wrangler.json --env production --message "$TAG $GITHUB_SHA"
+          --var "APP_VERSION:$TAG" --var "ACCESS_HEALTH_SERVICE_ID:$CF_ACCESS_CLIENT_ID"
       - name: The new version is live and bokli.ktte.me points to it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -69,4 +88,16 @@ jobs:
         run: |
           npx wrangler deployments status --config workers/wrangler.json --env production | tee /dev/stderr | grep -qF "$TAG $GITHUB_SHA"
           bash scripts/cloud-route.sh status | tee /dev/stderr | grep -q '^CLOUD:'
+      - name: bokli.ktte.me answers through the login with this version and its database
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          for _ in $(seq 12); do
+            got=$(curl -sS --max-time 10 -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
+              https://bokli.ktte.me/api/health) || true
+            [ "$(jq -r 'select(.status == "ok") | .version' <<<"$got" 2>/dev/null)" = "$TAG" ] && { echo "Live: $got"; exit 0; }
+            sleep 5
+          done
+          echo "::error::/api/health did not answer ok with $TAG. Last answer: ${got:0:300}"; exit 1
 
