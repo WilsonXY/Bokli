@@ -1,6 +1,7 @@
 # Bokli Dev/Prod Database Split
 
-Status: Active (set up 2026-09-08)
+Status: Superseded by [ADR-0007](0007-cloudflare-worker-d1.md) (set up 2026-09-08; laptop retired 2026-11-01).
+Development now uses `npm run cloud:local` and the tests, each with fresh fake data.
 
 ## Context
 

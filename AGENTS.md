@@ -4,12 +4,7 @@ Working rules for any agent (T3 Code/Antigravity, OpenCode) touching this repo.
 Human = Katte; only he merges, deploys, and approves PRs.
 
 ## Domain language
-`CONTEXT.md` is the glossary. Use those exact terms; never the "Avoid" synonyms.
-
-## Knowledge Base (vault): out of date, read-only
-The markdown vault (path is machine-specific) has not been maintained since
-mid-October 2026 and is marked [OUT OF DATE]. Do not rely on it; this repo
-(`docs/`, this file) is the source of truth. Never write to it.
+`GLOSSARY.md` is the glossary. Use those exact terms; never the "Avoid" synonyms.
 
 ## Where it runs
 Production is Cloudflare only: static pages from `npm run build` (`out/`), the
@@ -17,9 +12,12 @@ Worker in `workers/`, and the D1 database `bokli`. The laptop server was retired
 on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 - Never run a command against the remote D1 database (`--remote`) unless Katte
   asked for it in this task. Use `npm run cloud:local` or the tests (fake data).
-- `src/services/` and `src/db/index.ts` (SQLite) no longer run in production.
-  They stay as the reference the Worker tests compare against; tests pass their
-  own temp DB via `BOKLI_DB_PATH`.
+- `src/services/` and `src/db/index.ts` (SQLite) no longer run in production and
+  are being retired (Katte, 2026-12-03): the Worker is the only implementation of
+  the bookkeeping rules. Don't add or change rules there; their test cases are
+  moving to the Worker tests, then both are deleted. Until then `test:d1` still
+  compares Worker responses against them and `workers/reads.ts` imports types
+  from them.
 
 ## Verification (before claiming any change done)
 ```bash

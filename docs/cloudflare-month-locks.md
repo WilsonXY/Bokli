@@ -5,7 +5,7 @@ Migrations reach the cloud database only through the deploy workflow
 SQL guards only; migrations 0000–0008 and all tables/columns remain unchanged.
 Historical `reopened_at = ''` becomes NULL before guards are installed. New
 empty markers are rejected. NULL means closed, a nonempty marker means reopened,
-and re-close restores NULL. The services still write state and audit atomically;
+and re-close restores NULL. The Worker's writes store state and audit atomically;
 these guards do not manufacture audit events or authorize a caller.
 
 The migration protects all nine Daily Sheet, Cost Line and Operating Expense

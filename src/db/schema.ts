@@ -33,7 +33,7 @@ export const users = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     username: text("username").notNull(),
     passwordHash: text("password_hash").notNull(),
-    /** Operator | Admin per CONTEXT.md */
+    /** Operator | Admin per GLOSSARY.md */
     role: text("role").$type<UserRole>().notNull(),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
     updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
