@@ -157,7 +157,7 @@ jobs:
           failed=""
           while read -r f pid; do
             rc=0; wait "$pid" || rc=$?
-            [ "$rc" != 124 ] || echo "::error::$f timed out after 5 minutes"
+            case $rc in 124|137) echo "::error::$f timed out after 5 minutes (or was killed)";; esac
             [ "$rc" = 0 ] || failed="$failed $f"
           done < "$RUNNER_TEMP/pids"
           for f in $flows; do
