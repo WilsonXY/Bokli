@@ -66,7 +66,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "600.00",
@@ -108,7 +109,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "300.00",
@@ -160,7 +162,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "abc",
@@ -185,7 +188,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "300.00",
@@ -224,7 +228,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     hasSheetsInMonth?: boolean;
     confirmEmpty?: boolean;
     submitting?: boolean;
-    response?: { ok: boolean; body: unknown };
+    reply?: { saved: true; result: never } | { saved: false; error: { error?: string; code?: string } };
   }) {
     const closeNote = overrides.closeNote ?? "";
     const confirmEmpty = overrides.confirmEmpty ?? false;
@@ -236,11 +240,8 @@ describe("submitMonthClose (Month Close submit handler)", () => {
       hasSheetsInMonth: overrides.hasSheetsInMonth ?? true,
       confirmEmpty,
     });
-    const response = overrides.response ?? { ok: true, body: { success: true } };
-    const fetchImpl = vi.fn(async () => ({
-      ok: response.ok,
-      json: async () => response.body,
-    })) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+    const reply = overrides.reply ?? { saved: true, result: {} as never };
+    const saveImpl = vi.fn(async () => reply) as unknown as typeof import("@/lib/cloud-client").save & ReturnType<typeof vi.fn>;
     const deps = {
       submitting: overrides.submitting ?? false,
       gating,
@@ -252,13 +253,13 @@ describe("submitMonthClose (Month Close submit handler)", () => {
       setSubmitting: vi.fn(),
       setSuccessMessage: vi.fn(),
       onClosed: vi.fn(),
-      fetchImpl,
+      saveImpl,
     };
     return deps;
   }
 
   function expectBlocked(deps: ReturnType<typeof setup>, message: string) {
-    expect(deps.fetchImpl).not.toHaveBeenCalled();
+    expect(deps.saveImpl).not.toHaveBeenCalled();
     expect(deps.setSubmitting).not.toHaveBeenCalled();
     expect(deps.onClosed).not.toHaveBeenCalled();
     expect(deps.setErrorMessage).toHaveBeenNthCalledWith(1, null);
@@ -305,7 +306,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
   it("does nothing while a submission is already in flight", async () => {
     const deps = setup({ cashInput: "300.00", tngInput: "200.00", submitting: true });
     await submitMonthClose(deps);
-    expect(deps.fetchImpl).not.toHaveBeenCalled();
+    expect(deps.saveImpl).not.toHaveBeenCalled();
     expect(deps.setErrorMessage).not.toHaveBeenCalled();
     expect(deps.setSubmitting).not.toHaveBeenCalled();
   });
@@ -314,11 +315,10 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     const deps = setup({ cashInput: "300.00", tngInput: "200.00" });
     await submitMonthClose(deps);
 
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
-    const [url, init] = (deps.fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(url).toBe("/api/close");
-    expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body)).toEqual({
+    expect(deps.saveImpl).toHaveBeenCalledTimes(1);
+    const [operation, input] = (deps.saveImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(operation).toBe("month.close");
+    expect(JSON.parse(JSON.stringify(input))).toEqual({
       month: "2026-05",
       cashOnHandSen: 30000,
       tngOnHandSen: 20000,
@@ -343,9 +343,9 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     });
     await submitMonthClose(deps);
 
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
-    const [, init] = (deps.fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(JSON.parse(init.body)).toEqual({
+    expect(deps.saveImpl).toHaveBeenCalledTimes(1);
+    const [, input] = (deps.saveImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(input).toEqual({
       month: "2026-05",
       cashOnHandSen: 45000,
       tngOnHandSen: 0,
@@ -359,11 +359,11 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     const deps = setup({
       cashInput: "300.00",
       tngInput: "200.00",
-      response: { ok: false, body: { error: "Unauthorized" } },
+      reply: { saved: false, error: { error: "Unauthorized" } },
     });
     await submitMonthClose(deps);
 
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
+    expect(deps.saveImpl).toHaveBeenCalledTimes(1);
     expect(deps.setErrorMessage).toHaveBeenLastCalledWith(t.unauthorizedError);
     expect(deps.setSuccessMessage).not.toHaveBeenCalled();
     expect(deps.onClosed).not.toHaveBeenCalled();

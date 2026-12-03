@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
-import { findMissingOtherNoteIndex } from "@/components/DailySheetForm";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -11,20 +10,20 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+import { DailySheetForm, canOpenDeleteSheetModal } from "./DailySheetForm";
 import {
-  DailySheetForm,
   mergeCostLines,
   consolidateCostLines,
   consolidateCostLinesForSave,
   tryConsolidateCostLines,
   toggleCostLineExpansion,
   createNewCostLine,
+  findMissingOtherNoteIndex,
   findZeroCostLineIndex,
   getCostLineKey,
   rebaseCostLinesAfterSave,
-  canOpenDeleteSheetModal,
   type CostLineItem,
-} from "./DailySheetForm";
+} from "./daily-sheet-draft";
 import { DICTIONARY, translateApiError } from "@/lib/i18n";
 import { CostLineAmountOverflowError } from "@/lib/cost-line-group";
 import { tryParseSen } from "@/lib/money";
@@ -57,6 +56,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
         initialCostLines: [],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -82,6 +82,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
         initialCostLines: [],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -101,6 +102,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
         initialCostLines: [],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -126,6 +128,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
         initialCostLines: [],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -148,6 +151,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
         initialCostLines: [],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -272,6 +276,7 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
         ],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -339,6 +344,7 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
         initialCostLines: [lineA, lineB, lineC],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
     expect(html3).toContain("Rice");
@@ -357,6 +363,7 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
         initialCostLines: [lineA],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
     expect(htmlSingle).toContain('value="10"');
@@ -371,6 +378,7 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
         initialCostLines: [lineA, lineC],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
     expect(html2).toContain("Rice");
@@ -586,6 +594,7 @@ describe("Cost line inline errors and boxed styling parity", () => {
         ],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
         initialNoteErrorIndex: 0,
       })
     );
@@ -615,6 +624,7 @@ describe("Cost line inline errors and boxed styling parity", () => {
         ],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
         initialCostAmountErrorIndex: 0,
       })
     );
@@ -864,6 +874,7 @@ describe("add cost button always visible and unfilled row replacement (createNew
         ],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -882,6 +893,7 @@ describe("add cost button always visible and unfilled row replacement (createNew
         ],
         isClosed: true,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -903,6 +915,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
         initialExpandedIndex: null,
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -929,6 +942,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
         ],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -955,6 +969,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
         initialExpandedIndex: 0,
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -974,6 +989,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
         initialExpandedIndex: 1,
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -1000,6 +1016,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
         initialExpandedIndex: 0,
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -1028,6 +1045,7 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
         ],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -1058,6 +1076,7 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
         ],
         isClosed: false,
         todayKl: "2026-05-15",
+        onRefresh: () => {},
       })
     );
 
@@ -1321,6 +1340,7 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     initialCostLines: [] as CostLineItem[],
     isClosed: false,
     todayKl: "2026-05-15",
+    onRefresh: () => {},
   };
   const SAVED = { id: 1, updatedAt: "2026-05-15T10:00:00.000Z" };
 
