@@ -51,7 +51,7 @@ const closeJson = sql`json_object('id',CAST(c.id AS TEXT),'month',c.month,
   'cashOnHandSen',CAST(c.cash_on_hand_sen AS TEXT),'tngOnHandSen',CAST(c.tng_on_hand_sen AS TEXT),
   'note',c.note,'closedAt',c.closed_at,'reopenedAt',c.reopened_at,'reopenReason',c.reopen_reason)`;
 
-function closeRecord(raw: RawClose): import("../src/lib/cloud-contract").Wire<import("../src/services/month-close").MonthCloseWithReconciliation> {
+function closeRecord(raw: RawClose): import("../src/lib/cloud-contract").Wire<import("../src/lib/cloud-contract").MonthCloseWithReconciliation> {
   const row = {...raw,id:id(raw.id),
     revenueSen:Number(sen(raw.revenueSen)),dailyCostSen:Number(sen(raw.dailyCostSen)),grossSen:Number(sen(raw.grossSen)),
     operatingSen:Number(sen(raw.operatingSen)),netSen:Number(sen(raw.netSen)),
@@ -83,7 +83,7 @@ function months(rows: MonthRow[]) {
     const preview={month:row.month,revenueSen,dailyCostSen,operatingSen,...computeProfit({revenueSen,dailyCostSen,operatingSen})};
     const close=row.closeJson===null?null:closeRecord(JSON.parse(row.closeJson) as RawClose);
     const closed=close!==null&&!close.reopenedAt;
-    const tile: import("../src/services/dashboard").MonthTile=closed?{
+    const tile: import("../src/lib/cloud-contract").MonthTile=closed?{
       month:row.month,revenueSen:BigInt(close.revenueSen),dailyCostSen:BigInt(close.dailyCostSen),grossSen:BigInt(close.grossSen),
       operatingSen:BigInt(close.operatingSen),netSen:BigInt(close.netSen),status:"closed",balanced:close.balanced,
     }:{...preview,status:close?.reopenedAt?"reopened":"open"};

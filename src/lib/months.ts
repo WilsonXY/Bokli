@@ -1,4 +1,4 @@
-import type { MonthStatus, MonthTile } from "@/services/dashboard";
+import type { MonthStatus, MonthTile } from "@/lib/cloud-contract";
 import { isValidMonthStr } from "@/lib/money";
 
 export interface MonthOption {

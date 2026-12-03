@@ -6,7 +6,7 @@ import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput } from "@/lib/
 import { apiFetch } from "@/lib/cloud-client";
 import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
-import type { OperatingExpenseType } from "@/services/operating-expense";
+import type { OperatingExpenseType } from "@/lib/vocab";
 
 // How long the add/delete success banner stays visible before it auto-dismisses.
 const SUCCESS_BANNER_MS = 3000;
