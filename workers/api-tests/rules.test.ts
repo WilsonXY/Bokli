@@ -102,6 +102,7 @@ describe("Month Close", () => {
     await f.run("sheet.save", day("2026-01-09", [line("restock",1234),line("other",5,"ice")], 77, 0));
     const db = createD1Adapter(env.BOKLI_DB);
     const page = await readMonthPage(db, "close", momActor.identity, "2026-01") as CloudReads["close"];
+    expect(await readMonthPage(db, "close", momActor.identity)).toEqual(page); // no ?month=: the latest month with data
     expect((await readMonthPage(db, "expenses", momActor.identity, "2026-01") as CloudReads["expenses"]).summary).toEqual(page.financials);
     const {body} = await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:"short"});
     const {month,revenueSen,dailyCostSen,grossSen,operatingSen,netSen} = body.close;

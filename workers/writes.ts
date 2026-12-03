@@ -288,7 +288,7 @@ const closeMonth: Run = async (db, {identity, email}, key, body) => {
   if (receipt) return result(receipt,payload,"");
   for (let attempt=0;attempt<3;attempt++) {
     const [snapshot] = await db.all<MonthTotals>(monthTotalsQuery(sql`${businessMonth}`));
-    const {revenueSen:revenue,dailyCostSen:cost,operatingSen:operating,grossSen,netSen} = monthFigures(businessMonth,snapshot);
+    const {revenueSen:revenue,dailyCostSen:cost,operatingSen:operating,grossSen,netSen} = monthFigures(snapshot);
     const r = evaluateReconciliation({expectedSen:netSen,cashOnHandSen:BigInt(cash),tngOnHandSen:BigInt(tng)});
     const at = new Date().toISOString();
     const warning = r.balanced ? null : `Reconciliation mismatch: expected ${r.expectedSen} sen, actual ${r.actualSen} sen (difference: ${r.differenceSen} sen)`;
