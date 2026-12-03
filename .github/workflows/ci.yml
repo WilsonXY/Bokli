@@ -115,10 +115,14 @@ jobs:
         # Docs and test-only PRs skip the browser run but still report success,
         # so this check can be required.
         id: app
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          if [ "${{ github.event_name }}" = pull_request ] &&
-             ! git diff --name-only "origin/${{ github.base_ref }}...HEAD" |
-               grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)'; then
+          # A failed diff stops the step here instead of skipping the run.
+          changed=$([ "$EVENT" != pull_request ] || git diff --name-only "origin/$BASE_REF...HEAD")
+          if [ "$EVENT" = pull_request ] &&
+             ! grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)' <<<"$changed"; then
             echo "Only docs or tests changed: skipping the browser run."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
@@ -137,6 +141,8 @@ jobs:
         run: npm run build
       - name: Browser flows (side by side, each with its own local Worker)
         if: steps.app.outputs.run == 'true'
+        # Ends before the job's own limit, so a hang still prints logs and keeps the evidence.
+        timeout-minutes: 15
         env:
           WRANGLER_SEND_METRICS: "false"
           SIZE: ${{ github.event_name == 'pull_request' && '--mobile' || '' }}
@@ -158,4 +164,5 @@ jobs:
         with:
           name: browser-flows-evidence
           path: .evidence/
+          include-hidden-files: true
           retention-days: 7

@@ -13,7 +13,8 @@ async function draft(page, category, amount) {
   return form.getByRole("button", { name: "Add Expense" });
 }
 const expectStored = async (page, want) => {
-  const got = await stored(page);
+  let got;
+  for (let i = 0; i < 50 && (got = await stored(page)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
 

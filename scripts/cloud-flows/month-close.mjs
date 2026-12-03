@@ -9,13 +9,15 @@ const stored = (page) => page.evaluate(async (m) => {
   return c && `cash ${c.cashOnHandSen}, tng ${c.tngOnHandSen}, ${c.reopenedAt ? "reopened" : "closed"}`;
 }, month);
 const expectStored = async (page, want) => {
-  const got = await stored(page);
+  let got;
+  for (let i = 0; i < 50 && (got = await stored(page)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
 async function expectTile(page, status) {
   await page.goto(`/dashboard?month=${month}`);
   await page.getByRole("button", { name: "Switch to English" }).click();
-  await page.getByText(status, { exact: true }).first().waitFor();
+  // In the loaded month picker: the loading skeleton shows every status at once.
+  await page.locator('button[aria-haspopup="listbox"]').getByText(status, { exact: true }).waitFor();
 }
 
 export default async function flow({ page, shot, openAs }) {
