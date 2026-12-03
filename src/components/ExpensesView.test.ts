@@ -222,8 +222,9 @@ describe("ExpensesView frontend review fixes", () => {
 
       // Verify note input has error border and accessibility attributes
       expect(html).toContain('aria-invalid="true"');
-      expect(html).toContain('aria-describedby="expense-note-error"');
-      expect(html).toContain("border-finance-loss");
+      const noteInput = html.match(/<input[^>]*aria-describedby="expense-note-error"[^>]*>/)?.[0] ?? "";
+      expect(noteInput).toContain('aria-invalid="true"');
+      expect(noteInput).toMatch(/class="(?:[^"]* )?border-finance-loss[ "]/);
 
       // Verify top inlineError banner is NOT present
       expect(html).not.toContain("animate-slide-down");
