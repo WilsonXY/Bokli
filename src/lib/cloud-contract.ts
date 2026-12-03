@@ -35,4 +35,9 @@ export interface CloudMutationHeaders {
   "X-Bokli-Api-Generation": "cloud-v1";
 }
 export type CloudOperation = "sheet.save" | "sheet.delete" | "expense.add" | "expense.delete" | "month.close" | "month.reopen";
+/** `${method} ${page}` of each keyed write under the cloud API prefix. */
+export const cloudOperations: Record<string,CloudOperation> = {
+  "POST sheets":"sheet.save", "DELETE sheets":"sheet.delete", "POST expenses":"expense.add", "DELETE expenses":"expense.delete",
+  "POST close":"month.close", "POST close/reopen":"month.reopen",
+};
 export type CloudOperationStatus<T = unknown> = {saved:false} | {saved:true;status:200|201;result:T};
