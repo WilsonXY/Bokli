@@ -33,7 +33,7 @@ beforeAll(() => {
   const opened = openDb(dbPath);
   db = opened.db;
   sqlite = opened.sqlite;
-  migrate(db, { migrationsFolder: "drizzle" });
+  migrate(db, { migrationsFolder: path.resolve(process.cwd(), "drizzle") });
 });
 
 afterAll(() => {

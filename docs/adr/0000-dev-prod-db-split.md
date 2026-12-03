@@ -13,7 +13,7 @@ there was only one database: `data/bokli.db`, used by both the dev server
 ## Decision
 
 Split dev and prod via the existing `BOKLI_DB_PATH` contract
-(`src/db/index.ts`, documented in `.env.example`):
+(`src/db/index.ts`, since deleted with the SQLite services; documented in `.env.example`):
 
 - `.env.local` at the repo root (git-ignored) sets
   `BOKLI_DB_PATH=/home/penguin/projects/bokli/data-dev/bokli.db`, so `next dev`

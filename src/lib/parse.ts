@@ -4,7 +4,7 @@
  * Each helper returns a result object instead of throwing, so a route can turn
  * a failure straight into a `{ error, code }` response. Error prose matches
  * what the routes returned before these helpers existed; codes stay inside the
- * existing `ApiErrorCode` vocabulary.
+ * Worker's existing `ApiError` code set.
  *
  * Intentionally stricter than the hand-rolled checks they replaced (each only
  * turns an abuse-edge input into a 4xx; no valid request changes outcome):
