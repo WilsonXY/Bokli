@@ -34,8 +34,9 @@ it("deletes a Daily Sheet from the string id and updatedAt a query string carrie
 
 it("still accepts an unkeyed Operating Expense add over HTTP, under a fresh server key", async () => {
   const w = await writeFixture();
-  const reply = await w.send("expenses","POST",expense);
-  fetchMock.assertNoPendingInterceptors(); fetchMock.deactivate();
+  let reply: Response;
+  try { reply = await w.send("expenses","POST",expense); fetchMock.assertNoPendingInterceptors(); }
+  finally { fetchMock.deactivate(); }
   expect(reply.status).toBe(201);
   expect(await env.BOKLI_DB.prepare("SELECT count(*) AS n FROM cloud_operation_receipts WHERE operation='expense.add'").first("n")).toBe(1);
 });

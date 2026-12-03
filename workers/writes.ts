@@ -168,7 +168,7 @@ export async function mutate(request: Request, env: WorkerEnv, identity: CloudId
   } else if (url.search) invalid("Unexpected query parameters");
   // Unkeyed expense adds are compatibility-only: a fresh key, never retried.
   const key = operation === "expense.add" && !request.headers.has("Idempotency-Key") ? crypto.randomUUID() : request.headers.get("Idempotency-Key");
-  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string}, operation, key, input);
+  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string} /* unchecked: runOperation normalizes it or refuses */, operation, key, input);
 }
 
 export interface Actor { identity: CloudIdentity; email: string }
@@ -178,8 +178,8 @@ type OperationResult = ReturnType<typeof result>;
  * Runs one keyed Operation as a single D1 batch: validates the input, applies it at most once
  * per actor and key, and returns the stored result. Input and registered guard refusals throw
  * WriteError; money overflow (MoneyRangeError, D1 integer overflow) and other D1 failures pass
- * through for the caller to map. `email` is the signed Access email; the batch re-checks that
- * it is still mapped to the actor.
+ * through for the caller to map. `email` is the signed Access email: a malformed one throws
+ * ApiError 403 unknownIdentity, and the batch re-checks that it is still mapped to the actor.
  */
 export async function runOperation(binding: D1Database, actor: Actor, operation: Operation, key: unknown, input: Record<string, unknown>): Promise<OperationResult> {
   const checkedKey = operationId(key);
