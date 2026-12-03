@@ -1,5 +1,6 @@
 import { applyD1Migrations, env, SELF, fetchMock } from "cloudflare:test";
-import { beforeAll, beforeEach, afterEach, expect, it } from "vitest";
+import { beforeAll, beforeEach, afterEach, expect, it, vi } from "vitest";
+import worker from "../index";
 import { signingKey, token, jwks, seedIdentity, type SigningKey } from "./jwt-fixtures";
 let key: SigningKey;
 beforeAll(async()=>{key=await signingKey();});
@@ -49,13 +50,19 @@ it.each([
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,claims)}});
   expect(response.status).toBe(401);
 });
-it("rejects a token in its expiry second; accepts one that expires a minute later",async()=>{
-  const now=Math.floor(Date.now()/1000);
-  const send=async(exp:number)=>(await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{exp,iat:now-60,nbf:now-60})}})).status;
-  // First, while the clock is most likely still in that second; it is refused before the keys are fetched.
-  expect(await send(now)).toBe(401);
-  jwks([key]);
-  expect(await send(now+60)).toBe(200);
+it("rejects a token in its expiry second and accepts it a minute earlier",async()=>{
+  // A pinned clock: a real one could tick past the expiry second and hide an off-by-one.
+  const expiry=1_800_000_000;
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime((expiry-60)*1000);
+    const jwt=await token(key,{exp:expiry});
+    const send=async()=>(await worker.fetch(new Request("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":jwt}}),env)).status;
+    jwks([key]);
+    expect(await send()).toBe(200);
+    vi.setSystemTime(expiry*1000);
+    expect(await send()).toBe(401); // refused before the keys are fetched
+  } finally { vi.useRealTimers(); }
 });
 it.each(["", "invalid", "a.b.c", "a.b", "a.b.c.d", "x".repeat(16385)])("rejects malformed JWT #%#",async jwt=>{
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":jwt}});

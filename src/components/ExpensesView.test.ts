@@ -221,7 +221,6 @@ describe("ExpensesView frontend review fixes", () => {
       expect(html).toContain("font-medium");
 
       // Verify note input has error border and accessibility attributes
-      expect(html).toContain('aria-invalid="true"');
       const noteInput = html.match(/<input[^>]*aria-describedby="expense-note-error"[^>]*>/)?.[0] ?? "";
       expect(noteInput).toContain('aria-invalid="true"');
       expect(noteInput).toMatch(/class="(?:[^"]* )?border-finance-loss[ "]/);

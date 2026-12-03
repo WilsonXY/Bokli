@@ -103,8 +103,8 @@ describe("formatMyr", () => {
   });
 
   it("round-trips with parseSen", () => {
-    for (const s of ["0.00", "12.34", "99.99", "1000.01", "-1.50"]) {
-      expect(formatMyr(parseSen(s)).replace("RM", "")).toBe(s);
+    for (const [s, shown] of [["0", "RM0.00"], ["12.34", "RM12.34"], ["99.9", "RM99.90"], ["1000.01", "RM1000.01"], ["-1.5", "-RM1.50"]]) {
+      expect(formatMyr(parseSen(s))).toBe(shown);
     }
   });
 });

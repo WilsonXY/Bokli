@@ -167,7 +167,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
   });
 });
 
-describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
+describe("mergeCostLines and getCostLineKey", () => {
   it("getCostLineKey produces stable unique keys for lines by id, ids, clientId, and category+note", () => {
     expect(getCostLineKey({ id: 42, category: "restock", amountSen: 1000 })).toBe("cost-line-42");
     expect(getCostLineKey({ ids: [103, 101, 102], category: "gas", amountSen: 2000 })).toBe("cost-line-101-102-103");
@@ -1150,9 +1150,6 @@ describe("shared merge rule in the form (Phase 7)", () => {
     expect(merged[0].amountSen).toBe(3500);
     expect(merged[0].amountInput).toBe("35");
     expect(merged[0].clientId).toBe("c-7");
-
-    const afterDelete = merged.filter((_, i) => i !== 0);
-    expect(afterDelete.flatMap((l) => l.ids ?? [])).toEqual([]);
   });
 
   it("keeps the first clientId that exists when the first member has none", () => {
