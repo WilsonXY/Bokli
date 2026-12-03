@@ -2,7 +2,6 @@ import { sql, type SQL } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
 import type { D1Database } from "@cloudflare/workers-types";
 import { ApiError, normalizeEmail, type CloudIdentity, type WorkerEnv } from "./auth";
-import { cloudOperations } from "../src/lib/cloud-contract";
 import { getTodayInKualaLumpur } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES } from "../src/lib/vocab";
@@ -140,7 +139,7 @@ const guardErrors: Record<string,[number,string]> = {
   BOKLI_EXPENSE_OVERFLOW:[400,"invalidAmount"],
 };
 /** Exact registered errors only: substring lookalikes remain unknown outcomes. */
-export function writeGuardError(error: unknown): WriteError | undefined {
+function writeGuardError(error: unknown): WriteError | undefined {
   const cause = error instanceof Error ? error.message.replace(/^D1_ERROR: /, "").replace(/: SQLITE_CONSTRAINT(?:_[A-Z]+)?$/, "") : "";
   const code = /^BOKLI_[A-Z_]+$/.test(cause) ? cause : undefined;
   const mapped = code && guardErrors[code];
@@ -149,14 +148,13 @@ export function writeGuardError(error: unknown): WriteError | undefined {
 
 /**
  * HTTP adapter: Origin/CSRF marker, content type and query rules, then one Operation.
- * index.ts has already matched the path and method to a supported write.
+ * index.ts has already matched the method and path to `operation`. These HTTP checks run
+ * before the Operation's own (a stray query string is refused before the Admin-only reopen rule).
  */
-export async function mutate(request: Request, env: WorkerEnv, identity: CloudIdentity, emailClaim: unknown, page: string) {
+export async function mutate(request: Request, env: WorkerEnv, identity: CloudIdentity, emailClaim: unknown, operation: Operation) {
   const url = new URL(request.url);
   if (request.headers.get("Origin") !== url.origin || request.headers.get("X-Bokli-Api-Generation") !== "cloud-v1" ||
     ["cross-site","none"].includes(request.headers.get("Sec-Fetch-Site") ?? "")) throw new WriteError(403,"forbidden","Invalid mutation Origin or CSRF marker");
-  const operation = cloudOperations[`${request.method} ${page}`];
-  if (!operation) throw new ApiError(405,"mutationNotSupported");
   // Browsers send an empty body stream with a bodyless DELETE; read one chunk, never the whole body.
   const firstChunk = operation === "sheet.delete" && request.body ? await request.clone().body!.getReader().read() : null;
   const bodylessDelete = operation === "sheet.delete" && (request.body === null || firstChunk!.done || firstChunk!.value.byteLength === 0);
@@ -170,19 +168,22 @@ export async function mutate(request: Request, env: WorkerEnv, identity: CloudId
   } else if (url.search) invalid("Unexpected query parameters");
   // Unkeyed expense adds are compatibility-only: a fresh key, never retried.
   const key = operation === "expense.add" && !request.headers.has("Idempotency-Key") ? crypto.randomUUID() : request.headers.get("Idempotency-Key");
-  return runOperation(env.BOKLI_DB, {identity, email: normalizeEmail(emailClaim)}, operation, key, input);
+  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string}, operation, key, input);
 }
 
 export interface Actor { identity: CloudIdentity; email: string }
-export type OperationResult = ReturnType<typeof result>;
+type OperationResult = ReturnType<typeof result>;
 
 /**
  * Runs one keyed Operation as a single D1 batch: validates the input, applies it at most once
- * per actor and key, and returns the stored result. Refusals throw WriteError (never a raw D1 error).
- * `email` is the normalized Access email; the batch re-checks it is still mapped to the actor.
+ * per actor and key, and returns the stored result. Input and registered guard refusals throw
+ * WriteError; money overflow (MoneyRangeError, D1 integer overflow) and other D1 failures pass
+ * through for the caller to map. `email` is the signed Access email; the batch re-checks that
+ * it is still mapped to the actor.
  */
 export async function runOperation(binding: D1Database, actor: Actor, operation: Operation, key: unknown, input: Record<string, unknown>): Promise<OperationResult> {
   const checkedKey = operationId(key);
+  actor = {...actor, email: normalizeEmail(actor.email)};
   if (operation === "month.reopen" && actor.identity.role !== "Admin") throw new WriteError(403,"forbidden","Admin role required to reopen a closed month");
   try {
     return await operations[operation](createD1Adapter(binding.withSession("first-primary")), actor, checkedKey, input);

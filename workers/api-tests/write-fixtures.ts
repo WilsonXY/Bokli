@@ -1,7 +1,7 @@
 import { applyD1Migrations, env, fetchMock } from "cloudflare:test";
 import worker from "../index";
-import { runOperation, type Actor, type Operation } from "../writes";
-import { signingKey, token, jwks, seedIdentity } from "./jwt-fixtures";
+import { runOperation, type Operation } from "../writes";
+import { signingKey, token, jwks, seedIdentity, momActor, adminActor } from "./jwt-fixtures";
 import type { D1Database, D1DatabaseSession, D1PreparedStatement } from "@cloudflare/workers-types";
 
 export async function writeFixture() {
@@ -79,8 +79,7 @@ export function instrument(binding:D1Database, beforeBatch?:(statements:D1Prepar
   return {binding:wrap(binding) as D1Database,queries};
 }
 
-export const momActor: Actor = {identity:{id:1,role:"Operator"},email:"mom@example.invalid"};
-export const adminActor: Actor = {identity:{id:2,role:"Admin"},email:"admin@example.invalid"};
+export { momActor, adminActor };
 /** Fresh local D1 with the two synthetic logins; `run` calls an Operation directly with a new key each time. */
 export async function operationFixture() {
   await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS); await seedIdentity();

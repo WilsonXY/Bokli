@@ -3,7 +3,7 @@ import { ApiError, validateConfig, verifyAccess, lookupIdentity, type WorkerEnv 
 import { createD1Adapter } from "./d1";
 import { readDailySheet, readMonthPage, readHistory } from "./reads";
 import { MoneyRangeError } from "../src/lib/money";
-import { CLOUD_API_PREFIX } from "../src/lib/cloud-contract";
+import { CLOUD_API_PREFIX, cloudOperations } from "../src/lib/cloud-contract";
 import { DrizzleQueryError } from "drizzle-orm";
 import { mutate, status, WriteError, type Operation } from "./writes";
 function json(value: unknown, status=200) {
@@ -34,8 +34,9 @@ const worker = {
       const expectedActor = request.headers.get("X-Bokli-Actor-Id");
       if (expectedActor !== null && expectedActor !== String(identity.id)) throw new ApiError(403,"identityChanged");
       if (request.method !== "GET") {
-        if (!((request.method === "POST" && ["sheets","expenses","close","close/reopen"].includes(page)) || (request.method === "DELETE" && ["sheets","expenses"].includes(page)))) throw new ApiError(405,"mutationNotSupported");
-        const response = await mutate(request,env,identity,claims.email,page);
+        const operation = cloudOperations[`${request.method} ${page}`];
+        if (!operation) throw new ApiError(405,"mutationNotSupported");
+        const response = await mutate(request,env,identity,claims.email,operation);
         return json(response.body,response.status);
       }
       if (page === "close/reopen") throw new ApiError(405,"mutationNotSupported");
@@ -43,7 +44,7 @@ const worker = {
         const expense = page === "expenses";
         if ([...url.searchParams.keys()].some(k=>! (expense ? ["idempotencyKey"] : ["operation","operationId"]).includes(k)) || [...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1)) throw new ApiError(400,"invalidQuery");
         const operation = expense ? "expense.add" : url.searchParams.get("operation");
-        if (!["sheet.save","sheet.delete","expense.add","expense.delete","month.close","month.reopen"].includes(operation??"")) throw new ApiError(400,"invalidQuery");
+        if (!Object.values(cloudOperations).includes(operation as Operation)) throw new ApiError(400,"invalidQuery");
         return json(await status(env,identity,operation as Operation,url.searchParams.get(expense?"idempotencyKey":"operationId")??""));
       }
       const parameter = page === "sheets"?"date":page === "identity"||page === "history"?undefined:"month";
