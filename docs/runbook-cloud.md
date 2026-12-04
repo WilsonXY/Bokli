@@ -51,3 +51,4 @@ Drill on 2026-10-14 (staging): numbers EQUAL to the snapshot again in under a mi
 99% 26.6 ms, max 31.6 ms: about a third of requests exceed the free plan's 10 ms and still pass on
 Cloudflare's burst allowance. If 1102s ever appear, trim the heaviest routes (identity check, Month Close,
 cold Daily Sheet load) before anything else.
+
