@@ -100,21 +100,19 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
         run: npm run test:d1
 
-  browser-flows:
-    # The app in a real browser against the local Worker with fake data
-    # (scripts/cloud-flows). PRs run at phone size, where Mom uses it; main runs
-    # at desktop size, so a release tag's commit has been checked at both.
-    name: browser-flows
+  app-changed:
+    # Does this change touch the app? Only PRs that change nothing but docs or
+    # tests answer no; pushes and scheduled runs always answer yes.
+    name: app-changed
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.app.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Does this change touch the app?
-        # Docs and test-only PRs skip the browser run but still report success,
-        # so this check can be required.
-        id: app
+      - id: app
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
@@ -123,24 +121,34 @@ jobs:
           changed=$([ "$EVENT" != pull_request ] || git diff --name-only "origin/$BASE_REF...HEAD")
           if [ "$EVENT" = pull_request ] &&
              ! grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)' <<<"$changed"; then
-            echo "Only docs or tests changed: skipping the browser run."
+            echo "Only docs or tests changed: browser-flows will be skipped."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.app.outputs.run == 'true'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+
+  browser-flows:
+    # The app in a real browser against the local Worker with fake data
+    # (scripts/cloud-flows). PRs run at phone size, where Mom uses it; main runs
+    # at desktop size, so a release tag's commit has been checked at both.
+    name: browser-flows
+    needs: app-changed
+    # Docs- and test-only PRs show this job as skipped. GitHub counts a skipped
+    # job as passing, so it can still be a required check. Only an explicit
+    # "false" skips it: if app-changed fails, the flows run anyway.
+    if: ${{ !cancelled() && needs.app-changed.outputs.run != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - if: steps.app.outputs.run == 'true'
-        run: npm ci --no-audit --no-fund
-      - if: steps.app.outputs.run == 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.app.outputs.run == 'true'
-        run: npm run build
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
       - name: Browser flows (side by side, each with its own local Worker)
-        if: steps.app.outputs.run == 'true'
         # Each flow takes about 30 s and has its own 5-minute limit, so a hang fails that
         # flow and its log still prints; this step limit is the backstop and still keeps
         # the evidence.
@@ -165,7 +173,7 @@ jobs:
           done
           if [ -n "$failed" ]; then echo "::error::Browser flows failed:$failed"; exit 1; fi
       - name: Keep the screenshots and video of a failed run
-        if: failure() && steps.app.outputs.run == 'true'
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-flows-evidence
