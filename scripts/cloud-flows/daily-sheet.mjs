@@ -18,6 +18,17 @@ const expectStored = async (page, want) => {
   for (let i = 0; i < 50 && (got = await stored(page)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
+// The amount on each Cost Line row, top to bottom.
+const expectRows = async (page, want) => {
+  const rows = page.getByRole("region", { name: "Daily Costs Entry" }).locator("[aria-expanded]");
+  let got;
+  for (let i = 0; i < 50; i++) {
+    got = (await rows.allInnerTexts()).map((t) => t.match(/RM[\d,.]+/)?.[0]).join(" ");
+    if (got === want) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`rows ${got}, want ${want}`);
+};
 async function confirmSave(page) {
   await page.getByRole("button", { name: "Save Sheet" }).click();
   await page.getByRole("button", { name: "Confirm & Save" }).click();
@@ -60,6 +71,23 @@ export default async function flow({ page, shot }) {
   await expectValue(page.locator("#cash-input"), "500");
   await page.getByText("RM12.50").first().waitFor();
   await shot("edited");
+
+  // A second Restock line stays its own row while she types into it, key by key;
+  // opening another row merges it, and the save stores one Restock record.
+  await expectRows(page, "RM80.00 RM12.50");
+  await page.getByRole("button", { name: "Add Cost" }).click();
+  const amount = page.locator('input[inputmode="decimal"]').last();
+  await amount.pressSequentially("1");
+  await expectRows(page, "RM80.00 RM12.50 RM1.00");
+  await amount.pressSequentially("0");
+  await expectRows(page, "RM80.00 RM12.50 RM10.00");
+  await expectValue(amount, "10");
+  await shot("typed-not-merged");
+  await page.getByRole("region", { name: "Daily Costs Entry" }).locator("[aria-expanded]").first().click();
+  await expectRows(page, "RM90.00 RM12.50");
+  await shot("merged-on-open");
+  await save(page);
+  await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
 
   await page.getByRole("button", { name: "Delete this Daily Sheet" }).click();
   await shot("delete-confirm");
