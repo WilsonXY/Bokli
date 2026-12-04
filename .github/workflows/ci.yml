@@ -118,6 +118,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
         run: |
+          exit 1 # planted: the decision fails
           # A failed diff fails this job. --no-renames lists a moved file's old path
           # too, so moving app code into docs/ or a test file still counts.
           changed=$([ "$EVENT" != pull_request ] || git diff --name-only --no-renames "origin/$BASE_REF...HEAD")
