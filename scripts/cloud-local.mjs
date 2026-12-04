@@ -21,6 +21,7 @@
 import { spawn, execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,6 +55,14 @@ INSERT INTO operating_expenses(month,type,amount_sen,note) VALUES
   (strftime('%Y-%m','now','+8 hours','start of month','-1 month'),'utilities',12000,NULL);
 `;
 }
+
+/** A port nothing on 127.0.0.1 is using right now. */
+export const freePort = () => new Promise((resolve) => {
+  const probe = net.createServer().listen(0, "127.0.0.1", () => {
+    const { port } = probe.address();
+    probe.close(() => resolve(port));
+  });
+});
 
 /** Signs a short-lived Access-style JWT that only a --test-identity server accepts. */
 export function signTestJwt(server, email) {
@@ -115,8 +124,11 @@ export async function startCloudLocal({ port = 8787, testIdentity = false, build
   run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
   run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
 
+  let inspectorPort;
+  do inspectorPort = await freePort(); while (inspectorPort === port); // port is not bound yet
   const child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(port),
-    "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "inherit", "inherit"], detached: true });
+    // Its own debugger port, so several local servers can run at once.
+    "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "inherit", "inherit"], detached: true });
   const baseURL = `http://127.0.0.1:${port}`;
   const stop = () => {
     try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }

@@ -39,8 +39,12 @@ Run it on the final commit (after review fixes) and attach the files to the PR:
 
 CI (`.github/workflows/ci.yml`) runs on every PR and gates merging: `check`
 (typecheck, lint, unit tests, schema changes have a migration), `build` (static
-build), `deploy-scripts` (Worker bundle and migration-folder tests) and
-`d1-foundation` (`test:d1`). A PR is not done until `gh pr checks` is green.
+build), `deploy-scripts` (Worker bundle and migration-folder tests),
+`d1-foundation` (`test:d1`) and `browser-flows` (the `scripts/cloud-flows` in a real
+browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PRs,
+as decided by `app-changed`).
+A flow fails on any page error or Worker 5xx. A PR is not done until `gh pr checks`
+is green.
 
 ## Git & deploy (hard rules)
 - Never commit straight to `main`; never push without the checks above passing.
