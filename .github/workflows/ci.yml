@@ -102,14 +102,15 @@ jobs:
 
   app-changed:
     # Does this change touch the app? Only PRs that change nothing but docs or
-    # tests answer no; pushes and scheduled runs always answer yes.
+    # tests answer no; every other event answers yes.
     name: app-changed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       run: ${{ steps.app.outputs.run }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: app
@@ -117,8 +118,9 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # A failed diff stops the step here instead of skipping the run.
-          changed=$([ "$EVENT" != pull_request ] || git diff --name-only "origin/$BASE_REF...HEAD")
+          # A failed diff fails this job. --no-renames lists a moved file's old path
+          # too, so moving app code into docs/ or a test file still counts.
+          changed=$([ "$EVENT" != pull_request ] || git diff --name-only --no-renames "origin/$BASE_REF...HEAD")
           if [ "$EVENT" = pull_request ] &&
              ! grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)' <<<"$changed"; then
             echo "Only docs or tests changed: browser-flows will be skipped."
@@ -134,9 +136,10 @@ jobs:
     name: browser-flows
     needs: app-changed
     # Docs- and test-only PRs show this job as skipped. GitHub counts a skipped
-    # job as passing, so it can still be a required check. Only an explicit
-    # "false" skips it: if app-changed fails, the flows run anyway.
-    if: ${{ !cancelled() && needs.app-changed.outputs.run != 'false' }}
+    # job as passing, so it can still be a required check. This job is also
+    # skipped when app-changed fails or the run is cancelled before it starts,
+    # so app-changed must be a required check too: then those cases block.
+    if: needs.app-changed.outputs.run != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

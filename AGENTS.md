@@ -41,7 +41,8 @@ CI (`.github/workflows/ci.yml`) runs on every PR and gates merging: `check`
 (typecheck, lint, unit tests, schema changes have a migration), `build` (static
 build), `deploy-scripts` (Worker bundle and migration-folder tests),
 `d1-foundation` (`test:d1`) and `browser-flows` (the `scripts/cloud-flows` in a real
-browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PRs).
+browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PRs,
+as decided by `app-changed`).
 A flow fails on any page error or Worker 5xx. A PR is not done until `gh pr checks`
 is green.
 
