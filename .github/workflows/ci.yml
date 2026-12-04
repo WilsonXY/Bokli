@@ -117,7 +117,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # A failed diff stops the step here instead of skipping the run.
+          exit 1 # planted: the decision fails
           changed=$([ "$EVENT" != pull_request ] || git diff --name-only "origin/$BASE_REF...HEAD")
           if [ "$EVENT" = pull_request ] &&
              ! grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)' <<<"$changed"; then
