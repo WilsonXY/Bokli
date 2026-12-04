@@ -283,6 +283,7 @@ describe("schema sanity", () => {
       const b = sheet("2025-01-04");
       insertLine(a, "restock", "A");
       insertLine(a, "restock", "B");
+      insertLine(a, "restock", "a"); // case-sensitive, like the merge rule
       insertLine(a, "restock", null);
       insertLine(a, "gas", null);
       insertLine(b, "restock", null);
@@ -290,7 +291,7 @@ describe("schema sanity", () => {
       const rows = sqlite
         .prepare("SELECT COUNT(*) AS n FROM cost_lines WHERE daily_sheet_id IN (?, ?)")
         .get(a, b) as { n: number };
-      expect(rows.n).toBe(6);
+      expect(rows.n).toBe(7);
     });
 
     it("rejects an UPDATE that moves a row onto an existing identity", () => {

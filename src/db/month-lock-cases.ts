@@ -102,6 +102,10 @@ export function monthLockCases(getDb: () => LockDb) {
       await expect(db.run("INSERT OR REPLACE INTO daily_sheets(date) VALUES('2025-01-01')")).rejects.toThrow("BOKLI_MONTH_LOCKED");
       await expect(db.run("UPDATE OR REPLACE daily_sheets SET date='2025-01-01' WHERE id=2")).rejects.toThrow("BOKLI_MONTH_LOCKED");
     }
+    if (table === "cost_lines") {
+      await expect(db.run("INSERT OR REPLACE INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES(1,3,'gas')")).rejects.toThrow("BOKLI_MONTH_LOCKED");
+      await expect(db.run("UPDATE OR REPLACE cost_lines SET daily_sheet_id=1 WHERE id=2")).rejects.toThrow("BOKLI_MONTH_LOCKED");
+    }
     if (table === "operating_expenses") {
       await expect(db.run("INSERT OR REPLACE INTO operating_expenses(month,type,amount_sen) VALUES('2025-01','rental',3)")).rejects.toThrow("BOKLI_MONTH_LOCKED");
       await expect(db.run("UPDATE OR REPLACE operating_expenses SET month='2025-01' WHERE id=2")).rejects.toThrow("BOKLI_MONTH_LOCKED");
