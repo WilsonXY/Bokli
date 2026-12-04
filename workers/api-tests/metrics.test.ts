@@ -9,7 +9,7 @@ it("measures statements and parameters on actual local Worker/D1 reads at 10x Co
   const inserts=[];
   for(let day=1;day<=10;day++){
     inserts.push(env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id,date,cash_sen,tng_sen) VALUES (?,?,100,200)").bind(day,`2026-01-${String(day).padStart(2,"0")}`));
-    for(let line=0;line<30;line++) inserts.push(env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES (?,1,'gas')").bind(day));
+    for(let line=0;line<30;line++) inserts.push(env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category,note) VALUES (?,1,'gas',?)").bind(day,`synthetic-${line}`));
   }
   for(let expense=0;expense<50;expense++) inserts.push(env.BOKLI_DB.prepare("INSERT INTO operating_expenses(month,type,amount_sen,note) VALUES ('2026-01','rental',1,?)").bind(`synthetic-${expense}`));
   await env.BOKLI_DB.batch(inserts);

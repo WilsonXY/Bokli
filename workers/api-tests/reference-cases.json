@@ -2492,7 +2492,7 @@
    "UPDATE cost_lines SET created_at='2026-01-02 03:04:05'",
    "INSERT INTO operating_expenses(id,month,type,amount_sen,note) VALUES (3,'2026-01','other',30,'杂费 🐈'),(2,'2026-01','utilities',20,''),(1,'2026-01','rental',10,NULL)",
    "UPDATE operating_expenses SET created_at='2026-01-02 03:04:05',updated_at='2026-01-02 03:04:05'",
-   "INSERT INTO cost_lines(id,daily_sheet_id,amount_sen,category) VALUES (10,2,10,'gas')",
+   "INSERT INTO cost_lines(id,daily_sheet_id,amount_sen,category,note) VALUES (10,2,10,'gas','digit-boundary')",
    "UPDATE cost_lines SET created_at='2026-01-02 03:04:05'",
    "INSERT INTO operating_expenses(id,month,type,amount_sen,note) VALUES (10,'2026-01','rental',10,'digit-boundary')",
    "UPDATE operating_expenses SET created_at='2026-01-02 03:04:05',updated_at='2026-01-02 03:04:05'"
@@ -3662,7 +3662,7 @@
         "dailySheetId": 2,
         "amountSen": 10,
         "category": "gas",
-        "note": null,
+        "note": "digit-boundary",
         "createdAt": "2026-01-02 03:04:05"
        }
       ],
