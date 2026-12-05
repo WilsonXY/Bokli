@@ -260,6 +260,52 @@ describe("schema sanity", () => {
     });
   });
 
+  describe("Cost Line identity (Daily Sheet, category, note) is unique", () => {
+    const sheet = (date: string) =>
+      db.insert(dailySheets).values({ date }).returning({ id: dailySheets.id }).get()!.id;
+    const insertLine = (dailySheetId: number, category: string, note: string | null) =>
+      db.insert(costLines).values({ dailySheetId, amountSen: 100, category, note }).run();
+
+    it("rejects a second row with the same non-NULL note", () => {
+      const id = sheet("2025-01-01");
+      insertLine(id, "restock", "Rice");
+      expect(() => insertLine(id, "restock", "Rice")).toThrow(/UNIQUE/);
+    });
+
+    it("rejects a second row with a NULL note (NULLs are not distinct here)", () => {
+      const id = sheet("2025-01-02");
+      insertLine(id, "gas", null);
+      expect(() => insertLine(id, "gas", null)).toThrow(/UNIQUE/);
+    });
+
+    it("allows distinct notes, NULL beside a note, and other days/categories", () => {
+      const a = sheet("2025-01-03");
+      const b = sheet("2025-01-04");
+      insertLine(a, "restock", "A");
+      insertLine(a, "restock", "B");
+      insertLine(a, "restock", "a"); // case-sensitive, like the merge rule
+      insertLine(a, "restock", null);
+      insertLine(a, "gas", null);
+      insertLine(b, "restock", null);
+      insertLine(b, "restock", "A");
+      const rows = sqlite
+        .prepare("SELECT COUNT(*) AS n FROM cost_lines WHERE daily_sheet_id IN (?, ?)")
+        .get(a, b) as { n: number };
+      expect(rows.n).toBe(7);
+    });
+
+    it("rejects an UPDATE that moves a row onto an existing identity", () => {
+      const id = sheet("2025-01-05");
+      insertLine(id, "restock", null);
+      insertLine(id, "restock", "x");
+      expect(() =>
+        sqlite
+          .prepare("UPDATE cost_lines SET note = NULL WHERE daily_sheet_id = ? AND note = 'x'")
+          .run(id),
+      ).toThrow(/UNIQUE/);
+    });
+  });
+
   describe("CHECK constraints mirror service validation", () => {
     let sheetId: number;
     beforeAll(() => {

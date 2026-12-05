@@ -94,6 +94,16 @@ export const costLines = sqliteTable(
   },
   (t) => [
     index("ix_cost_lines_sheet").on(t.dailySheetId),
+    // Cost Line identity = (Daily Sheet, category, note), the merge key of
+    // src/lib/cost-line-group.ts. The index compares the note as stored; the
+    // Worker stores it trimmed, blank as NULL, so for every row it writes the
+    // two agree. As for Operating Expenses, a NULL note gets its own partial index.
+    uniqueIndex("uq_cost_lines_sheet_category_note")
+      .on(t.dailySheetId, t.category, t.note)
+      .where(sql`${t.note} IS NOT NULL`),
+    uniqueIndex("uq_cost_lines_sheet_category_null_note")
+      .on(t.dailySheetId, t.category)
+      .where(sql`${t.note} IS NULL`),
     check(
       "chk_cost_lines_category",
       sql`${t.category} IN ('restock','gas','transport','wages-daily','maintenance','other')`,
