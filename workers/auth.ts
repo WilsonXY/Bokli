@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { createD1Adapter } from "./d1";
 import { userEmails, users } from "../src/db/schema";
 import type { UserRole } from "../src/db/schema";
+import type { ApiErrorCode } from "../src/lib/cloud-contract";
 
 export interface WorkerEnv {
   BOKLI_DB: D1Database;
@@ -15,7 +16,7 @@ export interface WorkerEnv {
   HEALTHCHECK_URL?: string;
 }
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code); }
+  constructor(readonly status: number, readonly code: ApiErrorCode) { super(code); }
 }
 export function normalizeEmail(value: unknown): string {
   if (typeof value !== "string" || [...value].some(character=>character.charCodeAt(0)>127)) throw new ApiError(403,"unknownIdentity");
