@@ -1,7 +1,7 @@
 import { applyD1Migrations, env, SELF, fetchMock } from "cloudflare:test";
 import { beforeAll, beforeEach, afterEach, expect, it, vi } from "vitest";
 import worker from "../index";
-import { signingKey, token, jwks, seedIdentity, type SigningKey } from "./jwt-fixtures";
+import { signingKey, token, jwks, seedIdentity, issuer, type SigningKey } from "./jwt-fixtures";
 let key: SigningKey;
 beforeAll(async()=>{key=await signingKey();});
 beforeEach(async()=>{
@@ -22,12 +22,12 @@ it("accepts the health token in the shape Cloudflare Access really sends",async(
   // single string, not a list; no nbf or email; extra policy fields.
   jwks([key]);
   const now=Math.floor(Date.now()/1000);
-  const jwt=await token(key,{type:"app",iat:now,exp:now+86400,iss:"https://bokli-synthetic.cloudflareaccess.com",sub:"",aud:"synthetic-audience",
+  const jwt=await token(key,{type:"app",iat:now,exp:now+86400,iss:issuer,sub:"",aud:"synthetic-audience",
     common_name:env.ACCESS_HEALTH_SERVICE_ID,policy_id:"synthetic-policy",h_INTERNAL_DO_NOT_USE:"synthetic.invalid",nbf:undefined,email:undefined},{typ:"JWT"});
   const response=await SELF.fetch("https://synthetic.invalid/api/health",{headers:{"Cf-Access-Jwt-Assertion":jwt}});
   expect({status:response.status,body:await response.json()}).toEqual({status:200,body:{status:"ok",version:"stage3-synthetic"}});
 });
-it("accepts a signed email login whose audience is a single string",async()=>{
+it("accepts a single-string audience on an email login too (allowed by RFC 7519; Access sends a list today)",async()=>{
   jwks([key]);
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{aud:"synthetic-audience"})}});
   expect(response.status).toBe(200);
@@ -57,6 +57,7 @@ it.each([
   ["wrong issuer",{iss:"https://other.cloudflareaccess.com"}],
   ["wrong audience",{aud:["other"]}],
   ["wrong single-string audience",{aud:"other"}],
+  ["single-string audience that only starts with ours",{aud:"synthetic-audience-extra"}],
   ["audience list with a non-string",{aud:["synthetic-audience",1]}],
   ["object audience",{aud:{0:"synthetic-audience"}}],
   ["future nbf",{nbf:Math.floor(Date.now()/1000)+1000}],
