@@ -18,6 +18,18 @@ const expectStored = async (page, want) => {
   for (let i = 0; i < 50 && (got = await stored(page)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
+const costs = (page) => page.getByRole("region", { name: "Daily Costs Entry" });
+const costRows = (page) => costs(page).locator("[aria-expanded]");
+// The amount on each Cost Line row, top to bottom (the amount ends the row).
+const expectRows = async (page, want) => {
+  let got;
+  for (let i = 0; i < 50; i++) {
+    got = (await costRows(page).allInnerTexts()).map((t) => t.trim().match(/RM[\d,.]+$/)?.[0]).join(" ");
+    if (got === want) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`rows ${got}, want ${want}`);
+};
 async function confirmSave(page) {
   await page.getByRole("button", { name: "Save Sheet" }).click();
   await page.getByRole("button", { name: "Confirm & Save" }).click();
@@ -60,6 +72,28 @@ export default async function flow({ page, shot }) {
   await expectValue(page.locator("#cash-input"), "500");
   await page.getByText("RM12.50").first().waitFor();
   await shot("edited");
+
+  // A second Restock Cost Line stays its own row while she types into it, key by
+  // key, and after the field loses focus; opening another row merges the two.
+  // (The Worker merges again on save, so the stored check proves the save only.)
+  await expectRows(page, "RM80.00 RM12.50");
+  await page.getByRole("button", { name: "Add Cost" }).click();
+  const amount = costs(page).locator('input[inputmode="decimal"]');
+  await amount.pressSequentially("1");
+  await expectRows(page, "RM80.00 RM12.50 RM1.00");
+  await amount.pressSequentially("0");
+  await expectRows(page, "RM80.00 RM12.50 RM10.00");
+  await expectValue(amount, "10");
+  await amount.blur();
+  await expectRows(page, "RM80.00 RM12.50 RM10.00");
+  await shot("typed-not-merged");
+  await costRows(page).first().click();
+  await expectRows(page, "RM90.00 RM12.50");
+  await shot("merged-on-open");
+  await save(page);
+  await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
+  await page.reload();
+  await expectRows(page, "RM90.00 RM12.50");
 
   await page.getByRole("button", { name: "Delete this Daily Sheet" }).click();
   await shot("delete-confirm");
