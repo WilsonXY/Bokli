@@ -124,6 +124,7 @@ jobs:
         # auto-deploy does). The webhook URL is a secret: it reaches curl as a config on a pipe, never
         # on a command line. A failed post is a warning and never fails the deploy.
         if: always()
+        continue-on-error: true
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           STATUS: ${{ job.status }}
@@ -132,12 +133,12 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           [[ $DISCORD_WEBHOOK_URL =~ ^https://discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$ ]] ||
-            { echo "::warning::No Discord message: set the DISCORD_WEBHOOK_URL secret (docs/runbook-cloud.md)"; exit 0; }
+            { echo "::warning::No Discord message: DISCORD_WEBHOOK_URL is missing or not a Discord webhook URL (docs/runbook-cloud.md)"; exit 0; }
           d="Commit ${GITHUB_SHA:0:7}"
           if [ "$STATUS" = success ]; then c=3066993 t="✅ Bokli $TAG is live"
           elif [ "$DEPLOYED" = success ]; then c=15158332 t="🚨 Bokli $TAG deployed but not verified"
-            d+=". The new version is live but a check after the deploy failed: open the run, roll back in Cloudflare if needed."
-          elif [[ $DB == success || $DB == failure ]]; then c=15105570 t="⚠️ Bokli $TAG: database steps ran, deploy did not finish"
+            d+=" ($STATUS). The new version was uploaded but a step after it did not pass: open the run, roll back in Cloudflare if needed."
+          elif [[ -n $DB && $DB != skipped ]]; then c=15105570 t="⚠️ Bokli $TAG: database steps may have run, deploy did not finish"
             d+=" ($STATUS). Check which version Cloudflare serves, then open the run."
           else c=15158332 t="❌ Bokli $TAG not deployed"
             d+=" ($STATUS). Production unchanged."
