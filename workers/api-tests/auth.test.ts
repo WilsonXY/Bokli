@@ -17,6 +17,21 @@ it("verifies the service JWT signature and exposes only coarse health",async()=>
   expect({status:response.status,body:await response.clone().json()}).toEqual({status:200,body:{status:"ok",version:"stage3-synthetic"}});
   expect(await response.json()).toEqual({status:"ok",version:"stage3-synthetic"});
 });
+it("accepts the health token in the shape Cloudflare Access really sends",async()=>{
+  // Claims as Access issued them for the production service token (2026-12-06): "aud" is a
+  // single string, not a list; no nbf or email; extra policy fields.
+  jwks([key]);
+  const now=Math.floor(Date.now()/1000);
+  const jwt=await token(key,{type:"app",iat:now,exp:now+86400,iss:"https://bokli-synthetic.cloudflareaccess.com",sub:"",aud:"synthetic-audience",
+    common_name:env.ACCESS_HEALTH_SERVICE_ID,policy_id:"synthetic-policy",h_INTERNAL_DO_NOT_USE:"synthetic.invalid",nbf:undefined,email:undefined},{typ:"JWT"});
+  const response=await SELF.fetch("https://synthetic.invalid/api/health",{headers:{"Cf-Access-Jwt-Assertion":jwt}});
+  expect({status:response.status,body:await response.json()}).toEqual({status:200,body:{status:"ok",version:"stage3-synthetic"}});
+});
+it("accepts a signed email login whose audience is a single string",async()=>{
+  jwks([key]);
+  const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{aud:"synthetic-audience"})}});
+  expect(response.status).toBe(200);
+});
 it("looks up the normalized signed email and ignores forged role headers",async()=>{
   jwks([key]);
   const jwt=await token(key,{email:" MOM@EXAMPLE.INVALID "});
@@ -41,7 +56,9 @@ it.each([
   ["expired",{exp:Math.floor(Date.now()/1000)-1}],
   ["wrong issuer",{iss:"https://other.cloudflareaccess.com"}],
   ["wrong audience",{aud:["other"]}],
-  ["scalar audience",{aud:"synthetic-audience"}],
+  ["wrong single-string audience",{aud:"other"}],
+  ["audience list with a non-string",{aud:["synthetic-audience",1]}],
+  ["object audience",{aud:{0:"synthetic-audience"}}],
   ["future nbf",{nbf:Math.floor(Date.now()/1000)+1000}],
   ["future iat",{iat:Math.floor(Date.now()/1000)+1000}],
   ["string expiry",{exp:"9999999999"}],

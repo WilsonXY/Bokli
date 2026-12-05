@@ -38,6 +38,8 @@ jobs:
         # Before any database step. The Client ID goes into the Worker's config, and a malformed one
         # would make the Worker refuse every request, so it is checked here. The live Worker must
         # answer the token with JSON (403 until this deploy sets the ID, then ok), not the login page.
+        # Workers up to v1.3.1 answer 401 invalidIdentity instead: they refused the single-string
+        # "aud" Access sends for service tokens. That still proves Access let the token through.
         env:
           GH_TOKEN: ${{ github.token }}
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
@@ -50,7 +52,7 @@ jobs:
           (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
           reply=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
           rm "$RUNNER_TEMP/access-headers"
-          jq -e '.status == "ok" or .code == "forbidden"' <<<"${reply% (HTTP *}" > /dev/null 2>&1 ||
+          jq -e '.status == "ok" or .code == "forbidden" or .code == "invalidIdentity"' <<<"${reply% (HTTP *}" > /dev/null 2>&1 ||
             { body=${reply% (HTTP *}; body=${body:0:300}; echo "::error::Cloudflare Access did not pass the health token to the Worker (docs/runbook-cloud.md). Reply${reply#"${reply% (HTTP *}"}: ${body//$'\n'/ }"; exit 1; }
           # CI's latest run on main for this commit (a later scheduled or manual run counts) must have
           # passed as a whole, with every job below in it.
