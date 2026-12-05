@@ -108,12 +108,5 @@ it.each([1,10])("recovers actual consuming schema, records and behavior at %sx v
     expect(await restored.prepare("SELECT CAST(MAX(id) AS TEXT) AS id FROM month_close_events").first("id")).toBe("9223372036854775807");
     expect((await f.send("sheets","POST",daily,"locked-after-restore",f.mom,restored)).status).toBe(409);
     console.log("STAGE4_RECOVERY_SUMMARY",JSON.stringify({scale,schemaObjects:checkpoint.schema.length,rowCounts:Object.fromEntries(Object.entries(checkpoint.rows).map(([k,v])=>[k,(v as unknown[]).length])),checkpointSha256:await digest(checkpoint),laterSha256,localD1Exact:true,laterReconciliationExact:true,reconciliationStatements:reconciliation.length,nativeRemote:false}));
-    // Bound full portable synthetic image, used by the throwaway SQLite comparison below.
-    const compressed=await new Response(new Blob([JSON.stringify({scale,checkpoint,later:laterImage})]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
-    const bytes=new Uint8Array(compressed);
-    let binary="";for(let offset=0;offset<bytes.length;offset+=8192) binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
-    const serialized=btoa(binary);
-    const chunkSize=32*1024, total=Math.ceil(serialized.length/chunkSize);
-    for(let index=0;index<total;index++) console.log("STAGE4_RECOVERY_CHUNK",JSON.stringify({scale,index,total,encoding:"gzip-base64",text:serialized.slice(index*chunkSize,(index+1)*chunkSize)}));
   } finally {fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();}
 },300000);

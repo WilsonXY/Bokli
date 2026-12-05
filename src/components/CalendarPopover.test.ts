@@ -57,7 +57,7 @@ describe("CalendarPopover", () => {
       expect(html).toContain('role="dialog"');
       expect(html).toContain('aria-modal="true"');
       expect(html).toContain('aria-label="Date Picker"');
-      expect(html).toContain("2026");
+      expect(html).toContain("2026年 5月");
     });
   });
 

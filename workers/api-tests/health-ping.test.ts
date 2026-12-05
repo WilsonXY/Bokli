@@ -1,5 +1,5 @@
 import { env, fetchMock, createScheduledController, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { afterEach, beforeEach, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 // Each expected ping is an interceptor; afterEach fails if it was not called.
 import worker from "../index";
 
@@ -20,5 +20,8 @@ it("reports a failure when the database does not answer",async()=>{
   await run({HEALTHCHECK_URL:`${ping}/check-id`,BOKLI_DB:{prepare:()=>{throw new Error("down");}}});
 });
 it("does nothing without a configured health check (staging, tests)",async()=>{
-  await run({HEALTHCHECK_URL:undefined});
+  // The Worker swallows ping errors, so a stray fetch would not fail on its own.
+  const fetchSpy=vi.spyOn(globalThis,"fetch");
+  try { await run({HEALTHCHECK_URL:undefined}); expect(fetchSpy).not.toHaveBeenCalled(); }
+  finally { fetchSpy.mockRestore(); }
 });

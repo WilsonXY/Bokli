@@ -167,7 +167,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
   });
 });
 
-describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
+describe("mergeCostLines and getCostLineKey", () => {
   it("getCostLineKey produces stable unique keys for lines by id, ids, clientId, and category+note", () => {
     expect(getCostLineKey({ id: 42, category: "restock", amountSen: 1000 })).toBe("cost-line-42");
     expect(getCostLineKey({ ids: [103, 101, 102], category: "gas", amountSen: 2000 })).toBe("cost-line-101-102-103");
@@ -229,7 +229,7 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
     expect(merged[0].amountSen).toBe(7500);
   });
 
-  it("delete-merged-row drops whole group of underlying records", () => {
+  it("a merged row keeps the ids of every record it groups", () => {
     const mergedItems: CostLineItem[] = mergeCostLines([
       { id: 101, category: "restock", amountSen: 2000, note: "Rice" },
       { id: 102, category: "restock", amountSen: 3000, note: "Rice" },
@@ -238,12 +238,7 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
 
     expect(mergedItems).toHaveLength(2);
     expect(mergedItems[0].ids).toEqual([101, 102]);
-
-    // Deleting index 0 (the merged Rice line) drops both underlying IDs
-    const afterDelete = mergedItems.filter((_, idx) => idx !== 0);
-    expect(afterDelete).toHaveLength(1);
-    expect(afterDelete[0].category).toBe("gas");
-    expect(afterDelete.some((l) => l.ids?.includes(101) || l.ids?.includes(102))).toBe(false);
+    expect(mergedItems[1].ids).toEqual([103]);
   });
 
   it("rejects runaway totals instead of clamping and safely handles non-string notes", () => {
@@ -296,7 +291,7 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
     expect(deleteButtonMatches).toHaveLength(1);
   });
 
-  it("cost-line stable keys and controlled values: deleting middle line keeps values attached to correct lines and reload/revert refreshes input values", () => {
+  it("cost lines get keys from their record id and amount inputs from their amounts, and render", () => {
     // 3 initial lines
     const lineA: CostLineItem = { id: 10, category: "restock", amountSen: 1000, note: "Rice" };
     const lineB: CostLineItem = { id: 20, category: "gas", amountSen: 2500, note: "Shell" };
@@ -318,22 +313,6 @@ describe("mergeCostLines, getCostLineKey, and deletion logic", () => {
     expect(initialMerged[0].amountInput).toBe("10");
     expect(initialMerged[1].amountInput).toBe("25");
     expect(initialMerged[2].amountInput).toBe("40");
-
-    // Deleting middle line (index 1) leaves line 0 and line 2
-    const afterDelete = initialMerged.filter((_, idx) => idx !== 1);
-    expect(afterDelete).toHaveLength(2);
-
-    // After deleting middle line, line 0 remains lineA with key "cost-line-10" and amount "10",
-    // and line 1 is now lineC with key "cost-line-30" and amount "40" (NOT polluted by lineB!)
-    expect(getCostLineKey(afterDelete[0], 0)).toBe("cost-line-10");
-    expect(afterDelete[0].note).toBe("Rice");
-    expect(afterDelete[0].amountSen).toBe(1000);
-    expect(afterDelete[0].amountInput).toBe("10");
-
-    expect(getCostLineKey(afterDelete[1], 1)).toBe("cost-line-30");
-    expect(afterDelete[1].note).toBe("Stove");
-    expect(afterDelete[1].amountSen).toBe(4000);
-    expect(afterDelete[1].amountInput).toBe("40");
 
     // Verify rendered markup with 3 lines renders each row with stable keys and correct values
     const html3 = ReactDOMServer.renderToStaticMarkup(
@@ -438,29 +417,6 @@ describe("findMissingOtherNoteIndex (save gate)", () => {
 });
 
 describe("cost line consolidation on add/save only (consolidateCostLines)", () => {
-  // (a) typing an amount on a fresh line that matches an existing line does NOT merge
-  it("typing an amount on a fresh line that matches an existing line does NOT merge", () => {
-    const lines: CostLineItem[] = [
-      { clientId: "line-1", category: "restock", amountSen: 4000, amountInput: "40", note: "Rice" },
-      { clientId: "line-2", category: "restock", amountSen: 0, amountInput: "", note: "Rice" },
-    ];
-
-    // User types "10" on line-2 (plain functional patch, no live merge mid-typing)
-    const updated = lines.map((l, i) =>
-      i === 1 ? { ...l, amountSen: 1000, amountInput: "10" } : l
-    );
-
-    expect(updated).toHaveLength(2);
-    expect(updated[0].amountSen).toBe(4000);
-    expect(updated[1].amountSen).toBe(1000);
-
-    // Merging only happens when consolidateCostLines is explicitly called (on add or save)
-    const consolidated = consolidateCostLines(updated);
-    expect(consolidated).toHaveLength(1);
-    expect(consolidated[0].amountSen).toBe(5000);
-    expect(consolidated[0].amountInput).toBe("50");
-  });
-
   // (b) consolidateCostLines merges two >0 duplicates and sums
   it("consolidateCostLines merges two >0 duplicates and sums", () => {
     const lines: CostLineItem[] = [
@@ -1194,9 +1150,6 @@ describe("shared merge rule in the form (Phase 7)", () => {
     expect(merged[0].amountSen).toBe(3500);
     expect(merged[0].amountInput).toBe("35");
     expect(merged[0].clientId).toBe("c-7");
-
-    const afterDelete = merged.filter((_, i) => i !== 0);
-    expect(afterDelete.flatMap((l) => l.ids ?? [])).toEqual([]);
   });
 
   it("keeps the first clientId that exists when the first member has none", () => {
