@@ -33,7 +33,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** A fresh copy of the module: what a page reload starts with (storage survives). */
 async function page() {
   vi.resetModules();
   return import("./cloud-client");
@@ -46,7 +45,7 @@ const pending = () => JSON.parse(stored.get("bokli.pendingSaves") ?? "[]");
 
 it("keeps one key per input and asks status before resending an unknown save", async () => {
   const { save } = await page();
-  replies.push(lost, lost); // reply and status check both lost
+  replies.push(lost, lost);
   expect(await save("sheet.save", sheet(100))).toEqual({ saved: false, error: { code: "outcomeUnknown", error: "Save outcome unknown" } });
   const key = sent[0].key;
   expect(key).toMatch(/^[0-9a-f]{32}$/);
@@ -55,7 +54,7 @@ it("keeps one key per input and asks status before resending an unknown save", a
   replies.push(() => Response.json({ saved: true, status: 201, result: { sheet: { id: 1 } } }));
   expect(await save("sheet.save", sheet(100))).toEqual({ saved: true, result: { sheet: { id: 1 } } });
   expect(sent[2]).toMatchObject(status(key));
-  expect(sent).toHaveLength(3); // nothing re-sent
+  expect(sent).toHaveLength(3);
   expect(pending()).toEqual([]);
 
   replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
@@ -79,7 +78,7 @@ it("remembers an unconfirmed save across a reload, on every screen", async () =>
   const key = sent[0].key;
   expect(pending()).toMatchObject([{ operation: "month.close", key }]);
 
-  const { save } = await page(); // reload
+  const { save } = await page();
   replies.push(() => Response.json({ saved: true, status: 201, result: { balanced: true } }));
   expect(await save("month.close", { month: "2026-09", cashOnHandSen: 0, tngOnHandSen: 0, confirmEmpty: true }))
     .toEqual({ saved: true, result: { balanced: true } });
@@ -94,7 +93,7 @@ it("returns a refusal's code and forgets its key: the outcome is known", async (
   expect(pending()).toEqual([]);
   replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   await save("sheet.save", sheet(100));
-  expect(sent[1]).toMatchObject({ method: "POST" }); // no status check first
+  expect(sent[1]).toMatchObject({ method: "POST" });
   expect(sent[1].key).not.toBe(sent[0].key);
 });
 
@@ -127,12 +126,12 @@ it("tells the Expenses screen once which unconfirmed adds went through", async (
   );
   const answer = await checkUnconfirmed("expense.add");
   expect(answer).toMatchObject({ saved: [rental], notSaved: [wages] });
-  expect(pending()).toHaveLength(2); // nothing changes until the screen has shown it
+  expect(pending()).toHaveLength(2);
   answer.shown();
-  expect(pending()).toMatchObject([{ key: wagesKey, reported: true }]); // kept: re-adding still can't count twice
+  expect(pending()).toMatchObject([{ key: wagesKey, reported: true }]);
 
   replies.push(() => Response.json({ saved: false }));
-  expect(await checkUnconfirmed("expense.add")).toMatchObject({ saved: [], notSaved: [] }); // not repeated
+  expect(await checkUnconfirmed("expense.add")).toMatchObject({ saved: [], notSaved: [] });
   expect(await checkUnconfirmed("sheet.save")).toMatchObject({ saved: [], notSaved: [] });
 });
 
@@ -179,13 +178,13 @@ it("still reuses a key within the page when browser storage is blocked", async (
 
 it("never lets an older unconfirmed save answer for a later save of the same record", async () => {
   const { save } = await page();
-  replies.push(lost, lost); // A: stored by the server, reply lost
+  replies.push(lost, lost);
   await save("sheet.save", sheet(100));
-  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 })); // B
+  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   await save("sheet.save", sheet(150));
-  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 })); // A again
+  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   expect((await save("sheet.save", sheet(100))).saved).toBe(true);
-  expect(sent[3]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" }); // sent, not answered by A's key
+  expect(sent[3]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" });
   expect(sent[3].key).not.toBe(sent[0].key);
 });
 
@@ -230,7 +229,7 @@ it("leaves unconfirmed adds untouched when the server can't be asked", async () 
 it("lets a Month Close after a reopen go through, even with the same counts", async () => {
   const counts = { month: "2026-09", cashOnHandSen: 100, tngOnHandSen: 0, confirmEmpty: true };
   const { save } = await page();
-  replies.push(lost, lost); // close: stored by the server, reply lost
+  replies.push(lost, lost);
   await save("month.close", counts);
   replies.push(() => Response.json({ close: {}, message: "reopened" }));
   await save("month.reopen", { month: "2026-09", reason: "fix a sheet" });

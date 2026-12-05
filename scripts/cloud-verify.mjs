@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// UI proof: starts scripts/cloud-local.mjs --test-identity on 127.0.0.1, runs
-// one flow while recording, stops the server. Not a preview.
-//
-//   node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build]
-//
-// The flow's default export receives { page, shot, openAs }; openAs(user)
-// returns a page signed in as the other user (same recording folder).
-// Evidence: .evidence/<sha>/cloud-<flow>-<user>[-390]/ (flow.webm + screenshots).
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -37,7 +29,6 @@ const browser = await chromium.launch({ headless: true });
 const contexts = [];
 let shots = 0;
 let ok = false;
-// A crash in the page or a Worker 5xx fails the run even if the flow's own checks passed.
 const problems = [];
 
 async function openAs(who) {

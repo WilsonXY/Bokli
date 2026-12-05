@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-// ==============================================================================
-// Run the cloud build locally: static pages in out/ + the Worker in workers/ +
-// a fresh local D1 with synthetic data. No Cloudflare account, nothing remote.
-//
-//   npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [--no-build]
-//
-// Default: real Cloudflare Access. Needs workers/.dev.vars (never committed)
-// with ACCESS_ISSUER, ACCESS_AUD, ACCESS_ALLOWED_EMAILS, ACCESS_HEALTH_SERVICE_ID
-// and APP_VERSION. The seed maps the first allowed email to the Operator
-// (mom) and the second to the Admin (katte). Put a Cloudflare tunnel with an
-// Access app in front of 127.0.0.1:<port> and pass its address, e.g.
-// --public-origin https://boklidev.ktte.me, so writes accept that browser Origin.
-//
-// --test-identity: for automated local tests. Uses workers/local-test-identity.ts,
-// which trusts only a key generated for this run; sign tokens with signTestJwt()
-// for mom@example.invalid (Operator) or admin@example.invalid (Admin).
-//
-// The D1 data lives in a temp folder and is gone when this stops.
-// ==============================================================================
 import { spawn, execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -56,7 +37,6 @@ INSERT INTO operating_expenses(month,type,amount_sen,note) VALUES
 `;
 }
 
-/** A port nothing on 127.0.0.1 is using right now. */
 export const freePort = () => new Promise((resolve) => {
   const probe = net.createServer().listen(0, "127.0.0.1", () => {
     const { port } = probe.address();
@@ -64,7 +44,6 @@ export const freePort = () => new Promise((resolve) => {
   });
 });
 
-/** Signs a short-lived Access-style JWT that only a --test-identity server accepts. */
 export function signTestJwt(server, email) {
   const now = Math.floor(Date.now() / 1000);
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -108,7 +87,6 @@ export async function startCloudLocal({ port = 8787, testIdentity = false, build
     execFileSync("npx", ["next", "build"], { cwd: root, stdio: "inherit", env });
   }
 
-  // The deployed config plus local-only bindings, outside the repo.
   const base = JSON.parse(fs.readFileSync(path.join(root, "workers/wrangler.json"), "utf8"));
   delete base.$schema;
   const config = path.join(dir, "wrangler.json");
@@ -125,13 +103,13 @@ export async function startCloudLocal({ port = 8787, testIdentity = false, build
   run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
 
   let inspectorPort;
-  do inspectorPort = await freePort(); while (inspectorPort === port); // port is not bound yet
+  do inspectorPort = await freePort(); while (inspectorPort === port);
   const child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(port),
     // Its own debugger port, so several local servers can run at once.
     "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "inherit", "inherit"], detached: true });
   const baseURL = `http://127.0.0.1:${port}`;
   const stop = () => {
-    try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
+    try { process.kill(-child.pid, "SIGTERM"); } catch {}
     fs.rmSync(dir, { recursive: true, force: true });
   };
   // wrangler runs in its own process group: stop it on a signal, also during startup.

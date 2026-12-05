@@ -79,7 +79,7 @@ it("rejects a token in its expiry second and accepts it a minute earlier",async(
     jwks([key]);
     expect(await send()).toBe(200);
     vi.setSystemTime(expiry*1000);
-    expect(await send()).toBe(401); // refused before the keys are fetched
+    expect(await send()).toBe(401);
   } finally { vi.useRealTimers(); }
 });
 it.each(["", "invalid", "a.b.c", "a.b", "a.b.c.d", "x".repeat(16385)])("rejects malformed JWT #%#",async jwt=>{
@@ -121,7 +121,7 @@ it("fails closed on unavailable, malformed, redirected and duplicate JWKS",async
     expect(response.status).toBe(503);
   }
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key)}});
-  expect(response.status).toBe(503); // Network is disabled: there is no allowed JWKS reply.
+  expect(response.status).toBe(503);
 });
 it("rejects signed but unmapped, unapproved and ambiguous identities",async()=>{
   await env.BOKLI_DB.prepare("DELETE FROM user_emails WHERE user_id=2").run();

@@ -3,7 +3,6 @@ import React from "react";
 import ReactDOMServer from "react-dom/server";
 import { CalendarPopover } from "./CalendarPopover";
 
-// Helper to find React elements matching a predicate in a rendered VDOM tree
 function findReactElements(
   node: any,
   predicate: (elem: React.ReactElement<any>) => boolean,
@@ -73,7 +72,6 @@ describe("CalendarPopover", () => {
         }),
       );
 
-      // Past date (2026-05-15) and today (2026-05-20) are not disabled
       const btn15 = html.match(/<button[^>]*aria-label="2026-05-15"[^>]*>/)?.[0];
       expect(btn15).toBeDefined();
       expect(btn15).not.toContain("disabled");
@@ -82,7 +80,6 @@ describe("CalendarPopover", () => {
       expect(btn20).toBeDefined();
       expect(btn20).not.toContain("disabled");
 
-      // Future dates (2026-05-21, 2026-05-31) must have disabled attribute and cursor-not-allowed
       const btn21 = html.match(/<button[^>]*aria-label="2026-05-21"[^>]*>/)?.[0];
       expect(btn21).toBeDefined();
       expect(btn21).toContain("disabled");
@@ -131,7 +128,6 @@ describe("CalendarPopover", () => {
         (el) => el.type === "button" && Boolean(el.props?.["aria-label"]?.match(/^\d{4}-\d{2}-\d{2}$/)),
       );
 
-      // Select valid past date 2026-05-10
       const pastButton = dayButtons.find((btn) => btn.props["aria-label"] === "2026-05-10");
       expect(pastButton).toBeDefined();
       expect(pastButton?.props.disabled).toBe(false);
@@ -140,7 +136,6 @@ describe("CalendarPopover", () => {
       expect(onSelectDate).toHaveBeenCalledWith("2026-05-10");
       expect(onClose).toHaveBeenCalledTimes(1);
 
-      // Select today 2026-05-20
       const todayButton = dayButtons.find((btn) => btn.props["aria-label"] === "2026-05-20");
       expect(todayButton).toBeDefined();
       expect(todayButton?.props.disabled).toBe(false);
@@ -149,7 +144,6 @@ describe("CalendarPopover", () => {
       expect(onSelectDate).toHaveBeenCalledWith("2026-05-20");
       expect(onClose).toHaveBeenCalledTimes(2);
 
-      // Future date 2026-05-25 must have disabled=true
       const futureButton = dayButtons.find((btn) => btn.props["aria-label"] === "2026-05-25");
       expect(futureButton).toBeDefined();
       expect(futureButton?.props.disabled).toBe(true);

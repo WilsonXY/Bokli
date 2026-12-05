@@ -1,7 +1,6 @@
 import http from "node:http";
 
 const createServer = http.createServer;
-/** Test-only equivalent of cloudflare/workers-sdk#14850 for the pinned Vitest 3 toolchain. */
 export function stabilizeTestLoopback(): void {
   http.createServer = ((...args: Parameters<typeof createServer>) => {
     const server = Reflect.apply(createServer,http,args) as http.Server;

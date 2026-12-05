@@ -142,7 +142,6 @@ describe("schema sanity", () => {
       .values({ date: "2026-09-03" })
       .returning({ id: dailySheets.id })
       .get()!;
-    // other without note fails
     expect(() =>
       db
         .insert(costLines)
@@ -155,7 +154,6 @@ describe("schema sanity", () => {
         .run(),
     ).toThrow(/CHECK/);
 
-    // other with note succeeds
     expect(() =>
       db
         .insert(costLines)
@@ -283,7 +281,7 @@ describe("schema sanity", () => {
       const b = sheet("2025-01-04");
       insertLine(a, "restock", "A");
       insertLine(a, "restock", "B");
-      insertLine(a, "restock", "a"); // case-sensitive, like the merge rule
+      insertLine(a, "restock", "a");
       insertLine(a, "restock", null);
       insertLine(a, "gas", null);
       insertLine(b, "restock", null);
@@ -377,7 +375,6 @@ describe("schema sanity", () => {
       }
       expect(() => insertOpex("other", "Licensing renewal fee")).not.toThrow();
       expect(() => insertOpex("rental", null)).not.toThrow();
-      // A zero Operating Expense is still allowed (only Cost Lines must be > 0).
       expect(() => insertOpex("utilities", null, 0)).not.toThrow();
       expect(() =>
         sqlite
@@ -396,7 +393,6 @@ describe("schema sanity", () => {
         /chk_month_closes_tng_on_hand_nonneg/,
       );
       expect(() => insertClose("2024-01", 0, 0)).not.toThrow();
-      // Legacy closes predating Reconciliation inputs keep NULL on-hand columns.
       expect(() => insertClose("2024-02", null, null)).not.toThrow();
       expect(() =>
         sqlite
@@ -411,7 +407,6 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
   it("preserves rows, ids and AUTOINCREMENT high-water marks", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-mig0007-"));
     try {
-      // Migrations folder truncated to 0000-0006: the state before 0007.
       const full = path.resolve(process.cwd(), "drizzle");
       const pre = path.join(dir, "drizzle-pre");
       fs.cpSync(full, pre, { recursive: true });
@@ -443,7 +438,6 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
         migrate(opened.db, { migrationsFolder: full });
 
         expect(raw.prepare("SELECT * FROM cost_lines ORDER BY id").all()).toEqual(before);
-        // Legacy close with NULL on-hand columns survives the rebuild.
         expect(raw.prepare("SELECT * FROM month_closes").all()).toEqual(closeBefore);
         const seq = Object.fromEntries(
           (
@@ -455,7 +449,6 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
         );
         expect(seq).toMatchObject({ cost_lines: 3, operating_expenses: 1, month_closes: 1 });
         expect(Object.keys(seq).some((n) => n.startsWith("__new_"))).toBe(false);
-        // Deleted ids are not reused after the rebuild.
         raw.exec("INSERT INTO operating_expenses (month, type, amount_sen) VALUES ('2026-01', 'rental', 1)");
         expect(
           (raw.prepare("SELECT id FROM operating_expenses").get() as { id: number }).id,

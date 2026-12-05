@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
   useRouter: () => ({
@@ -23,11 +22,9 @@ describe("AppShell bottom navigation order", () => {
       )
     );
 
-    // Verify both items are present
     expect(html).toContain(DICTIONARY.zh.navDashboard);
     expect(html).toContain(DICTIONARY.zh.navSheet);
 
-    // Verify /dashboard link appears before / link in the bottom navigation
     const dashIndex = html.indexOf("href=\"/dashboard\"");
     const sheetIndex = html.indexOf("href=\"/\"");
 

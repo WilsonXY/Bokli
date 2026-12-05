@@ -14,7 +14,6 @@ export const viewport: Viewport = {
   themeColor: "#f8fafc",
 };
 
-// Static build: no build-time "today" (the Worker answers it per request).
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="zh">

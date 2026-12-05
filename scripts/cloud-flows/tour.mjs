@@ -1,5 +1,3 @@
-// Every cloud page in both languages (run with and without --mobile), then
-// Sign Out, which goes to Cloudflare Access's logout.
 const pages = { "/": "Cash Revenue", "/dashboard": "Cash vs TnG Split", "/expenses": "Stall Rent", "/close": "Close Month" };
 
 export default async function flow({ page, shot }) {

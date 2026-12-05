@@ -14,7 +14,6 @@ async function load(query: string) {
     monthOptions: page.monthOptions,
     financials: page.financials,
     hasSheetsInMonth: page.hasSheetsInMonth,
-    // Only an Admin sees Reopen; the Worker enforces it again on the write.
     userRole: identity.role,
     closeRecord: c && {
       isClosed: !c.reopenedAt,

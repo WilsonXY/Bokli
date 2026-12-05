@@ -33,8 +33,6 @@ export interface DailySheetFormProps {
   initialCostLines: CostLineItem[];
   isClosed: boolean;
   todayKl: string;
-  // The saved Daily Sheet for `date`, or null if none (gates the delete-sheet
-  // button; the delete sends it so the server can refuse if it changed since)
   savedSheet?: { id: number; updatedAt: string } | null;
   initialCashInput?: string;
   initialTngInput?: string;
@@ -44,7 +42,6 @@ export interface DailySheetFormProps {
   initialExpandedIndex?: number | null;
 }
 
-// How long the save-success banner stays visible before it auto-dismisses.
 const SUCCESS_BANNER_MS = 3500;
 
 // The delete-sheet modal may only open while no other confirmation is open:
@@ -91,11 +88,9 @@ export function DailySheetForm({
     { key: "other", label: t.catOther },
   ];
 
-  // Calendar popover toggle state & trigger ref
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const dateBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Revenue inputs state
   const initCashStr = initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen);
   const initTngStr = initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen);
   const [draft, dispatch] = useReducer(draftReducer, null, () =>
@@ -105,7 +100,6 @@ export function DailySheetForm({
   const isModified = isDraftModified(draft);
 
 
-  // Feedback states
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
   const [showDeleteSheetModal, setShowDeleteSheetModal] = useState(false);
@@ -124,28 +118,19 @@ export function DailySheetForm({
         ? { id: savedSheetId, updatedAt: savedSheetUpdatedAt }
         : null,
     );
-    // Nothing left to delete (e.g. removed elsewhere): drop a stale modal
     if (savedSheetId === null) setShowDeleteSheetModal(false);
   }, [savedSheetId, savedSheetUpdatedAt]);
   const sheetExists = savedSheet !== null;
   const deleteSheetBtnRef = useRef<HTMLButtonElement>(null);
   const deleteSheetModalRef = useRef<HTMLDivElement>(null);
 
-  // One in-flight mutation at a time: a save may not start while a delete is
-  // pending (it would recreate the day being deleted), nor a delete during a
-  // save. A ref, not state, so a second call in the same tick is also refused.
   const mutationInFlightRef = useRef<"save" | "delete" | null>(null);
 
-  // The delete-sheet modal is truly modal: everything outside it is inert, Tab
-  // and Shift+Tab cycle between its buttons, and focus returns to the
-  // delete-sheet button when it closes.
   useEffect(() => {
     if (!showDeleteSheetModal) return;
     const modal = deleteSheetModalRef.current;
     if (!modal) return;
 
-    // Inert every sibling on the path from the modal up to <body>: the form,
-    // the sticky bar and the app's nav all leave the focus and click order.
     const inerted: HTMLElement[] = [];
     for (let node: HTMLElement | null = modal; node && node !== document.body; node = node.parentElement) {
       for (const sibling of Array.from(node.parentElement?.children ?? [])) {
@@ -203,7 +188,6 @@ export function DailySheetForm({
     return zeroIdx !== -1 ? zeroIdx : (merged.length === 1 ? 0 : null);
   });
 
-  // Close modals on Escape key
   useEffect(() => {
     if (!showConfirmModal && pendingDeleteIndex === null && !showDeleteSheetModal) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -247,7 +231,6 @@ export function DailySheetForm({
     }, SUCCESS_BANNER_MS);
   }
 
-  // Drop a pending expiry when the form unmounts
   useEffect(() => {
     return () => {
       if (successTimerRef.current !== null) {
@@ -260,14 +243,12 @@ export function DailySheetForm({
   const noteErrorRef = useRef<HTMLInputElement | null>(null);
   const costAmountErrorRef = useRef<HTMLInputElement | null>(null);
 
-  // Focus the offending note input when the save gate flags a missing note
   useEffect(() => {
     if (noteErrorIndex !== null) {
       noteErrorRef.current?.focus();
     }
   }, [noteErrorIndex]);
 
-  // Focus the offending amount input when the save gate flags a zero cost line
   useEffect(() => {
     if (costAmountErrorIndex !== null) {
       costAmountErrorRef.current?.focus();
@@ -275,9 +256,6 @@ export function DailySheetForm({
   }, [costAmountErrorIndex]);
   const [saving, setSaving] = useState(false);
 
-  // The prop-sync effect reads the draft through a ref, so it does not re-run
-  // (and reset the form) on every keystroke. Keep this effect above it: effects
-  // run in order, so the ref is current when new page data arrives.
   const draftRef = useRef(draft);
   useEffect(() => {
     draftRef.current = draft;
@@ -286,8 +264,6 @@ export function DailySheetForm({
   // to another date shows no banner for it.
   const dateRef = useRef(date);
 
-  // New page data (first load, refresh after a save, date change). A refresh may
-  // not overwrite a draft she has touched; see draftReducer "loaded".
   useEffect(() => {
     const snapshot = {
       cashInput: initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen),
@@ -303,7 +279,6 @@ export function DailySheetForm({
     dispatch({ type: "loaded", date, snapshot });
   }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines]);
 
-  // Revert modifications back to baseline
   function handleRevert() {
     dispatch({ type: "reverted" });
     setErrorMessage(null);
@@ -331,7 +306,6 @@ export function DailySheetForm({
   const grossProfitSen =
     totalRevenueSen !== null ? totalRevenueSen - totalCostSen : null;
 
-  // Delete-sheet snapshot: the saved figures (baseline), i.e. what is destroyed
   const savedRevenueSen =
     (tryParseSen(baseline.cashInput) ?? 0n) + (tryParseSen(baseline.tngInput) ?? 0n);
   const savedCostSen = baseline.costLines.reduce(
@@ -339,7 +313,6 @@ export function DailySheetForm({
     0n,
   );
 
-  // Create and expand a new empty cost line with stable clientId
   function handleCreateNewCostLine() {
     if (isClosed) return;
     setNoteErrorIndex(null);
@@ -349,7 +322,6 @@ export function DailySheetForm({
     setExpandedIndex(result.expandedIndex);
   }
 
-  // Update a specific cost line in place
   function handleUpdateCostLine(
     index: number,
     patch: Partial<CostLineItem>
@@ -375,7 +347,6 @@ export function DailySheetForm({
     });
   }
 
-  // Remove Cost Line
   function handleRemoveCostLine(index: number) {
     if (isClosed) return;
     setNoteErrorIndex(null);
@@ -404,7 +375,6 @@ export function DailySheetForm({
 
 
 
-  // Save full sheet
   async function handleSave() {
     if (saving || mutationInFlightRef.current !== null) return;
     if (isClosed) return;
@@ -430,7 +400,6 @@ export function DailySheetForm({
       setExpandedIndex(missingNoteIdx);
       setNoteErrorIndex(missingNoteIdx);
       setErrorMessage(null);
-      // Re-focus even if the same line was already flagged (effect won't refire)
       requestAnimationFrame(() => noteErrorRef.current?.focus());
       return;
     }
@@ -438,9 +407,6 @@ export function DailySheetForm({
     setErrorMessage(null);
     dismissSuccessMessage();
 
-    // Open the touched-fields window for the duration of the flight: inputs are
-    // disabled while saving, but a keystroke can still land in the same tick
-    // (queued event, IME commit, paste), and none may be lost.
     dispatch({ type: "saveStarted" });
     mutationInFlightRef.current = "save";
     setSaving(true);
@@ -503,7 +469,6 @@ export function DailySheetForm({
     }
   }
 
-  // Delete the whole Daily Sheet for this date, then reset to a clean empty day
   async function handleDeleteSheet() {
     if (deletingSheet || isClosed || !savedSheet) return;
     if (mutationInFlightRef.current !== null) return;
@@ -514,8 +479,6 @@ export function DailySheetForm({
     const savedDate = date;
 
     try {
-      // The confirmed record's identity: the server refuses (409 sheetChanged)
-      // if the stored sheet was changed or replaced since this snapshot loaded.
       const reply = await save("sheet.delete", {
         date,
         id: savedSheet.id,
@@ -552,7 +515,6 @@ export function DailySheetForm({
     }
   }
 
-  // Navigation between dates
   function navigateDate(offsetDays: number) {
     const current = new Date(`${date}T00:00:00Z`);
     current.setUTCDate(current.getUTCDate() + offsetDays);
@@ -570,7 +532,6 @@ export function DailySheetForm({
 
   return (
     <div className="space-y-4">
-      {/* Date Bar with Calendar Toggle Popover & Lock Notice */}
       <div className="bg-white border border-surface-border rounded-xl p-3 shadow-xs flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
           <button
@@ -586,7 +547,6 @@ export function DailySheetForm({
             <span className="hidden sm:inline whitespace-nowrap">{t.prevDay}</span>
           </button>
 
-          {/* Toggleable Date Button with Calendar Popover */}
           <div className="relative min-w-0">
             <button
               ref={dateBtnRef}
@@ -612,7 +572,6 @@ export function DailySheetForm({
               </p>
             </button>
 
-            {/* Calendar Popover */}
             <CalendarPopover
               date={date}
               todayKl={todayKl}
@@ -650,7 +609,6 @@ export function DailySheetForm({
         )}
       </div>
 
-      {/* Section 1: Revenue Entry */}
       <section aria-label="Revenue Entry" className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <h2 className="text-base font-bold text-ink-secondary uppercase tracking-wider">
@@ -662,7 +620,6 @@ export function DailySheetForm({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {/* Cash Revenue Card */}
           <div className="bg-white border border-surface-border rounded-xl p-3 shadow-xs focus-within:border-channel-cash transition-all">
             <div className="flex items-center gap-1.5 mb-1.5">
               <span className="w-2 h-2 rounded-full bg-channel-cash inline-block shrink-0" />
@@ -709,7 +666,6 @@ export function DailySheetForm({
             )}
           </div>
 
-          {/* TnG Revenue Card */}
           <div className="bg-white border border-surface-border rounded-xl p-3 shadow-xs focus-within:border-channel-tng transition-all">
             <div className="flex items-center gap-1.5 mb-1.5">
               <span className="w-2 h-2 rounded-full bg-channel-tng inline-block shrink-0" />
@@ -758,7 +714,6 @@ export function DailySheetForm({
         </div>
       </section>
 
-      {/* Section 2: Itemized Daily Costs */}
       <section aria-label="Daily Costs Entry" className="space-y-2.5">
         <div className="pt-2 pb-0.5" aria-hidden="true">
           <hr className="border-t border-surface-border" />
@@ -773,7 +728,6 @@ export function DailySheetForm({
           </span>
         </div>
 
-        {/* Dynamic Cost Lines (Each line has its own summary + form) */}
         {costLines.length > 0 && (
           <div className="space-y-2">
             {costLines.map((line, idx) => {
@@ -787,7 +741,6 @@ export function DailySheetForm({
                           : "border-surface-border hover:border-slate-300"
                       }`}
                     >
-                  {/* Summary Row */}
                       <div
                         onClick={() => {
                           if (isClosed) return;
@@ -858,10 +811,8 @@ export function DailySheetForm({
                         </div>
                       </div>
 
-                  {/* Expanded Form Body */}
                       {isExpanded && !isClosed && (
                         <div className="p-4 border-t border-surface-border bg-surface-canvas/30 space-y-3">
-                          {/* Category Selection */}
                           <div>
                             <span className="block text-xs font-semibold text-ink-secondary mb-2">
                               {t.costCategory ?? t.selectCategory}
@@ -888,7 +839,6 @@ export function DailySheetForm({
                             </div>
                           </div>
 
-                          {/* Amount & Note Inputs */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
                               <label className="block text-xs font-semibold text-ink-secondary mb-1">
@@ -977,7 +927,6 @@ export function DailySheetForm({
           </div>
         )}
 
-        {/* Standalone Clickable "+ Add Cost" Button at bottom */}
         {!isClosed && (
           <button
             type="button"
@@ -1011,7 +960,6 @@ export function DailySheetForm({
         </div>
       </section>
 
-      {/* Sticky Bottom Action Bar & Notifications */}
       <div className="sticky bottom-16 z-30 space-y-2">
             {errorMessage && (
               <div className="py-2.5 px-3.5 rounded-xl bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-semibold flex items-center justify-between shadow-md animate-slide-down">
@@ -1164,7 +1112,6 @@ export function DailySheetForm({
         </div>
       )}
 
-      {/* Delete Daily Sheet Confirmation Modal */}
       {showDeleteSheetModal && (
         <div
           ref={deleteSheetModalRef}
@@ -1194,7 +1141,6 @@ export function DailySheetForm({
               </div>
             </div>
 
-            {/* Daily Sheet snapshot: what is being destroyed */}
             <div className="p-3.5 rounded-xl bg-surface-subtle border border-surface-border space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-ink-secondary font-medium">{t.sheetDate}</span>
@@ -1220,7 +1166,6 @@ export function DailySheetForm({
               </p>
             )}
 
-            {/* Modal Actions */}
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"
@@ -1244,7 +1189,6 @@ export function DailySheetForm({
         </div>
       )}
 
-      {/* Delete Cost Line Confirmation Modal */}
       {pendingDeleteIndex !== null && costLines[pendingDeleteIndex] && (
         <div
           role="dialog"
@@ -1272,7 +1216,6 @@ export function DailySheetForm({
               </div>
             </div>
 
-            {/* Item detail snapshot */}
             <div className="p-3 rounded-xl bg-surface-subtle border border-surface-border flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white border border-surface-border text-ink-secondary whitespace-nowrap">
@@ -1295,7 +1238,6 @@ export function DailySheetForm({
               </span>
             </div>
 
-            {/* Modal Actions */}
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"
@@ -1319,7 +1261,6 @@ export function DailySheetForm({
         </div>
       )}
 
-      {/* Confirmation Popout Modal */}
       {showConfirmModal && (
         <div
           role="dialog"
@@ -1341,7 +1282,6 @@ export function DailySheetForm({
               </p>
             </div>
 
-            {/* Modal Summary Info */}
             <div className="p-3.5 rounded-xl bg-surface-subtle border border-surface-border space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-ink-secondary font-medium">{t.totalRevenue}</span>

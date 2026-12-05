@@ -87,7 +87,6 @@ export async function status(env: WorkerEnv, identity: CloudIdentity, operation:
   return {saved:false};
 }
 
-/** All guards and response generation are statements inside the same D1 transaction. */
 async function commit(db: Db, identity: CloudIdentity, email: string, operation: Operation, key: string,
   payload: string, build: (pending: SQL, guard: (condition: SQL, code: string) => SQL) => SQL[]) {
   const attempt = crypto.randomUUID();
@@ -99,7 +98,6 @@ async function commit(db: Db, identity: CloudIdentity, email: string, operation:
     sql`INSERT INTO cloud_operation_receipts(actor_user_id,operation,operation_id,payload,attempt_token)
       SELECT ${identity.id},${operation},${key},${payload},${attempt} WHERE NOT EXISTS(SELECT 1 FROM cloud_operation_receipts WHERE ${scope})`,
     guard(sql`maintenance=1`, "BOKLI_MAINTENANCE"),
-    // A key stored in the browser can be retried after switching accounts: never apply it twice.
     guard(sql`EXISTS(SELECT 1 FROM cloud_operation_receipts WHERE operation=${operation} AND operation_id=${key} AND actor_user_id<>${identity.id})`, "BOKLI_OPERATION_CONFLICT"),
     guard(sql`NOT EXISTS(SELECT 1 FROM users u JOIN user_emails e ON e.user_id=u.id WHERE u.id=${identity.id} AND e.email=${email}
       AND u.role=${identity.role} AND (${operation}<>'month.reopen' OR u.role='Admin'))`, "BOKLI_FORBIDDEN"),
@@ -109,7 +107,6 @@ async function commit(db: Db, identity: CloudIdentity, email: string, operation:
       AND j.type IN ('real','integer') AND (j.atom<>CAST(j.atom AS INTEGER) OR j.atom>${MAX} OR j.atom<${-MAX}
         OR (j.key IN ('id','dailySheetId') AND j.atom<1)))`,"BOKLI_MONEY_RANGE"),
   ];
-  // The final response is read within the batch, never from a later mutable row.
   const responses = await runD1SqlBatch<Receipt>(db,[...queries,receiptQuery(identity,operation,key)]);
   const rows = responses[responses.length-1].results;
   if (operation === "expense.add" && rows[0].payload !== payload) invalid("Idempotency key was already used for a different Operating Expense");
@@ -139,11 +136,6 @@ function writeGuardError(error: unknown): WriteError | undefined {
   return mapped ? new WriteError(mapped[0],mapped[1],"Cloud write guard refused the operation") : undefined;
 }
 
-/**
- * HTTP adapter: Origin/CSRF marker, content type and query rules, then one Operation.
- * index.ts has already matched the method and path to `operation`. These HTTP checks run
- * before the Operation's own (a stray query string is refused before the Admin-only reopen rule).
- */
 export async function mutate(request: Request, env: WorkerEnv, identity: CloudIdentity, emailClaim: unknown, operation: Operation) {
   const url = new URL(request.url);
   if (request.headers.get("Origin") !== url.origin || request.headers.get("X-Bokli-Api-Generation") !== "cloud-v1" ||
@@ -159,21 +151,13 @@ export async function mutate(request: Request, env: WorkerEnv, identity: CloudId
     if (!bodylessDelete || [...url.searchParams.keys()].some(k=>!["date","id","updatedAt"].includes(k)) || [...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1)) invalid("Invalid Daily Sheet delete query");
     input = {date:url.searchParams.get("date"),id:url.searchParams.get("id"),updatedAt:url.searchParams.get("updatedAt")};
   } else if (url.search) invalid("Unexpected query parameters");
-  // Unkeyed expense adds are compatibility-only: a fresh key, never retried.
   const key = operation === "expense.add" && !request.headers.has("Idempotency-Key") ? crypto.randomUUID() : request.headers.get("Idempotency-Key");
-  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string} /* unchecked: runOperation normalizes it or refuses */, operation, key, input);
+  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string}, operation, key, input);
 }
 
 export interface Actor { identity: CloudIdentity; email: string }
 type OperationResult = ReturnType<typeof result>;
 
-/**
- * Runs one keyed Operation as a single D1 batch: validates the input, applies it at most once
- * per actor and key, and returns the stored result. Input and registered guard refusals throw
- * WriteError; money overflow (MoneyRangeError, D1 integer overflow) and other D1 failures pass
- * through for the caller to map. `email` is the signed Access email: a malformed one throws
- * ApiError 403 unknownIdentity, and the batch re-checks that it is still mapped to the actor.
- */
 export async function runOperation(binding: D1Database, actor: Actor, operation: Operation, key: unknown, input: Record<string, unknown>): Promise<OperationResult> {
   const checkedKey = operationId(key);
   actor = {...actor, email: normalizeEmail(actor.email)};
@@ -284,7 +268,6 @@ const deleteExpenses: Run = async (db, {identity, email}, key, body) => {
 const closeMonth: Run = async (db, {identity, email}, key, body) => {
   const businessMonth = month(body.month), cash = amount(body.cashOnHandSen), tng = amount(body.tngOnHandSen), trimmed = note(body.note), confirmEmpty = Boolean(body.confirmEmpty);
   const payload = JSON.stringify({month:businessMonth,cashOnHandSen:cash,tngOnHandSen:tng,note:trimmed,confirmEmpty});
-  // Replays must not recompute a snapshot against later edits/close/reopen state.
   const [receipt] = await db.all<Receipt>(receiptQuery(identity,"month.close",key));
   if (receipt) return result(receipt,payload,"");
   for (let attempt=0;attempt<3;attempt++) {

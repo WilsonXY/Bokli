@@ -1,12 +1,5 @@
-// Loading skeletons: each page's skeleton has the same boxes as the loaded page
-// (fake data), so nothing jumps when the data lands. Both languages; run with
-// and without --mobile. The Daily Sheet is checked on a date switch, the month
-// pages on load (the same skeleton shows when switching months). Then last
-// month is closed, and the page header (title and month picker) is checked
-// again: the picker keeps its width whatever the month's status.
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The page's blocks and their children: x, y, width, height.
 const layout = (page) =>
   page.locator("main div.space-y-4").first().evaluate((root) =>
     [...root.children].flatMap((block) => [block, ...block.children]).map((e) => {
@@ -30,7 +23,6 @@ function compare(name, skeleton, loaded) {
   }
 }
 
-// Holds the page's next data load until the returned release() runs.
 async function hold(page, api) {
   let release;
   const held = new Promise((r) => (release = r));
@@ -47,8 +39,6 @@ const monthPages = [
   ["/close", "close"],
 ];
 
-// Loads a month page with its data held; returns the skeleton's and the loaded
-// page's boxes.
 async function monthPage(page, path, api, button, name, shot) {
   const release = await hold(page, api);
   await page.goto(path, { waitUntil: "commit" });
@@ -66,7 +56,7 @@ async function monthPage(page, path, api, button, name, shot) {
 }
 
 export default async function flow({ page, shot }) {
-  page.setDefaultTimeout(60000); // this machine can be slow; data loads took 7 s
+  page.setDefaultTimeout(60000);
   for (const [lang, button] of languages) {
     await page.goto("/");
     await page.getByRole("button", { name: button }).click();
@@ -74,7 +64,7 @@ export default async function flow({ page, shot }) {
     await pause(800);
 
     const release = await hold(page, "sheets");
-    await page.locator("main button").first().click(); // Prev Day
+    await page.locator("main button").first().click();
     await page.locator('[aria-busy="true"]').waitFor();
     await pause(1200);
     const skeleton = await layout(page);
@@ -90,14 +80,12 @@ export default async function flow({ page, shot }) {
     }
   }
 
-  // Close last month (seeded net profit RM305.00, all counted as cash).
   await page.goto(`/close?month=${lastMonth}`);
   await page.getByPlaceholder("0.00").nth(0).fill("305");
   await page.getByPlaceholder("0.00").nth(1).fill("0");
   await page.locator("form button[type=submit]").click();
   await page.locator("form button[type=submit]").waitFor({ state: "detached" });
 
-  // The header (block 0, title, picker) is the first three boxes.
   for (const [lang, button] of languages) {
     await page.getByRole("button", { name: button }).click();
     for (const [path, api] of monthPages) {

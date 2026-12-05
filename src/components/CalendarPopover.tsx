@@ -4,8 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 
 interface CalendarPopoverProps {
-  date: string; // YYYY-MM-DD
-  todayKl: string; // YYYY-MM-DD
+  date: string;
+  todayKl: string;
   isOpen: boolean;
   onClose: () => void;
   onSelectDate: (date: string) => void;
@@ -23,14 +23,12 @@ export function CalendarPopover({
   const { lang } = useI18n();
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  // Parse initial year/month from date
   const [initialYear, initialMonth] = date.split("-").map(Number);
   const [viewYear, setViewYear] = useState<number>(initialYear || 2026);
   const [viewMonth, setViewMonth] = useState<number>(
     initialMonth !== undefined ? initialMonth - 1 : 8,
   );
 
-  // Sync viewing month when date changes or popover opens
   useEffect(() => {
     if (isOpen) {
       const [y, m] = date.split("-").map(Number);
@@ -41,7 +39,6 @@ export function CalendarPopover({
     }
   }, [isOpen, date]);
 
-  // Click outside & Escape key detection
   useEffect(() => {
     if (!isOpen) return;
 
@@ -73,7 +70,6 @@ export function CalendarPopover({
 
   if (!isOpen) return null;
 
-  // Month navigation
   const prevMonth = () => {
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
@@ -84,7 +80,6 @@ export function CalendarPopover({
   };
 
   const nextMonth = () => {
-    // Prevent navigating past the current month in KL
     const [todayY, todayM] = todayKl.split("-").map(Number);
     if (viewYear > todayY || (viewYear === todayY && viewMonth >= todayM - 1)) {
       return;
@@ -101,10 +96,8 @@ export function CalendarPopover({
   const canGoNextMonth =
     viewYear < todayY || (viewYear === todayY && viewMonth < todayM - 1);
 
-  // Days in month calculation
   const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDaySundayBased = new Date(viewYear, viewMonth, 1).getDay();
-  // Monday based offset: 0=Monday, 6=Sunday
   const startDayOffset = (firstDaySundayBased + 6) % 7;
 
   const weekHeadersZh = ["一", "二", "三", "四", "五", "六", "日"];
@@ -127,7 +120,6 @@ export function CalendarPopover({
       aria-modal="true"
       aria-label="Date Picker"
     >
-      {/* Month & Year Navigation Header */}
       <div className="flex items-center justify-between mb-2.5 px-0.5">
         <button
           type="button"
@@ -157,7 +149,6 @@ export function CalendarPopover({
         </button>
       </div>
 
-      {/* Weekday Headers */}
       <div className="grid grid-cols-7 gap-1 text-center mb-1">
         {weekHeaders.map((w) => (
           <span
@@ -169,14 +160,11 @@ export function CalendarPopover({
         ))}
       </div>
 
-      {/* Calendar Grid */}
       <div className="grid grid-cols-7 gap-1 text-center">
-        {/* Empty slots before month start */}
         {Array.from({ length: startDayOffset }).map((_, i) => (
           <div key={`empty-${i}`} className="h-7" />
         ))}
 
-        {/* Month Day Cells */}
         {Array.from({ length: totalDays }).map((_, i) => {
           const day = i + 1;
           const dayStr = String(day).padStart(2, "0");

@@ -1,10 +1,7 @@
-// Daily Sheet on the cloud build: add, edit, delete; each save is checked against
-// what the Worker stored, and the form after a reload.
 const expectValue = async (input, value) => {
   for (let i = 0; i < 50 && (await input.inputValue()) !== value; i++) await new Promise((r) => setTimeout(r, 100));
   if ((await input.inputValue()) !== value) throw new Error(`expected ${value}, got ${await input.inputValue()}`);
 };
-// Today's sheet as the Worker stored it: cash, TnG and each Cost Line.
 const stored = (page) => page.evaluate(async () => {
   const res = await fetch("/api/cloud-v1/sheets");
   if (!res.ok) throw new Error(`sheet read ${res.status}`);
@@ -20,7 +17,6 @@ const expectStored = async (page, want) => {
 };
 const costs = (page) => page.getByRole("region", { name: "Daily Costs Entry" });
 const costRows = (page) => costs(page).locator("[aria-expanded]");
-// The amount on each Cost Line row, top to bottom (the amount ends the row).
 const expectRows = async (page, want) => {
   let got;
   for (let i = 0; i < 50; i++) {
@@ -56,7 +52,6 @@ export default async function flow({ page, shot }) {
   await expectValue(page.locator("#tng-input"), "120.50");
   await page.getByText("RM80.00").first().waitFor();
 
-  // An "Other" Cost Line needs a note: refused on screen, nothing new stored.
   await page.locator("#cash-input").fill("500.00");
   await page.getByRole("button", { name: "Add Cost" }).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
@@ -73,9 +68,6 @@ export default async function flow({ page, shot }) {
   await page.getByText("RM12.50").first().waitFor();
   await shot("edited");
 
-  // A second Restock Cost Line stays its own row while she types into it, key by
-  // key, and after the field loses focus; opening another row merges the two.
-  // (The Worker merges again on save, so the stored check proves the save only.)
   await expectRows(page, "RM80.00 RM12.50");
   await page.getByRole("button", { name: "Add Cost" }).click();
   const amount = costs(page).locator('input[inputmode="decimal"]');

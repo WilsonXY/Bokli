@@ -118,7 +118,6 @@ export interface SubmitMonthCloseParams {
   saveImpl?: typeof save;
 }
 
-// Month Close submission; the gating result is the single source for validation and parsed amounts.
 export async function submitMonthClose({
   submitting,
   gating,
@@ -139,7 +138,6 @@ export async function submitMonthClose({
     setErrorMessage(t[gating.validationError]);
     return;
   }
-  // Non-null: validationError is "invalidAmount" whenever either amount is null.
   const cashOnHandSen = gating.cashOnHandSen!;
   const tngOnHandSen = gating.tngOnHandSen!;
 
@@ -181,17 +179,14 @@ export function MonthCloseView({
   const { t } = useI18n();
   const [, startTransition] = useTransition();
 
-  // Input state for reconciliation
   const [cashOnHandInput, setCashOnHandInput] = useState(initialCashOnHandInput);
   const [tngOnHandInput, setTngOnHandInput] = useState(initialTngOnHandInput);
   const [closeNote, setCloseNote] = useState(initialCloseNote);
   const [confirmEmpty, setConfirmEmpty] = useState(initialConfirmEmpty);
 
-  // Admin reopen state
   const [showReopenBox, setShowReopenBox] = useState(false);
   const [reopenReasonInput, setReopenReasonInput] = useState("");
 
-  // UI state
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -219,7 +214,6 @@ export function MonthCloseView({
   const isClosed = Boolean(closeRecord?.isClosed);
   const isReopened = Boolean(closeRecord?.isReopened);
 
-  // Handle Month Close submission
   async function handlePerformClose(e: React.FormEvent) {
     e.preventDefault();
     await submitMonthClose({
@@ -240,7 +234,6 @@ export function MonthCloseView({
     });
   }
 
-  // Handle Admin Reopen
   async function handlePerformReopen(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
@@ -273,13 +266,11 @@ export function MonthCloseView({
 
   return (
     <div className="space-y-4">
-      {/* Month Selector Strip */}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-ink-primary tracking-tight">
           {t.closeTitle}
         </h1>
 
-        {/* Month Dropdown */}
         <MonthSelectorDropdown
           currentMonth={currentMonth}
           options={monthOptions}
@@ -287,7 +278,6 @@ export function MonthCloseView({
         />
       </div>
 
-      {/* Success Notification */}
       {successMessage && (
         <div className="py-2.5 px-3.5 rounded-xl bg-finance-profit-light border border-finance-profit-border text-sm text-brand-broccoli font-semibold flex items-center gap-2">
           <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
@@ -297,7 +287,6 @@ export function MonthCloseView({
         </div>
       )}
 
-      {/* Financial Snapshot Summary Strip (Single Unified Ledger Container) */}
       {financials && (
 
         <section aria-label="Month Financial Snapshot" className="bg-white border border-surface-border rounded-xl shadow-xs grid grid-cols-3 overflow-hidden">
@@ -343,7 +332,6 @@ export function MonthCloseView({
         </section>
       )}
 
-      {/* Case 1: Month is CLOSED */}
       {isClosed && (
         <section aria-label="Closed Month Reconciliation Audit" className="bg-white border border-surface-border rounded-xl p-4 shadow-xs space-y-3.5">
           <div className="flex items-center gap-2 text-status-closed font-semibold text-sm border-b border-surface-border pb-2.5">
@@ -397,7 +385,6 @@ export function MonthCloseView({
             </div>
           )}
 
-          {/* Admin Reopen Section */}
           {userRole === "Admin" && (
             <div className="pt-2 border-t border-surface-border">
               {!showReopenBox ? (
@@ -443,7 +430,6 @@ export function MonthCloseView({
         </section>
       )}
 
-      {/* Case 2: Month is OPEN (or REOPENED) — Entry Form */}
       {!isClosed && (
         <form onSubmit={handlePerformClose} className="bg-white border border-surface-border rounded-xl p-4 shadow-xs space-y-3.5">
           {isReopened && closeRecord?.reopenReason && (
@@ -456,7 +442,6 @@ export function MonthCloseView({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {/* Physical Cash Counted */}
             <div>
               <label className="block text-sm font-semibold text-ink-secondary mb-1.5">
                 {t.cashOnHand}
@@ -493,7 +478,6 @@ export function MonthCloseView({
               )}
             </div>
 
-            {/* TnG Balance */}
             <div>
               <label className="block text-sm font-semibold text-ink-secondary mb-1.5">
                 {t.tngOnHand}
@@ -531,7 +515,6 @@ export function MonthCloseView({
             </div>
           </div>
 
-          {/* Live Reconciliation Preview Bar */}
           <div className="p-3 rounded-lg bg-surface-subtle border border-surface-border space-y-2">
             <div className="flex items-center justify-between text-sm">
               <span className="text-ink-muted font-medium">{t.actualTotal}:</span>
@@ -572,7 +555,6 @@ export function MonthCloseView({
             </div>
           </div>
 
-          {/* Note input */}
           <div>
             <label className="block text-xs font-semibold text-ink-secondary mb-1">
               {t.closeNote}{" "}
@@ -596,7 +578,6 @@ export function MonthCloseView({
             />
           </div>
 
-          {/* If zero sheets in month */}
           {!hasSheetsInMonth && (
             <label className="flex items-center gap-2.5 text-sm font-medium text-ink-secondary cursor-pointer select-none py-1">
               <input
@@ -610,7 +591,6 @@ export function MonthCloseView({
             </label>
           )}
 
-          {/* Submit Action Button */}
           <button
             type="submit"
             disabled={submitting}
@@ -619,7 +599,6 @@ export function MonthCloseView({
             {submitting ? t.closingMonth : t.btnPerformClose}
           </button>
 
-          {/* Contextual Error Message */}
           {errorMessage && (
             <div className="py-2.5 px-3.5 rounded-xl bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-semibold flex items-center justify-between">
               <span>{errorMessage}</span>

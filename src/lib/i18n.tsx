@@ -10,23 +10,19 @@ export const DICTIONARY = {
     brandSubtitle: "家庭摊位记账",
     roleOperator: "操作员",
     roleAdmin: "管理员",
-    // Navigation
     navSheet: "记账",
     navDashboard: "概览",
     navExpenses: "支出",
     navClose: "结账",
-    // Date & Navigation
     prevDay: "前一天",
     nextDay: "后一天",
     today: "今日",
     klTime: "吉隆坡时间",
     monthLocked: "该月份已结账锁定（仅供查看）",
-    // Revenue
     revenueTitle: "营业收入",
     cashRevenue: "现金收入",
     tngRevenue: "Touch 'n Go 收入",
     totalRevenue: "营业总额",
-    // Daily Costs
     costsTitle: "日常开销",
     totalCosts: "开销总额",
     selectCategory: "开销类别",
@@ -40,14 +36,12 @@ export const DICTIONARY = {
     addCostLine: "添加开销",
     noCostsRecorded: "今日暂无开销记录",
     delete: "删除",
-    // Categories
     catRestock: "进货",
     catGas: "煤气",
     catTransport: "交通",
     catWagesDaily: "工资",
     catMaintenance: "维修费",
     catOther: "其他",
-    // Gross Profit & Save
     grossProfit: "当日毛利润",
     monthGrossProfit: "本月毛利润",
     undoChanges: "撤销修改",
@@ -80,7 +74,6 @@ export const DICTIONARY = {
     outcomeUnknownError: "不确定是否已保存。请再按一次保存，不会重复记账。",
     invalidAmount: "请输入有效金额",
     otherNoteRequired: "类别为'其他'时，必须填写备注说明",
-    // Dashboard
     overviewTitle: "本月经营概览",
     monthTiles: "月份卡片",
     currentViewing: "当前查看",
@@ -104,7 +97,6 @@ export const DICTIONARY = {
     sheetRevCol: "总收入",
     sheetCostCol: "总开销",
     sheetProfitCol: "毛利润",
-    // Expenses
     expensesTitle: "固定支出",
     catRental: "摊位租金",
     catUtilities: "水电杂费",
@@ -118,7 +110,6 @@ export const DICTIONARY = {
     noExpensesRecorded: "本月暂无固定支出",
     expenseTotal: "固定支出总计",
     monthSelect: "月份",
-    // Month Close
     closeTitle: "月度结账与对账",
     closeWarning: "结账后将锁定本月数据，不可修改。",
     cashOnHand: "现金实际余额",
@@ -148,7 +139,6 @@ export const DICTIONARY = {
     closedAtLabel: "结账时间",
     reopenedAtLabel: "重开时间",
     reasonLabel: "重开原因",
-    // Sign out
     signOut: "退出",
     confirmSignOutTitle: "确认退出登录？",
     confirmSignOutBtn: "确认退出",
@@ -157,23 +147,19 @@ export const DICTIONARY = {
     brandSubtitle: "Food Stall Ops",
     roleOperator: "Operator",
     roleAdmin: "Admin",
-    // Navigation
     navSheet: "Daily Sheet",
     navDashboard: "Overview",
     navExpenses: "Expenses",
     navClose: "Month Close",
-    // Date & Navigation
     prevDay: "Prev Day",
     nextDay: "Next Day",
     today: "Today",
     klTime: "Asia/Kuala_Lumpur",
     monthLocked: "Month closed and locked (Read-only)",
-    // Revenue
     revenueTitle: "Revenue",
     cashRevenue: "Cash Revenue",
     tngRevenue: "Touch 'n Go Revenue",
     totalRevenue: "Total Revenue",
-    // Daily Costs
     costsTitle: "Daily Costs",
     totalCosts: "Total Costs",
     selectCategory: "Cost Category",
@@ -187,14 +173,12 @@ export const DICTIONARY = {
     addCostLine: "Add Cost",
     noCostsRecorded: "No costs recorded for today",
     delete: "Delete",
-    // Categories
     catRestock: "Restock",
     catGas: "Gas",
     catTransport: "Transport",
     catWagesDaily: "Wages",
     catMaintenance: "Maintenance",
     catOther: "Other",
-    // Gross Profit & Save
     grossProfit: "Day's Gross Profit",
     monthGrossProfit: "Month's Gross Profit",
     undoChanges: "Undo changes",
@@ -227,7 +211,6 @@ export const DICTIONARY = {
     outcomeUnknownError: "Not sure it saved. Press save again; it won't be counted twice.",
     invalidAmount: "Please enter a valid amount",
     otherNoteRequired: "Note is required when category is 'Other'",
-    // Dashboard
     overviewTitle: "This Month's Overview",
     monthTiles: "Month Tiles",
     currentViewing: "Viewing",
@@ -251,7 +234,6 @@ export const DICTIONARY = {
     sheetRevCol: "Revenue",
     sheetCostCol: "Costs",
     sheetProfitCol: "Gross",
-    // Expenses
     expensesTitle: "Operating Expenses",
     catRental: "Stall Rent",
     catUtilities: "Utilities",
@@ -265,7 +247,6 @@ export const DICTIONARY = {
     noExpensesRecorded: "No operating expenses recorded for this month",
     expenseTotal: "Total Expenses",
     monthSelect: "Month",
-    // Month Close
     closeTitle: "Month Close",
     closeWarning: "Closing will lock this month from edits.",
     cashOnHand: "Physical Cash Counted",
@@ -295,7 +276,6 @@ export const DICTIONARY = {
     closedAtLabel: "Closed At",
     reopenedAtLabel: "Reopened At",
     reasonLabel: "Reason",
-    // Sign out
     signOut: "Sign Out",
     confirmSignOutTitle: "Sign out of Bokli?",
     confirmSignOutBtn: "Sign Out",
@@ -335,7 +315,6 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem("bokli_lang", nextLang);
     } catch {
-      // Ignore
     }
   };
 
@@ -356,33 +335,16 @@ export function useI18n() {
   return useContext(I18nContext);
 }
 
-/**
- * The structured error body every API route now returns: `code` is the stable
- * protocol, `error` is English prose kept for logs and legacy fallback.
- */
 export interface ApiErrorPayload {
   error?: string | null;
   code?: string | null;
 }
 
-/**
- * Reads the payload back out of a caught value: client code throws
- * `Object.assign(new Error(data.error), { code: data.code })`. Same property
- * reads as the former inline `{ error: err.message, code: err.code }`.
- */
 export function apiErrorPayloadFrom(err: unknown): ApiErrorPayload {
   const { message, code } = err as { message?: string; code?: string | null };
   return { error: message, code };
 }
 
-/**
- * The API error protocol: stable error code -> i18n key.
- *
- * This record is the ONLY place a server error code becomes a user-facing
- * string. `notFound` and `futureDate` have no dedicated i18n case, so they
- * intentionally land on the generic save error rather than inventing one.
- * `null`: no message of its own yet; the prose fallback below decides.
- */
 export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap | null> = {
   unauthorized: "unauthorizedError",
   identityChanged: "unauthorizedError",
@@ -413,15 +375,6 @@ export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap | null> 
   unknownIdentity: null,
 } satisfies Record<ApiErrorCode | "unauthorized" | "network", keyof TranslationMap | null>;
 
-/**
- * Translates an API error for display.
- *
- * Prefers the structured `code`; the English-prose substring matcher below is
- * ONLY a fallback for codeless errors (client-side failures, legacy or
- * deliberately codeless 400s). Substring matching on prose is what used to
- * collide "note is required when Operating Expense type is 'other'" with the
- * Reconciliation variance message — a coded error never reaches it.
- */
 export function translateApiError(
   error: string | ApiErrorPayload | undefined | null,
   t: TranslationMap

@@ -29,7 +29,6 @@ export interface SerializedDailyTrendRow {
 
 export type TrendMetric = "revenue" | "cost";
 
-/** Line colours per trend metric: revenue in TnG blue, Daily Cost in finance-cost amber. */
 const TREND_METRIC_COLORS: Record<
   TrendMetric,
   { line: string; active: string; halo: string }
@@ -105,7 +104,6 @@ export function getDonutSlice(
       ? `M ${xMid} ${yTopOuter} A ${rOuter} ${rOuter} 0 1 1 ${xMid} ${yBotOuter} A ${rOuter} ${rOuter} 0 1 1 ${xMid} ${yTopOuter} Z M ${xMid} ${yTopInner} A ${rInner} ${rInner} 0 1 0 ${xMid} ${yBotInner} A ${rInner} ${rInner} 0 1 0 ${xMid} ${yTopInner} Z`
       : `M ${x1Outer} ${y1Outer} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x2Outer} ${y2Outer} L ${x1Inner} ${y1Inner} A ${rInner} ${rInner} 0 ${largeArc} 0 ${x2Inner} ${y2Inner} Z`;
 
-  // Mid-angle for embedding percentage label directly into donut slice
   const midAngle = (((startPct + endPct) / 2) * 360 - 90) * (Math.PI / 180);
   const rMid = (rOuter + rInner) / 2;
   const tx = Number((cx + rMid * Math.cos(midAngle)).toFixed(4));
@@ -123,8 +121,6 @@ export function getDonutSlice(
 export function buildCostSlices<T extends { amountSen: number }>(
   entries: T[]
 ): Array<T & { start: number; end: number }> {
-  // Zero-amount entries would render as degenerate zero-width slices, so the
-  // helper filters them itself — callers shouldn't have to remember to.
   const positive = entries.filter((e) => e.amountSen > 0);
   const totalSen = positive.reduce((acc, entry) => acc + entry.amountSen, 0);
   if (totalSen <= 0) return [];
@@ -149,7 +145,6 @@ export function DashboardView({
   const router = useRouter();
   const { t } = useI18n();
 
-  // Active trend date state for interactive tooltip
   const [activeDate, setActiveDate] = useState<string | null>(null);
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("revenue");
 
@@ -204,7 +199,6 @@ export function DashboardView({
   const cashPct = splitTotal > 0 ? Math.round((split!.cashSen / splitTotal) * 100) : 0;
   const tngPct = splitTotal > 0 ? Math.max(0, 100 - cashPct) : 0;
 
-  // Chart coordinate geometry
   const chartW = 600;
   const chartH = 180;
   const padX = 24;
@@ -258,7 +252,6 @@ export function DashboardView({
 
   return (
     <div className="space-y-4">
-      {/* Page Header & Month Selector */}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-ink-primary tracking-tight">
           {t.overviewTitle}
@@ -274,10 +267,8 @@ export function DashboardView({
         />
       </div>
 
-      {/* Month Financial Health Summary (Clean Ledger Architecture, No Nested Cards) */}
       {activeTile && (
         <section className="bg-white border border-surface-border rounded-xl shadow-xs overflow-hidden">
-          {/* Net Profit Spotlight */}
           <div className="px-5 py-4 sm:px-6 sm:py-5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-base font-bold text-ink-secondary">
@@ -299,7 +290,6 @@ export function DashboardView({
             </div>
           </div>
 
-          {/* 3-Way Sub-metrics Strip (Further Enhanced Text Size) */}
           <div className="grid grid-cols-3 divide-x divide-surface-border border-t border-surface-border bg-surface-canvas/60">
             <div className="px-3.5 py-3 sm:px-5 sm:py-3.5">
               <span className="block text-sm font-bold text-ink-secondary truncate">
@@ -349,7 +339,6 @@ export function DashboardView({
         </section>
       )}
 
-      {/* Revenue Split: Cash vs Touch 'n Go */}
       <section className="bg-white border border-surface-border rounded-xl p-4 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-ink-primary">
@@ -363,7 +352,6 @@ export function DashboardView({
           </div>
         ) : (
           <div className="space-y-3 pt-1">
-            {/* Modern Visual Split Bar */}
             <div className="w-full h-8 bg-surface-canvas rounded-full p-1 flex items-center gap-1 border border-surface-border shadow-xs">
               <div
                 style={{ width: `${cashPct}%` }}
@@ -381,7 +369,6 @@ export function DashboardView({
               </div>
             </div>
 
-            {/* Flat Ledger Rows (No Nested Cards) */}
             <div className="divide-y divide-surface-border border-t border-surface-border pt-1">
               <div className="flex items-center justify-between py-2 text-sm">
                 <div className="flex items-center gap-2">
@@ -417,7 +404,6 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Cost Distribution (Donut Chart & Ledger) */}
       <section className="bg-white border border-surface-border rounded-xl p-4 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-ink-primary">
@@ -431,7 +417,6 @@ export function DashboardView({
           </div>
         ) : (
           <div className="flex flex-col md:flex-row items-center gap-5 pt-1">
-            {/* SVG Donut Chart with Embedded Slice Labels */}
             <div className="shrink-0 flex items-center justify-center p-1">
               <div className="relative w-48 h-48 sm:w-52 sm:h-52 flex items-center justify-center drop-shadow-xs">
                 <svg viewBox="0 0 200 200" className="w-full h-full">
@@ -460,7 +445,6 @@ export function DashboardView({
                   })}
                 </svg>
 
-                {/* Center Hole Total */}
                 <div className="absolute w-24 h-24 sm:w-26 sm:h-26 rounded-full bg-white shadow-xs flex flex-col items-center justify-center text-center px-1 pointer-events-none border border-surface-border/50">
                   <span className="text-[10px] font-semibold text-ink-muted leading-tight">
                     {t.costsTitle}
@@ -472,7 +456,6 @@ export function DashboardView({
               </div>
             </div>
 
-            {/* Clean Scannable Ledger */}
             <div className="flex-1 w-full divide-y divide-surface-border border-t md:border-t-0 md:border-l border-surface-border md:pl-5">
               {costEntries.map((entry) => (
                 <div
@@ -500,9 +483,7 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Daily Trend (Line Chart + Ledger) */}
       <section className="bg-white border border-surface-border rounded-xl p-4 shadow-xs space-y-3">
-        {/* Metric tabs: switch the chart and ledger between revenue and Daily Cost */}
         <div className="flex items-center bg-surface-subtle border border-surface-border rounded-lg p-1 text-sm font-semibold">
           {trendTabs.map((tab) => (
             <button
@@ -536,7 +517,6 @@ export function DashboardView({
           </div>
         ) : (
           <div className="space-y-4">
-            {/* SVG Line Chart */}
             <div className="w-full overflow-x-auto pb-2">
               {/* Keyed by metric: switching redraws the chart and fades it in as one piece. */}
               <svg
@@ -565,12 +545,10 @@ export function DashboardView({
                       </filter>
                     </defs>
 
-                    {/* Area fill */}
                     {trendAreaPath && (
                       <path d={trendAreaPath} fill="url(#trendGradient)" />
                     )}
 
-                    {/* Baseline */}
                     <line
                       x1={padX}
                       y1={chartH - padBot}
@@ -580,7 +558,6 @@ export function DashboardView({
                       strokeWidth="1"
                     />
 
-                    {/* Line stroke */}
                     {trendLinePath && (
                       <path
                         d={trendLinePath}
@@ -592,7 +569,6 @@ export function DashboardView({
                       />
                     )}
 
-                    {/* Base Data Points Layer */}
                     {trendCoords.map((pt, idx) => {
                       const isActive = activeDate === pt.date;
                       const isFirst = idx === 0;
@@ -734,7 +710,6 @@ export function DashboardView({
               </svg>
             </div>
 
-            {/* Divided Ledger */}
             <div className="divide-y divide-surface-border border-t border-surface-border">
               {trend.map((row) => (
                 <Link

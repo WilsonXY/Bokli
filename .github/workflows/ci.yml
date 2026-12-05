@@ -101,8 +101,6 @@ jobs:
         run: npm run test:d1
 
   app-changed:
-    # Does this change touch the app? Only PRs that change nothing but docs or
-    # tests answer no; every other event answers yes.
     name: app-changed
     runs-on: ubuntu-24.04
     timeout-minutes: 5

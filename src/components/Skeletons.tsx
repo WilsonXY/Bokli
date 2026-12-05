@@ -9,7 +9,6 @@
 import React from "react";
 import { useI18n } from "@/lib/i18n";
 
-/** A grey block; its children only give it its size. */
 const block = "rounded-xl bg-surface-subtle animate-pulse border border-transparent [&>*]:invisible";
 const amount = "RM0,000.00";
 const divider = (
@@ -17,10 +16,8 @@ const divider = (
     <hr />
   </div>
 );
-/** Heading row: keeps its space, shows nothing. */
 const heading = (className: string) => <div className={`invisible ${className}`}>&nbsp;</div>;
 
-/** Empty Daily Sheet (no cost lines). */
 export function DailySheetSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true">
@@ -55,7 +52,6 @@ export function DailySheetSkeleton() {
   );
 }
 
-/** Page title and month picker, shared by the month pages. */
 function MonthHeader({ title }: { title: string }) {
   const { t } = useI18n();
   return (
@@ -77,7 +73,6 @@ function MonthHeader({ title }: { title: string }) {
   );
 }
 
-/** Label over an amount, as in the summary strips. */
 function Stat({ label, className, amountClass }: { label: string; className: string; amountClass: string }) {
   return (
     <div className={className}>
@@ -96,12 +91,10 @@ function TotalRow({ label, colSpan, amountClass }: { label: string; colSpan: str
   );
 }
 
-/** One line of text at the row's size, as in the ledger rows. */
 function Row({ className = "", textClass = "" }: { className?: string; textClass?: string }) {
   return <div className={`flex text-sm ${className}`}><span className={textClass}>{amount}</span></div>;
 }
 
-/** Overview with two cost categories and three days of entries. */
 export function DashboardSkeleton() {
   const { t } = useI18n();
   return (
@@ -165,7 +158,6 @@ export function DashboardSkeleton() {
   );
 }
 
-/** Expenses with two expense lines. */
 export function ExpensesSkeleton() {
   const { t } = useI18n();
   return (
@@ -194,7 +186,6 @@ export function ExpensesSkeleton() {
   );
 }
 
-/** Month Close for a month that is still open. */
 export function MonthCloseSkeleton() {
   const { t } = useI18n();
   const field = (label: string) => (

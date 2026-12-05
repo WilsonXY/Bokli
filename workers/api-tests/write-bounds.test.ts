@@ -69,7 +69,6 @@ it("accepts at most 50 bulk IDs and retains strict ID parsing",async()=>{
 },30000);
 it("records actual authenticated write/status/replay/error statement and parameter bounds",async()=>{
   for(let n=0;n<50;n++) await f.send("expenses","POST",{...expense,note:`expense-${n}`},`seed-${n}`);
-  // The expected status shows no case was refused by mistake (replays are proven in write-safety).
   const cases:[string,string,unknown,string|undefined,string,number][]=[
     ["sheets","POST",{...daily,costLines:Array.from({length:30},(_,n)=>({category:"gas",amountSen:n+1,note:`line-${n}`}))},"max-save",f.mom,201],
     ["expenses","POST",expense,"add",f.mom,201],["expenses","POST",expense,"merge",f.mom,200],["expenses","POST",expense,"add",f.mom,200],
@@ -77,7 +76,7 @@ it("records actual authenticated write/status/replay/error statement and paramet
     ["expenses","DELETE",{ids:Array.from({length:50},(_,n)=>n+1)},"max-delete",f.mom,200],
     ["close","POST",{...close,note:"reconciliation"},"close",f.mom,201],
     ["close/reopen","POST",{month:"2026-01",reason:"correct"},"reopen",f.admin,200],
-    ["sheets","POST",{...daily,costLines:[]},"max-save",f.mom,409], // operation ID reused with a new body
+    ["sheets","POST",{...daily,costLines:[]},"max-save",f.mom,409],
   ];
   const evidence=[];
   for(const [index,[path,method,body,key,identity,status]] of cases.entries()) {

@@ -10,7 +10,6 @@ import type { MonthClose } from "../src/db/schema";
 import { ApiError, type CloudIdentity } from "./auth";
 type Db = ReturnType<typeof createD1Adapter>;
 
-/** SQL INTEGERs cross the D1/JS boundary as decimal text, never rounded numbers. */
 function sen(value: string): bigint {
   if (typeof value !== "string" || !/^-?\d+$/.test(value)) throw new ApiError(503,"invalidRecord");
   return sumSen([BigInt(value)]);
@@ -46,7 +45,6 @@ export async function readDailySheet(db: Db, requestedDate?: string): Promise<Cl
 }
 
 type RawClose = { [K in keyof MonthClose]: NonNullable<MonthClose[K]> extends number ? string | Extract<MonthClose[K],null> : MonthClose[K] };
-// Fixed identifiers only. Every INTEGER inside JSON is cast before D1 encodes it.
 const closeJson = sql`json_object('id',CAST(c.id AS TEXT),'month',c.month,
   'revenueSen',CAST(c.revenue_sen AS TEXT),'dailyCostSen',CAST(c.daily_cost_sen AS TEXT),
   'grossSen',CAST(c.gross_sen AS TEXT),'operatingSen',CAST(c.operating_sen AS TEXT),'netSen',CAST(c.net_sen AS TEXT),
@@ -94,7 +92,6 @@ function months(rows: MonthRow[]) {
 
 export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close", identity: CloudIdentity, requestedMonth?: string): Promise<CloudReads[typeof page]> {
   const current = getTodayInKualaLumpur().slice(0,7);
-  // Match resolveActiveMonthView inside the same read transaction, before JS consumes its rows.
   const active = requestedMonth && isValidMonthStr(requestedMonth) ? sql`${requestedMonth>current?current:requestedMonth}` : sql`
     COALESCE((SELECT MAX(month) FROM (
       SELECT MAX(substr(date,1,7)) AS month FROM daily_sheets WHERE substr(date,1,7)<=${current}
@@ -104,7 +101,6 @@ export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close"
   if (page==="expenses") queries.push(sql`
     SELECT CAST(id AS TEXT) AS id,month,type,CAST(amount_sen AS TEXT) AS amountSen,note,created_at AS createdAt,updated_at AS updatedAt
     FROM operating_expenses WHERE month=${active} ORDER BY operating_expenses.id`);
-  // The Month Close and Operating Expenses pages preview exactly what Month Close would snapshot.
   if (page!=="dashboard") queries.push(monthTotalsQuery(active));
   if (page==="dashboard") queries.push(sql`
     SELECT s.date,CAST(s.cash_sen AS TEXT) AS cash,CAST(s.tng_sen AS TEXT) AS tng,

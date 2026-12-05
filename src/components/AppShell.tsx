@@ -16,7 +16,6 @@ export function AppShell({ children }: AppShellProps) {
   const { t, lang, setLang } = useI18n();
   const [showConfirmSignOut, setShowConfirmSignOut] = React.useState(false);
 
-  // Tactile wave / ripple effect on all .btn-wave interactive elements.
   React.useEffect(() => {
     function handlePointerDown(e: PointerEvent) {
       const target = (e.target as HTMLElement)?.closest(".btn-wave") as HTMLElement | null;
@@ -46,7 +45,6 @@ export function AppShell({ children }: AppShellProps) {
     };
   }, []);
 
-  // Close sign out modal on Escape key
   React.useEffect(() => {
     if (!showConfirmSignOut) return;
     function handleKeyDown(e: KeyboardEvent) {
@@ -140,7 +138,6 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="min-h-screen bg-surface-canvas text-ink-primary flex flex-col items-center">
       <div className="w-full max-w-xl min-h-screen bg-surface-canvas flex flex-col relative sm:border-x sm:border-surface-border">
-        {/* Top Header - Ultra-Clean: Brand on Left, Language Toggle & Sign Out on Right */}
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-surface-border px-3.5 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-h-[38px] select-none">
             <span className="text-2xl leading-none select-none flex items-center" role="img" aria-label="broccoli">
@@ -158,7 +155,6 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           </div>
 
-          {/* Right Controls: Accessible Language Toggle & Sign Out Button */}
           <div className="flex items-center gap-2">
             <div className="flex items-center bg-surface-subtle border border-surface-border rounded-lg p-1 text-sm font-semibold">
               <button
@@ -201,10 +197,8 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        {/* Scrollable Viewport with Normal Spacing */}
         <main className="flex-1 px-3.5 py-4 pb-24">{children}</main>
 
-        {/* Persistent Bottom Navigation - Normalized Height & Clean SVG Icons */}
         <nav
           aria-label="Bottom Navigation"
           className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-sm border-t border-surface-border"
@@ -239,7 +233,6 @@ export function AppShell({ children }: AppShellProps) {
         </nav>
       </div>
 
-      {/* Sign Out Confirmation Popout Modal */}
       {showConfirmSignOut && (
         <div
           role="dialog"
@@ -264,7 +257,6 @@ export function AppShell({ children }: AppShellProps) {
               </h3>
             </div>
 
-            {/* Modal Actions */}
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"

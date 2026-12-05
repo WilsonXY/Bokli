@@ -51,7 +51,6 @@ describe("MonthSelectorDropdown", () => {
         }),
       );
 
-      // Trigger button shows currentMonth and openStatus badge
       expect(html).toContain("2026-05");
       expect(html).toContain(t.openStatus);
       expect(html).not.toContain('role="listbox"');
@@ -115,7 +114,6 @@ describe("MonthSelectorDropdown", () => {
       );
       expect(optionButtons).toHaveLength(3);
 
-      // Click "2026-04" (closed month, but enabled and different from current)
       const aprilButton = optionButtons.find(
         (b) => b.props.children?.[0]?.props?.children === "2026-04",
       );
@@ -147,7 +145,6 @@ describe("MonthSelectorDropdown", () => {
         (el) => el.type === "button" && el.props?.role === "option",
       );
 
-      // Click "2026-05" (already currentMonth)
       const mayButton = optionButtons.find(
         (b) => b.props.children?.[0]?.props?.children === "2026-05",
       );

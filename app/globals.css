@@ -16,13 +16,11 @@
   }
 }
 
-/* Ensure minimum touch targets */
 .touch-target {
   min-height: 48px;
   min-width: 48px;
 }
 
-/* Tactile Wave / Ripple effect on button press (preserves exact button dimensions) */
 .btn-wave {
   position: relative;
   overflow: hidden;
@@ -54,7 +52,6 @@
   }
 }
 
-/* Smooth Spatial Entrances */
 @layer utilities {
   @keyframes slide-in-down {
     from {
@@ -114,7 +111,6 @@
   }
 }
 
-/* Reduced Motion Safety */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -129,7 +125,6 @@
   }
 }
 
-/* Distilled Frameless & Flush Layout for Home Page Daily Sheet */
 .daily-sheet-canvas {
   padding: 1rem 1rem 6rem;
 }
@@ -151,7 +146,6 @@
   border-radius: 8px !important;
 }
 
-/* Modals and dialog overlays must always retain crisp solid surface and elevation */
 .daily-sheet-canvas [role="dialog"] .bg-white,
 .daily-sheet-canvas .fixed .bg-white {
   background-color: #ffffff !important;
@@ -160,7 +154,6 @@
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1) !important;
 }
 
-/* High-Density Compact Quick-Entry for Fixed Expenses Page */
 .expenses-canvas {
   padding: 0.75rem 0.75rem 5rem;
 }
@@ -195,7 +188,6 @@
   font-size: 0.8125rem !important;
 }
 
-/* Daily Trend Interactive Chart Points */
 .chart-point-interactive {
   cursor: pointer;
   outline: none;

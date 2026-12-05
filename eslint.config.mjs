@@ -36,7 +36,6 @@ const eslintConfig = [
     },
   },
   {
-    // Node scripts, not React: a helper named use*() is not a hook.
     files: ["scripts/**"],
     rules: {
       "react-hooks/rules-of-hooks": "off",

@@ -1,6 +1,3 @@
-// Month Close on the cloud build: the Operator closes last month and cannot
-// reopen it; the Admin can. The stored figures, the Dashboard's Month Tile and the
-// Close Month screen follow each step. Run as mom (the flow opens katte itself).
 const kl = new Date(Date.now() + 8 * 3600e3);
 const month = new Date(Date.UTC(kl.getUTCFullYear(), kl.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 const reopenButton = (page) => page.getByRole("button", { name: "Reopen Month (Admin Only)" });
@@ -25,7 +22,6 @@ async function expectTile(page, status) {
 export default async function flow({ page, shot, openAs }) {
   await page.goto(`/close?month=${month}`);
   await page.getByRole("button", { name: "Switch to English" }).click();
-  // Seeded month: net profit RM305.00, counted as RM300 cash and RM5 TnG.
   await page.getByPlaceholder("0.00").nth(0).fill("300");
   await page.getByPlaceholder("0.00").nth(1).fill("5");
   await shot("operator-before-close");

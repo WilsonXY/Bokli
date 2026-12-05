@@ -14,7 +14,7 @@ const worker = {
   async scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     if (!env.HEALTHCHECK_URL) return;
     let ok = false;
-    try { await env.BOKLI_DB.prepare("SELECT 1").first(); ok = true; } catch { /* reported below */ }
+    try { await env.BOKLI_DB.prepare("SELECT 1").first(); ok = true; } catch {}
     ctx.waitUntil(fetch(ok ? env.HEALTHCHECK_URL : `${env.HEALTHCHECK_URL}/fail`, { signal: AbortSignal.timeout(10_000) }).then(() => undefined, () => undefined));
   },
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {

@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -22,23 +21,19 @@ import {
 describe("DashboardView deterministic geometry & hydration stability", () => {
   describe("getDonutSlice boundary and determinism", () => {
     it("deterministically sets largeArc=0 for exact 50% slice and largeArc=1 for >50%", () => {
-      // 50% slice (0.0 to 0.5): largeArc should be 0 -> "A 94 94 0 0 1"
       const slice50 = getDonutSlice(100, 100, 94, 48, 0, 0.5);
       expect(slice50.d).toContain("A 94 94 0 0 1");
       expect(slice50.d).not.toContain("A 94 94 0 1 1");
 
-      // 50.01% slice (0.0 to 0.5001): largeArc should be 1 -> "A 94 94 0 1 1"
       const slice50Plus = getDonutSlice(100, 100, 94, 48, 0, 0.5001);
       expect(slice50Plus.d).toContain("A 94 94 0 1 1");
 
-      // Near 50% floating point jitter around 0.5000000000000001 vs 0.5 is rounded cleanly
       const sliceJitter = getDonutSlice(100, 100, 94, 48, 0.1, 0.1 + 0.5000000000000001);
       expect(sliceJitter.d).toContain("A 94 94 0 0 1");
     });
 
     it("emits fixed 4-decimal coordinates in path string", () => {
       const slice = getDonutSlice(100, 100, 94, 48, 0.123456, 0.456789);
-      // All coordinates in path have 4 decimal places
       const coords = slice.d.match(/-?\d+\.\d+/g) || [];
       expect(coords.length).toBeGreaterThan(0);
       for (const c of coords) {
@@ -58,10 +53,8 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
     it("emits a closed ring instead of a degenerate arc for a full-circle slice", () => {
       const full = getDonutSlice(100, 100, 94, 48, 0, 1);
 
-      // Two outer half arcs (sweep 1) and two counter-wound inner half arcs (sweep 0)
       expect(full.d.match(/A 94 94 0 1 1/g)?.length).toBe(2);
       expect(full.d.match(/A 48 48 0 1 0/g)?.length).toBe(2);
-      // Both subpaths are closed, and no arc has coincident endpoints
       expect(full.d.match(/Z/g)?.length).toBe(2);
       expect(full.d).toContain("M 100.0000 6.0000");
       expect(full.d).toContain("100.0000 194.0000");
@@ -86,10 +79,8 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
       expect(slices.length).toBe(3);
       expect(slices[0].start).toBe(0);
       expect(slices[2].end).toBe(1);
-      // Each slice starts exactly where the previous one ended
       expect(slices[1].start).toBe(slices[0].end);
       expect(slices[2].start).toBe(slices[1].end);
-      // Rounded display percentages are untouched by the geometry
       expect(slices.map((s) => s.pct)).toEqual([33, 33, 33]);
     });
 
@@ -153,8 +144,8 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
           totalSen: 11000,
         },
         costByCategory: {
-          restock: 20000, // 50%
-          gas: 20000,     // 50%
+          restock: 20000,
+          gas: 20000,
           transport: 0,
           "wages-daily": 0,
           maintenance: 0,
@@ -169,10 +160,8 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
         React.createElement(DashboardView, mockProps)
       );
 
-      // Entire markup is byte-identical
       expect(render1).toBe(render2);
 
-      // Extract all path 'd' attributes and ensure none differ
       const dRegex = /d="([^"]+)"/g;
       const paths1 = Array.from(render1.matchAll(dRegex), (m) => m[1]);
       const paths2 = Array.from(render2.matchAll(dRegex), (m) => m[1]);
@@ -180,7 +169,6 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
       expect(paths1.length).toBeGreaterThan(0);
       expect(paths1).toEqual(paths2);
 
-      // Both 50% slices in donut have largeArc=0 ("A 94 94 0 0 1")
       const donutSlicePaths = paths1.filter((d) => d.includes("A 94"));
       expect(donutSlicePaths.length).toBe(2);
       for (const d of donutSlicePaths) {
@@ -232,10 +220,10 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
       const mockTile: SerializedMonthTile = {
         month: "2026-05",
         status: "open",
-        revenueSen: 100568612, // RM1005686.12 -> 12 characters
-        dailyCostSen: 50000000, // RM500000.00 -> 11 characters
+        revenueSen: 100568612,
+        dailyCostSen: 50000000,
         grossSen: 50568612,
-        operatingSen: 120000000, // RM1200000.00 -> 12 characters
+        operatingSen: 120000000,
         netSen: -19431388,
       };
 
@@ -250,24 +238,20 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
         })
       );
 
-      // Revenue (12 chars): conditional replacement text-xs sm:text-xl (never coexists with text-sm)
       expect(html).toContain("RM1005686.12");
       expect(html).toMatch(/class="[^"]*text-xs sm:text-xl font-bold text-ink-primary tabular-nums"[^>]*>RM1005686\.12/);
       expect(html).not.toMatch(/class="[^"]*text-sm[^"]*"[^>]*>RM1005686\.12/);
 
-      // Daily cost (11 chars): keeps base text-sm sm:text-xl (never includes text-xs)
       expect(html).toContain("RM500000.00");
       expect(html).toMatch(/class="[^"]*text-sm sm:text-xl font-bold text-slate-700 tabular-nums"[^>]*>RM500000\.00/);
       expect(html).not.toMatch(/class="[^"]*text-xs[^"]*"[^>]*>RM500000\.00/);
 
-      // Operating expenses (12 chars): conditional replacement text-xs sm:text-xl (never coexists with text-sm)
       expect(html).toContain("RM1200000.00");
       expect(html).toMatch(/class="[^"]*text-xs sm:text-xl font-bold text-slate-700 tabular-nums"[^>]*>RM1200000\.00/);
       expect(html).not.toMatch(/class="[^"]*text-sm[^"]*"[^>]*>RM1200000\.00/);
     });
 
     it("shrinks headline net profit to text-2xl on mobile when longer than 11 characters and keeps text-3xl otherwise", () => {
-      // Long headline amount: -RM194313.88 -> 13 characters
       const longTile: SerializedMonthTile = {
         month: "2026-05",
         status: "open",
@@ -293,7 +277,6 @@ describe("DashboardView deterministic geometry & hydration stability", () => {
       expect(longHtml).toMatch(/class="[^"]*text-2xl sm:text-4xl font-extrabold tracking-tight tabular-nums text-rose-600"[^>]*>-RM194313\.88/);
       expect(longHtml).not.toMatch(/class="[^"]*text-3xl[^"]*"[^>]*>-RM194313\.88/);
 
-      // Normal headline amount: RM5000.00 -> 9 characters <= 11
       const normalTile: SerializedMonthTile = {
         month: "2026-05",
         status: "open",
@@ -381,7 +364,6 @@ describe("DashboardView trend chart metric switch", () => {
     for (const cls of dotClasses) expect(cls.split(" ")).toContain("transition-[r,fill]");
     for (const cls of dotClasses) expect(cls).not.toContain("transition-all");
 
-    // The chart fades in as one piece when it is redrawn for the other metric.
     expect(html).toMatch(/<svg[^>]*class="[^"]*animate-chart-swap/);
   });
 });

@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# Nightly off-Cloudflare copy of the cloud database (replaces the laptop's
-# bokli_backup.sh after switch-over). Cloudflare Time Travel covers 7 days of
-# point-in-time restore; this keeps 14 daily SQLite files on Google Drive.
-#   bash scripts/cloud-backup.sh [production|staging]
-# Config (outside the repo): ~/.config/bokli/cloud-backup.env with REMOTE=<rclone path>,
-# WEBHOOK_URL=<discord webhook> (optional). Tests: BACKUP_REMOTE=<other path> NOTIFY=0 STAGING_DIR=<dir>.
 set -u
 ENV_NAME="${1:-production}"
 cd "$(dirname "$0")/.."
 source ~/.config/bokli/cloud-backup.env
-REMOTE="${BACKUP_REMOTE:-${REMOTE:?set REMOTE in ~/.config/bokli/cloud-backup.env}}"   # test override
+REMOTE="${BACKUP_REMOTE:-${REMOTE:?set REMOTE in ~/.config/bokli/cloud-backup.env}}"
 export CLOUDFLARE_API_TOKEN="$(cat ~/.config/bokli/cloudflare-staging.token)"
 export CLOUDFLARE_ACCOUNT_ID="$(cat ~/.config/bokli/cloudflare-account-id)"
 export CI=1 WRANGLER_SEND_METRICS=false
@@ -17,9 +11,8 @@ STAGING_DIR="${STAGING_DIR:-$HOME/bokli-cloud-backups}"; KEEP_DAYS=14
 # Environment in the name: a staging run never overwrites a production backup. Built as
 # .part and renamed only after the integrity check, so a failed run is never uploaded.
 STAMP="$(date +%F)"; DEST="$STAGING_DIR/bokli-$ENV_NAME-$STAMP.db"; PART="$DEST.part"; SQL="$STAGING_DIR/bokli-$ENV_NAME-$STAMP.sql"
-# Discord message: jq builds the JSON so line breaks and quotes are safe.
 TAG=""; [ "$ENV_NAME" = production ] || TAG=" ($ENV_NAME)"
-day() { date -d "$1" "+%a %-d %b %Y" 2>/dev/null || echo "$1"; }   # 2026-10-16 -> Fri 16 Oct 2026
+day() { date -d "$1" "+%a %-d %b %Y" 2>/dev/null || echo "$1"; }
 notify() { [ "${NOTIFY:-1}" = 0 ] || [ -z "${WEBHOOK_URL:-}" ] || jq -nc --arg c "$1" '{content:$c}' | curl -s -m 15 -X POST "$WEBHOOK_URL" -H "Content-Type: application/json" --data-binary @- >/dev/null 2>&1 || true; }
 failed() { printf '**Bokli cloud backup FAILED**%s · %s\n%s' "$TAG" "$(day "$STAMP")" "$1"; }
 fail() { echo "[cloud-backup $(date '+%F %T')] FAIL: $1"; notify "$(failed "$1")"; rm -f "$SQL" "$PART"; exit 1; }

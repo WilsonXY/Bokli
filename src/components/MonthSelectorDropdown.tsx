@@ -33,7 +33,6 @@ export function MonthSelectorDropdown({
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Click outside and Escape key to close
   useEffect(() => {
     if (!isOpen) return;
 
@@ -85,14 +84,12 @@ export function MonthSelectorDropdown({
     }
   }
 
-  // Ensure currentMonth is present in options list
   const fullOptions = options.some((opt) => opt.month === currentMonth)
     ? options
     : [{ month: currentMonth, status: "open" as const }, ...options];
 
   return (
     <div ref={containerRef} className={`relative inline-block text-left ${className}`}>
-      {/* Dropdown Trigger Button */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
@@ -134,7 +131,6 @@ export function MonthSelectorDropdown({
         </svg>
       </button>
 
-      {/* Styled Dropdown Menu */}
       {isOpen && (
         <div
           role="listbox"

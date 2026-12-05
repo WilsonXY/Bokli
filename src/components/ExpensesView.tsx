@@ -8,7 +8,6 @@ import { useI18n, translateApiError } from "@/lib/i18n";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import type { OperatingExpenseType } from "@/lib/vocab";
 
-// How long the add/delete success banner stays visible before it auto-dismisses.
 const SUCCESS_BANNER_MS = 3000;
 
 export interface OperatingExpenseItem {
@@ -70,15 +69,8 @@ export function mergeOperatingExpenses(items: OperatingExpenseItem[]): MergedExp
   return merged;
 }
 
-// Draft fields of the add-expense form that the in-flight rebase tracks.
 export type ExpenseDraftField = "amount" | "note";
 
-// Rebase helper (local-first draft + authoritative server list). After an add
-// succeeds, the list refreshes from the server, but a half-typed draft the
-// Operator started while the request was in flight must survive — mom's typing
-// wins. Only fields she did NOT touch during the flight were the ones actually
-// submitted, so only those get cleared; if she touched anything, the draft card
-// stays open with her text intact.
 export function resolveExpenseDraftAfterAdd(
   touchedDuringAdd: ReadonlySet<ExpenseDraftField>
 ): { clearAmount: boolean; clearNote: boolean; closeDraft: boolean } {
@@ -133,13 +125,11 @@ export function ExpensesView({
     setExpenses(initialExpenses);
   }, [initialExpenses]);
 
-  // Merge expense items on frontend if same category and same note
   const mergedExpenses = useMemo(
     () => mergeOperatingExpenses(expenses),
     [expenses],
   );
 
-  // New expense draft form
   const [newType, setNewType] = useState<OperatingExpenseItem["type"]>(initialNewType);
   const [amountInput, setAmountInput] = useState("");
   const [noteInput, setNoteInput] = useState(initialNoteInput);
@@ -155,11 +145,6 @@ export function ExpensesView({
   }, [noteError]);
   const [adding, setAdding] = useState(false);
 
-  // Draft fields the Operator touched after the add request left the browser.
-  // The inputs are disabled while `adding`, but a keystroke can still land in
-  // the same tick (queued event, IME commit, paste), so this set — not the
-  // disabled attribute — is what guarantees no keystroke is lost. Non-null only
-  // while an add is in flight.
   const touchedDuringAddRef = useRef<Set<ExpenseDraftField> | null>(null);
 
   // Set once the Operator saves on this page: from then on her own Save's
@@ -184,7 +169,6 @@ export function ExpensesView({
     }
   }
 
-  // Banner-only: deliberately touches no draft state.
   function dismissSuccessBanner() {
     clearSuccessTimer();
     setSuccessBanner(null);
@@ -199,7 +183,6 @@ export function ExpensesView({
     }, SUCCESS_BANNER_MS);
   }
 
-  // Drop a pending expiry when the view unmounts
   useEffect(() => {
     return () => {
       if (successTimerRef.current !== null) {
@@ -209,7 +192,6 @@ export function ExpensesView({
   }, []);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
 
-  // Confirmation modal state for batch deletion
   const [pendingDeleteExpense, setPendingDeleteExpense] =
     useState<MergedExpenseItem | null>(initialPendingDeleteExpense);
 
@@ -254,12 +236,9 @@ export function ExpensesView({
     return () => {
       cancelled = true;
     };
-    // Mount-only: re-checks pending adds once per page load; re-running on a
-    // new router/t identity would re-fetch and re-show the banners.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Close modal on Escape key
   useEffect(() => {
     if (!pendingDeleteExpense) return;
     function handleKeyDown(e: KeyboardEvent) {
@@ -271,7 +250,6 @@ export function ExpensesView({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [pendingDeleteExpense, deletingKey]);
 
-  // Handle Add Expense
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
     if (isClosed || adding) return;
@@ -303,7 +281,6 @@ export function ExpensesView({
     }
     setNoteError(false);
 
-    // Open the touched-fields window for the duration of the flight.
     touchedDuringAddRef.current = new Set<ExpenseDraftField>();
     setAdding(true);
 
@@ -319,15 +296,13 @@ export function ExpensesView({
         setInlineError(translateApiError(reply.error, t));
         return;
       }
-      const saved = reply.result.expense as OperatingExpenseItem; // the server checked the type
+      const saved = reply.result.expense as OperatingExpenseItem;
       setExpenses((prev) => {
         const exists = prev.some((item) => item.id === saved.id);
         return exists
           ? prev.map((item) => (item.id === saved.id ? saved : item))
           : [...prev, saved];
       });
-      // Only clear what was actually submitted: anything she typed during the
-      // flight is a new draft and stays on screen (with the card open).
       const rebase = resolveExpenseDraftAfterAdd(
         touchedDuringAddRef.current ?? new Set<ExpenseDraftField>()
       );
@@ -347,7 +322,6 @@ export function ExpensesView({
     }
   }
 
-  // Handle Delete Expense Batch
   async function handleDeleteExpense(key: string, ids: number[]) {
     if (isClosed || deletingKey !== null) return;
     setInlineError(null);
@@ -375,7 +349,6 @@ export function ExpensesView({
 
   return (
     <div className="space-y-4">
-      {/* Header & Month Selector */}
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-ink-primary tracking-tight">
           {t.expensesTitle}
@@ -388,7 +361,6 @@ export function ExpensesView({
         />
       </div>
 
-      {/* Read-only banner if closed */}
       {isClosed && (
         <div className="p-3 bg-surface-canvas border border-surface-border rounded-xl text-ink-muted text-xs font-semibold flex items-center gap-2 shadow-xs">
           <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0" />
@@ -396,7 +368,6 @@ export function ExpensesView({
         </div>
       )}
 
-      {/* Inline Feedback Alerts */}
       {inlineError && (
         <div className="py-2.5 px-3.5 rounded-xl bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-semibold flex items-center justify-between shadow-xs animate-slide-down">
           <div className="flex items-center gap-2 min-w-0">
@@ -435,7 +406,6 @@ export function ExpensesView({
         </div>
       )}
 
-      {/* Month Financial Snapshot Summary Strip (Unified Container matching MonthCloseView) */}
       {summary && (
         <section aria-label="Month Financial Snapshot" className="bg-white border border-surface-border rounded-xl shadow-xs grid grid-cols-2 overflow-hidden">
           <div className="p-3 text-center sm:text-left border-b border-surface-border">
@@ -489,7 +459,6 @@ export function ExpensesView({
         </section>
       )}
 
-      {/* Operating Expenses Section */}
       <section aria-label="Operating Expenses" className="space-y-2.5">
         <div className="pt-2 pb-0.5" aria-hidden="true">
           <hr className="border-t border-surface-border" />
@@ -503,7 +472,6 @@ export function ExpensesView({
           </span>
         </div>
 
-        {/* Dynamic Cost Cards */}
         {mergedExpenses.length > 0 && (
           <div className="space-y-2">
             {mergedExpenses.map((item) => (
@@ -559,7 +527,6 @@ export function ExpensesView({
           </div>
         )}
 
-        {/* Empty state when no expenses recorded */}
         {mergedExpenses.length === 0 && !isDraftOpen && (
           <div className="bg-white border border-surface-border rounded-xl p-6 text-center shadow-xs">
             <div className="text-sm text-ink-muted">
@@ -568,11 +535,9 @@ export function ExpensesView({
           </div>
         )}
 
-        {/* Active Draft Form Card (Daily-sheet style) */}
         {isDraftOpen && !isClosed && (
           <div className="bg-white border-2 border-brand-broccoli ring-2 ring-brand-broccoli/20 rounded-xl shadow-xs overflow-hidden transition-all">
             <form onSubmit={handleAddExpense} className="p-4 bg-surface-canvas/30 space-y-3">
-              {/* Category Selection */}
               <div>
                 <span className="block text-xs font-semibold text-ink-secondary mb-2">
                   {t.selectCategory}
@@ -603,7 +568,6 @@ export function ExpensesView({
                 </div>
               </div>
 
-              {/* Amount & Note Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-xs font-semibold text-ink-secondary mb-1">
@@ -688,7 +652,6 @@ export function ExpensesView({
                 </div>
               </div>
 
-              {/* Action Buttons: Cancel and Add */}
               <div className="flex items-center gap-2.5 pt-1">
                 <button
                   type="button"
@@ -717,7 +680,6 @@ export function ExpensesView({
           </div>
         )}
 
-        {/* Standalone Clickable "+ Add Cost" Button at bottom */}
         {!isClosed && !isDraftOpen && (
           <button
             type="button"
@@ -747,7 +709,6 @@ export function ExpensesView({
         )}
       </section>
 
-      {/* Delete Item Confirmation Dialog */}
       {pendingDeleteExpense && (
         <div
           role="dialog"
@@ -778,7 +739,6 @@ export function ExpensesView({
               </div>
             </div>
 
-            {/* Item detail snapshot */}
             <div className="p-3 rounded-xl bg-surface-subtle border border-surface-border flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-semibold px-2 py-0.5 rounded bg-white border border-surface-border text-ink-secondary whitespace-nowrap">
@@ -801,7 +761,6 @@ export function ExpensesView({
               </span>
             </div>
 
-            {/* Modal Actions */}
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"

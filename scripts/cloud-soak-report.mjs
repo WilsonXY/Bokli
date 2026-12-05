@@ -1,6 +1,3 @@
-// Summarize a $0 soak test: CPU per route from the Worker tail, plus the client's
-// view (status codes, retries, 1102 pages). Prints a table and writes summary.json.
-//   node scripts/cloud-soak-report.mjs [--out ~/.cache/bokli-soak]
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -17,7 +14,7 @@ const jsonObjects = (file) => {
     if (inString) { escaped = !escaped && c === "\\"; if (c === '"' && !escaped) inString = false; else if (c !== "\\") escaped = false; continue; }
     if (c === '"') inString = true;
     else if (c === "{") { if (depth++ === 0) start = i; }
-    else if (c === "}" && --depth === 0) { try { dec.push(JSON.parse(text.slice(start, i + 1))); } catch { /* partial line */ } }
+    else if (c === "}" && --depth === 0) { try { dec.push(JSON.parse(text.slice(start, i + 1))); } catch {} }
   }
   return dec;
 };

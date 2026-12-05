@@ -19,7 +19,6 @@ interface ReferenceCase {name:string;sql:string[];reads:{path:string;expected:un
 const cases = JSON.parse(env.TEST_READ_CASES) as ReferenceCase[];
 for (const fixture of cases) {
   it(`matches the frozen SQLite reference: ${fixture.name}`,async()=>{
-    // Pin the clock to the one the reference was captured with: defaults depend on today's month.
     vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date(cases[0].referenceNow!));
     for (const statement of fixture.sql) await env.BOKLI_DB.prepare(statement).run();
     const jwt=await token(key);

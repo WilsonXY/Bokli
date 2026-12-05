@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 
 interface CloudPageProps<P> {
-  /** The one query parameter the page reads (?date= or ?month=). */
   param: "date" | "month";
   load: (query: string) => Promise<P>;
   render: (props: P, reload: () => void) => React.ReactNode;
@@ -54,7 +53,6 @@ function Loader<P>({ param, load, render, skeleton = <Skeleton /> }: CloudPagePr
   return <>{state.stale && error}{render(state.props, reload)}</>;
 }
 
-/** Static cloud page: reads /api/cloud-v1/* in the browser, then renders the usual view. */
 export function CloudPage<P>(props: CloudPageProps<P>) {
   return (
     <Suspense fallback={props.skeleton ?? <Skeleton />}>
