@@ -36,6 +36,10 @@ Only GitHub deploys (`.github/workflows/deploy-cloud.yml`); the local token cann
      `.access`) and `CF_ACCESS_CLIENT_SECRET`.
 
   The deploy passes the Client ID to the Worker, which lets that token read only `/api/health`.
+- **Discord:** every deploy run ends by posting its outcome to the Discord channel (green live, red not
+  deployed or not verified, orange if database steps ran but the deploy did not finish), linking to the run.
+  The webhook is the `DISCORD_WEBHOOK_URL` secret in GitHub → Settings → Environments → production; without it
+  the run only warns. A leaked webhook can only post there: delete it in Discord and set a new one.
 - **Try a change first:** `npm run cloud:local` (local Worker and database, fake data). There is no
   staging deploy any more (dropped 2026-10-16, so the deploy token only ever serves release tags).
 - **Undo a bad deploy:** Cloudflare → Workers & Pages → bokli → Deployments → the previous version → Rollback.
