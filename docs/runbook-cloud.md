@@ -43,6 +43,8 @@ Only GitHub deploys (`.github/workflows/deploy-cloud.yml`); the local token cann
 - **Try a change first:** `npm run cloud:local` (local Worker and database, fake data). There is no
   staging deploy any more (dropped 2026-10-16, so the deploy token only ever serves release tags).
 - **Undo a bad deploy:** Cloudflare → Workers & Pages → bokli → Deployments → the previous version → Rollback.
+  Don't roll back below v1.3.3: older versions refuse the deploy's health token, so the next release tag
+  stops at its Access check ("did not pass the health token"). If you did, roll forward to v1.3.3 or later first.
 - **Worker secrets** (`ACCESS_ALLOWED_EMAILS`, `HEALTHCHECK_URL`): Workers & Pages → bokli → Settings →
   Variables and Secrets.
 
