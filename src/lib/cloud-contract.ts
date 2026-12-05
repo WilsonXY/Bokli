@@ -31,6 +31,13 @@ export interface CloudReads {
   history: Wire<MonthCloseHistoryItem>[];
 }
 export interface CloudFailure { code: string }
+/** Every error code the Worker can answer with. i18n.tsx must say how each one is shown. */
+export type ApiErrorCode =
+  | "closeChanged" | "forbidden" | "futureDate" | "identityChanged" | "identityUnavailable" | "invalidAmount"
+  | "invalidConfiguration" | "invalidIdentity" | "invalidQuery" | "invalidRecord" | "legacyReceiptUnscoped" | "maintenance"
+  | "monthClosed" | "moneyRange" | "mutationNotSupported" | "notFound" | "operationConflict" | "otherNoteRequired"
+  | "outcomeUnknown" | "readUnavailable" | "reopenReasonRequired" | "saveError" | "sheetChanged" | "unknownIdentity"
+  | "varianceNoteRequired";
 /** Implemented cloud consumers. Persist operation ID/body before sending; never use laptop fallback. */
 export type CloudMutation =
   | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: string; note?: string | null }[] }; result: Wire<DailySheetWithCosts> }

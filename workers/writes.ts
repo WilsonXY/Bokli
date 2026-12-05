@@ -8,14 +8,15 @@ import { isValidDateStr, isValidMonthStr, sumSen, subSen, evaluateReconciliation
 import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES } from "../src/lib/vocab";
 import { groupCostLines, CostLineAmountOverflowError } from "../src/lib/cost-line-group";
 import { parseJsonBody, parsePositiveId } from "../src/lib/parse";
+import type { ApiErrorCode } from "../src/lib/cloud-contract";
 
 type Db = ReturnType<typeof createD1Adapter>;
 export type Operation = import("../src/lib/cloud-contract").CloudOperation;
 const MAX = Number.MAX_SAFE_INTEGER;
 export class WriteError extends ApiError {
-  constructor(status: number, code: string, readonly error: string) { super(status, code); }
+  constructor(status: number, code: ApiErrorCode, readonly error: string) { super(status, code); }
 }
-function invalid(error: string, code = "saveError"): never { throw new WriteError(400, code, error); }
+function invalid(error: string, code: ApiErrorCode = "saveError"): never { throw new WriteError(400, code, error); }
 function amount(value: unknown): number {
   if (typeof value === "string" && /^-?\d+$/.test(value.trim())) value = Number(value.trim());
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) invalid("Amount must be a non-negative safe integer (sen)", "invalidAmount");
@@ -35,7 +36,7 @@ function date(value: unknown): string {
   if (value > getTodayInKualaLumpur()) invalid("Date is in the future", "futureDate");
   return value;
 }
-function month(value: unknown, futureCode = "futureDate"): string {
+function month(value: unknown, futureCode: ApiErrorCode = "futureDate"): string {
   if (typeof value !== "string" || !isValidMonthStr(value)) invalid("Invalid month format, expected YYYY-MM");
   if (value > getTodayInKualaLumpur().slice(0,7)) invalid("Month is in the future", futureCode);
   return value;
@@ -123,7 +124,7 @@ const expenseJson = sql`json_object('id',e.id,'month',e.month,'type',e.type,'amo
 const closeJson = sql`json_object('id',c.id,'month',c.month,'revenueSen',c.revenue_sen,'dailyCostSen',c.daily_cost_sen,'grossSen',c.gross_sen,
   'operatingSen',c.operating_sen,'netSen',c.net_sen,'cashOnHandSen',c.cash_on_hand_sen,'tngOnHandSen',c.tng_on_hand_sen,
   'note',c.note,'closedAt',c.closed_at,'reopenedAt',c.reopened_at,'reopenReason',c.reopen_reason)`;
-const guardErrors: Record<string,[number,string]> = {
+const guardErrors: Record<string,[number,ApiErrorCode]> = {
   BOKLI_MONTH_LOCKED:[409,"monthClosed"], BOKLI_MAINTENANCE:[503,"maintenance"], BOKLI_FORBIDDEN:[403,"forbidden"], BOKLI_MONEY_RANGE:[422,"moneyRange"],
   BOKLI_NOT_FOUND:[404,"notFound"], BOKLI_SHEET_CHANGED:[409,"sheetChanged"], BOKLI_LEGACY_SCOPE:[409,"legacyReceiptUnscoped"],
   BOKLI_ALREADY_OPEN:[400,"saveError"], BOKLI_STALE_CLOSE:[409,"closeChanged"], BOKLI_EMPTY_MONTH:[400,"saveError"], BOKLI_VARIANCE_NOTE:[400,"varianceNoteRequired"],
