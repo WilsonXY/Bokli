@@ -69,19 +69,21 @@ it("accepts at most 50 bulk IDs and retains strict ID parsing",async()=>{
 },30000);
 it("records actual authenticated write/status/replay/error statement and parameter bounds",async()=>{
   for(let n=0;n<50;n++) await f.send("expenses","POST",{...expense,note:`expense-${n}`},`seed-${n}`);
-  const cases:[string,string,unknown,string|undefined,string][]=[
-    ["sheets","POST",{...daily,costLines:Array.from({length:30},(_,n)=>({category:"gas",amountSen:n+1,note:`line-${n}`}))},"max-save",f.mom],
-    ["expenses","POST",expense,"add",f.mom],["expenses","POST",expense,"merge",f.mom],["expenses","POST",expense,"add",f.mom],
-    ["expenses?idempotencyKey=add","GET",undefined,undefined,f.mom],
-    ["expenses","DELETE",{ids:Array.from({length:50},(_,n)=>n+1)},"max-delete",f.mom],
-    ["close","POST",{...close,note:"reconciliation"},"close",f.mom],
-    ["close/reopen","POST",{month:"2026-01",reason:"correct"},"reopen",f.admin],
-    ["sheets","POST",{...daily,costLines:[]},"max-save",f.mom],
+  // The expected status shows no case was refused by mistake (replays are proven in write-safety).
+  const cases:[string,string,unknown,string|undefined,string,number][]=[
+    ["sheets","POST",{...daily,costLines:Array.from({length:30},(_,n)=>({category:"gas",amountSen:n+1,note:`line-${n}`}))},"max-save",f.mom,201],
+    ["expenses","POST",expense,"add",f.mom,201],["expenses","POST",expense,"merge",f.mom,200],["expenses","POST",expense,"add",f.mom,200],
+    ["expenses?idempotencyKey=add","GET",undefined,undefined,f.mom,200],
+    ["expenses","DELETE",{ids:Array.from({length:50},(_,n)=>n+1)},"max-delete",f.mom,200],
+    ["close","POST",{...close,note:"reconciliation"},"close",f.mom,201],
+    ["close/reopen","POST",{month:"2026-01",reason:"correct"},"reopen",f.admin,200],
+    ["sheets","POST",{...daily,costLines:[]},"max-save",f.mom,409], // operation ID reused with a new body
   ];
   const evidence=[];
-  for(const [path,method,body,key,identity] of cases) {
+  for(const [index,[path,method,body,key,identity,status]] of cases.entries()) {
     const measured=instrument(env.BOKLI_DB);
     const response=await f.send(path,method,body,key,identity,measured.binding);
+    expect(response.status,`case ${index}: ${method} ${path}`).toBe(status);
     const executed=measured.queries.filter(q=>q.executed);
     expect(executed.length).toBeGreaterThan(0);expect(executed.length).toBeLessThanOrEqual(50);
     expect(Math.max(...executed.map(q=>q.parameters.length))).toBeLessThanOrEqual(100);
