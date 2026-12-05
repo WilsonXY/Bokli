@@ -3,7 +3,7 @@ import { ApiError, validateConfig, verifyAccess, lookupIdentity, type WorkerEnv 
 import { createD1Adapter } from "./d1";
 import { readDailySheet, readMonthPage, readHistory } from "./reads";
 import { MoneyRangeError } from "../src/lib/money";
-import { CLOUD_API_PREFIX, cloudOperations } from "../src/lib/cloud-contract";
+import { CLOUD_API_PREFIX, cloudOperations, type ApiErrorCode } from "../src/lib/cloud-contract";
 import { DrizzleQueryError } from "drizzle-orm";
 import { mutate, status, WriteError, type Operation } from "./writes";
 function json(value: unknown, status=200) {
@@ -60,8 +60,8 @@ const worker = {
       const cause = error instanceof DrizzleQueryError ? error.cause : error;
       const integerOverflow = cause instanceof Error && /^D1_ERROR: integer overflow(?:: SQLITE_ERROR)?$/.test(cause.message);
       if (error instanceof WriteError) return json({error:error.error,code:error.code},error.status);
-      if (error instanceof MoneyRangeError || integerOverflow) return json({code:"moneyRange"},422);
-      return json({code:error instanceof ApiError ? error.code : request.method === "GET" ? "readUnavailable" : "outcomeUnknown"},error instanceof ApiError ? error.status : 503);
+      if (error instanceof MoneyRangeError || integerOverflow) return json({code:"moneyRange" satisfies ApiErrorCode},422);
+      return json({code:error instanceof ApiError ? error.code : request.method === "GET" ? "readUnavailable" satisfies ApiErrorCode : "outcomeUnknown" satisfies ApiErrorCode},error instanceof ApiError ? error.status : 503);
     }
   },
 };
