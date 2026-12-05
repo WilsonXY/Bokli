@@ -1,0 +1,397 @@
+{
+  "app/close/page.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "app/layout.tsx": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "drizzle.config.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "eslint.config.mjs": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "next.config.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "scripts/__tests__/worker-restart.spec.mjs": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "scripts/check-migrations.mjs": {
+    "local/no-comments": {
+      "count": 10
+    }
+  },
+  "scripts/cloud-flows/daily-sheet.mjs": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "scripts/cloud-flows/expenses.mjs": {
+    "local/no-comments": {
+      "count": 10
+    }
+  },
+  "scripts/cloud-flows/month-close.mjs": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "scripts/cloud-flows/skeletons.mjs": {
+    "local/no-comments": {
+      "count": 16
+    }
+  },
+  "scripts/cloud-flows/tour.mjs": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "scripts/cloud-local.mjs": {
+    "local/no-comments": {
+      "count": 26
+    }
+  },
+  "scripts/cloud-soak-report.mjs": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "scripts/cloud-soak.mjs": {
+    "local/no-comments": {
+      "count": 21
+    }
+  },
+  "scripts/cloud-verify.mjs": {
+    "local/no-comments": {
+      "count": 9
+    }
+  },
+  "src/components/AppShell.test.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/components/AppShell.tsx": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "src/components/CalendarPopover.test.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/components/CalendarPopover.tsx": {
+    "local/no-comments": {
+      "count": 14
+    }
+  },
+  "src/components/CloudPage.tsx": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/components/DailySheetForm.test.ts": {
+    "local/no-comments": {
+      "count": 86
+    }
+  },
+  "src/components/DailySheetForm.tsx": {
+    "local/no-comments": {
+      "count": 83
+    }
+  },
+  "src/components/DashboardView.test.ts": {
+    "local/no-comments": {
+      "count": 24
+    }
+  },
+  "src/components/DashboardView.tsx": {
+    "local/no-comments": {
+      "count": 32
+    }
+  },
+  "src/components/ExpensesView.test.ts": {
+    "local/no-comments": {
+      "count": 30
+    }
+  },
+  "src/components/ExpensesView.tsx": {
+    "local/no-comments": {
+      "count": 57
+    }
+  },
+  "src/components/MonthCloseView.test.ts": {
+    "local/no-comments": {
+      "count": 19
+    }
+  },
+  "src/components/MonthCloseView.tsx": {
+    "local/no-comments": {
+      "count": 22
+    }
+  },
+  "src/components/MonthSelectorDropdown.test.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/components/MonthSelectorDropdown.tsx": {
+    "local/no-comments": {
+      "count": 7
+    }
+  },
+  "src/components/Skeletons.tsx": {
+    "local/no-comments": {
+      "count": 16
+    }
+  },
+  "src/components/daily-sheet-draft.ts": {
+    "local/no-comments": {
+      "count": 48
+    }
+  },
+  "src/db/month-lock-cases.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/db/month-locks.test.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/db/schema.test.ts": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "src/db/schema.ts": {
+    "local/no-comments": {
+      "count": 32
+    }
+  },
+  "src/lib/api-error-i18n.test.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/lib/cloud-client.test.ts": {
+    "local/no-comments": {
+      "count": 13
+    }
+  },
+  "src/lib/cloud-client.ts": {
+    "local/no-comments": {
+      "count": 25
+    }
+  },
+  "src/lib/cloud-contract.ts": {
+    "local/no-comments": {
+      "count": 8
+    }
+  },
+  "src/lib/cloud-write.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/lib/cost-line-group.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "src/lib/datetime.test.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/lib/datetime.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "src/lib/i18n.tsx": {
+    "local/no-comments": {
+      "count": 26
+    }
+  },
+  "src/lib/money.test.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "src/lib/money.ts": {
+    "local/no-comments": {
+      "count": 14
+    }
+  },
+  "src/lib/months.test.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/lib/months.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "src/lib/parse.ts": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/lib/vocab.test.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "src/lib/vocab.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "vitest.config.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/api-tests/auth.test.ts": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "workers/api-tests/client-contract.test.ts": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "workers/api-tests/health-ping.test.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "workers/api-tests/jwt-fixtures.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/api-tests/read-write-races.test.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/api-tests/reads.test.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/api-tests/rules.test.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "workers/api-tests/safety.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/api-tests/vitest.config.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/api-tests/write-bounds.test.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "workers/api-tests/write-fixtures.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "workers/api-tests/write-recovery.test.ts": {
+    "local/no-comments": {
+      "count": 6
+    }
+  },
+  "workers/api-tests/write-safety.test.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/auth.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "workers/d1-tests/fixtures.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/d1-tests/foundation.test.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "workers/d1-tests/safety.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/d1-tests/vitest.config.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/d1.ts": {
+    "local/no-comments": {
+      "count": 2
+    }
+  },
+  "workers/index.ts": {
+    "local/no-comments": {
+      "count": 3
+    }
+  },
+  "workers/local-test-identity.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/month-figures.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "workers/reads.ts": {
+    "local/no-comments": {
+      "count": 4
+    }
+  },
+  "workers/test-loopback.ts": {
+    "local/no-comments": {
+      "count": 1
+    }
+  },
+  "workers/writes.ts": {
+    "local/no-comments": {
+      "count": 10
+    }
+  }
+}
