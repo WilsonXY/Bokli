@@ -15,7 +15,8 @@ on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 - The Worker is the only implementation of the bookkeeping rules. Test a rule
   through `runOperation` (`workers/api-tests/rules.test.ts`); the old SQLite
   services were deleted on 2026-12-03 and live on only as the frozen answers in
-  `workers/api-tests/reference-cases.json`.
+  `workers/api-tests/reference-cases.json`. Never regenerate or edit those answers
+  from the Worker's output: a Worker bug would become the expected answer.
 
 ## Verification (before claiming any change done)
 ```bash
