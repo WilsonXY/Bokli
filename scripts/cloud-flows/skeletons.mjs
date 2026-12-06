@@ -1,19 +1,27 @@
+import { setLanguage } from "./settings-helpers.mjs";
+// Loading skeletons: nothing above the fold jumps when the data lands. Both
+// languages; run with and without --mobile. The Daily Sheet (Mom's main page)
+// is checked box for box on a date switch. The month pages are checked on load
+// (the same skeleton shows when switching months) for the page header and where
+// the content starts only: their cards change height with language and data,
+// so the owner chose not to mirror every card. Then last
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The page's top-level layout sections: x, y, width, height.
 const layout = (page) =>
-  page.locator("main div.space-y-4").first().evaluate((root) =>
-    [...root.children].flatMap((block) => [block, ...block.children]).map((e) => {
-      const r = e.getBoundingClientRect();
+  // Each view (and its skeleton) renders one root <div> under <main>.
+  page.locator("main > div").first().evaluate((root) =>
+    [...root.children].map((block) => {
+      const r = block.getBoundingClientRect();
       return [r.x, r.y, r.width, r.height].map(Math.round);
     }),
   );
 
 const kl = new Date(Date.now() + 8 * 3600e3);
 const lastMonth = new Date(Date.UTC(kl.getUTCFullYear(), kl.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-const languages = [["en", "Switch to English"], ["zh", "切换到中文 (Switch to Chinese)"]];
-// The static page starts in Chinese; the saved language applies once its
-// scripts run. Wait for it, or the skeleton is measured in the wrong language.
-const languageReady = (page, button) => page.locator(`header button[aria-label="${button}"].bg-white`).waitFor();
+const languages = [["en", "en"], ["zh-Hans", "zh"]];
+const languageReady = (page, lang) =>
+  page.waitForFunction((expected) => document.documentElement.lang === expected, lang);
 
 function compare(name, skeleton, loaded) {
   if (!loaded.length) throw new Error(`${name}: no boxes found, check the selector`);
@@ -39,11 +47,11 @@ const monthPages = [
   ["/close", "close"],
 ];
 
-async function monthPage(page, path, api, button, name, shot) {
+async function monthPage(page, path, api, lang, name, shot) {
   const release = await hold(page, api);
   await page.goto(path, { waitUntil: "commit" });
   await page.locator('[aria-busy="true"]').waitFor();
-  await languageReady(page, button);
+  await languageReady(page, lang);
   await pause(1200);
   const skeleton = await layout(page);
   await shot(`${name}-skeleton`);
@@ -58,8 +66,8 @@ async function monthPage(page, path, api, button, name, shot) {
 export default async function flow({ page, shot }) {
   page.setDefaultTimeout(60000);
   for (const [lang, button] of languages) {
+    await setLanguage(page, button);
     await page.goto("/");
-    await page.getByRole("button", { name: button }).click();
     await page.locator("#cash-input").waitFor();
     await pause(800);
 
@@ -76,7 +84,10 @@ export default async function flow({ page, shot }) {
     await shot(`${lang}-sheet-loaded`);
 
     for (const [path, api] of monthPages) {
-      compare(`${lang} ${path}`, ...(await monthPage(page, `${path}?month=${lastMonth}`, api, button, `${lang}-${api}`, shot)));
+      const [skeleton, loaded] = await monthPage(page, `${path}?month=${lastMonth}`, api, lang, `${lang}-${api}`, shot);
+      // Header box, then the content's top-left corner and width.
+      const start = (boxes) => [boxes[0], boxes[1]?.slice(0, 3)];
+      compare(`${lang} ${path} header and content start`, start(skeleton), start(loaded));
     }
   }
 
@@ -86,11 +97,12 @@ export default async function flow({ page, shot }) {
   await page.locator("form button[type=submit]").click();
   await page.locator("form button[type=submit]").waitFor({ state: "detached" });
 
+  // The header (block 0) keeps its height and width whatever the month's status.
   for (const [lang, button] of languages) {
-    await page.getByRole("button", { name: button }).click();
+    await setLanguage(page, button);
     for (const [path, api] of monthPages) {
-      const [skeleton, loaded] = await monthPage(page, `${path}?month=${lastMonth}`, api, button, `${lang}-closed-${api}`, shot);
-      compare(`${lang} ${path} (closed month) header`, skeleton.slice(0, 3), loaded.slice(0, 3));
+      const [skeleton, loaded] = await monthPage(page, `${path}?month=${lastMonth}`, api, lang, `${lang}-closed-${api}`, shot);
+      compare(`${lang} ${path} (closed month) header`, skeleton.slice(0, 1), loaded.slice(0, 1));
     }
   }
 }

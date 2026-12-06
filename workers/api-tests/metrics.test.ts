@@ -15,7 +15,7 @@ it("measures statements and parameters on actual local Worker/D1 reads at 10x Co
   await env.BOKLI_DB.batch(inserts);
   const key=await signingKey();const jwt=await token(key);
   const evidence=[];
-  for(const [path,statements] of [["identity",1],["dashboard?month=2026-01",4],["expenses?month=2026-01",4],["close?month=2026-01",3],["history",2],["sheets?date=2026-01-01",2],["sheets?date=2026-01-31",2],["dashboard",4],["expenses",4],["close",3]] as const){
+  for(const [path,statements] of [["identity",1],["dashboard?month=2026-01",4],["expenses?month=2026-01",4],["close?month=2026-01",3],["history",2],["sheets?date=2026-01-01",2],["sheets?date=2026-01-31",2],["sheet-dates?month=2026-01",2],["dashboard",4],["expenses",4],["close",3]] as const){
     const measured=instrument(env.BOKLI_DB);
     jwks([key]);
     const response=await worker.fetch(new Request(`https://synthetic.invalid/api/cloud-v1/${path}`,{headers:{"Cf-Access-Jwt-Assertion":jwt}}),{...env,BOKLI_DB:measured.binding});
@@ -23,6 +23,7 @@ it("measures statements and parameters on actual local Worker/D1 reads at 10x Co
     const body:any=await response.json();
     if(path.startsWith("dashboard")){expect(body.trend).toHaveLength(10);expect(body.tile.dailyCostSen).toBe(300);expect(body.tile.operatingSen).toBe(50);}
     if(path.startsWith("sheets?date=2026-01-01")) expect(body.data.costLines).toHaveLength(30);
+    if(path.startsWith("sheet-dates")) expect(body.dates).toHaveLength(10);
     const queries=measured.queries.map(q=>({bytes:new TextEncoder().encode(q.sql).length,parameters:q.parameters.length,executed:q.executed}));
     expect(queries.reduce((n,q)=>n+q.executed,0),path).toBe(statements);
     expect(Math.max(...queries.map(q=>q.parameters))).toBeLessThanOrEqual(4);

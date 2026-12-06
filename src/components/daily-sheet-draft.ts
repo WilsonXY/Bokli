@@ -171,25 +171,44 @@ export function consolidateCostLinesForSave(lines: CostLineItem[]): {
   return { lines: result.lines, amountErrorIndex: zeroIdx === -1 ? null : zeroIdx };
 }
 
+// The category a new Cost Line row starts on.
+const NEW_COST_LINE_CATEGORY: CostCategory = "restock";
+
+function isUntouchedCostLinePlaceholder(line: CostLineItem): boolean {
+  return (
+    line.amountSen <= 0 &&
+    (line.amountInput ?? "").trim() === "" &&
+    (line.note ?? "").trim() === "" &&
+    line.category === NEW_COST_LINE_CATEGORY
+  );
+}
+
 export function createNewCostLine(
   costLines: CostLineItem[],
   newLineFactory?: () => CostLineItem
-): { lines: CostLineItem[]; expandedIndex: number } {
+): { lines: CostLineItem[]; expandedIndex: number; reopenedPartial: boolean } {
   const consolidated = tryConsolidateCostLines(costLines).lines;
-  const filledOnly = consolidated.filter((line) => line.amountSen > 0);
+  // (2) drop only an untouched empty row; a partly entered one (category, note
+  // or typed amount chosen) is kept and reopened instead of adding another
+  const kept = consolidated.filter((line) => !isUntouchedCostLinePlaceholder(line));
+  const partialIdx = kept.findIndex((line) => line.amountSen <= 0);
+  if (partialIdx !== -1) {
+    return { lines: kept, expandedIndex: partialIdx, reopenedPartial: true };
+  }
   const newLine: CostLineItem = newLineFactory
     ? newLineFactory()
     : {
         clientId: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        category: "restock",
+        category: NEW_COST_LINE_CATEGORY,
         amountSen: 0,
         amountInput: "",
         note: "",
         ids: [],
       };
   return {
-    lines: [...filledOnly, newLine],
-    expandedIndex: filledOnly.length,
+    lines: [...kept, newLine],
+    expandedIndex: kept.length,
+    reopenedPartial: false,
   };
 }
 
@@ -360,6 +379,11 @@ export interface DailySheetDraft extends DraftFigures {
   date: string;
   baseline: DraftFigures;
   touchedDuringSave: ReadonlySet<DraftField> | null;
+  /**
+   * Edited at all since `date` loaded or was reverted. A refresh then only
+   * updates the baseline: "unsaved" alone misses an edit that lands back on the
+   * baseline (retyping "12.50" over "12.5").
+   */
   touched: boolean;
 }
 
@@ -434,6 +458,8 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
         ? { ...draft, baseline: event.snapshot }
         : { ...newDraft(event.date, event.snapshot), touchedDuringSave: draft.touchedDuringSave };
     case "reverted":
-      return { ...draft, ...draft.baseline };
+      // Back on the saved figures: nothing typed is left for a refresh to keep.
+      // touchedDuringSave is left alone: Discard is disabled while a save is in flight.
+      return { ...draft, ...draft.baseline, touched: false };
   }
 }

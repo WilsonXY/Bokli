@@ -104,8 +104,9 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
     expect(html).toContain("日常开销");
     expect(html).not.toContain("日常开销明细");
 
-    expect(html).toContain("开销总额");
+    // P2: Unified 日常开销 without 今日开销总额 / 开销总额
     expect(html).not.toContain("今日开销总额");
+    expect(html).not.toContain("开销总额");
 
     expect(html).toContain("开销类别");
     expect(html).not.toContain("支出类别");
@@ -124,11 +125,13 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
       })
     );
 
-    expect(html).toContain("点击打开/关闭日历 (Click to toggle calendar)");
+    // P4: Date navigation button uses clean localized inline title
+    expect(html).toContain('title="选择日期"');
 
     expect(html).toContain(t.saveSheet);
 
-    expect(html).toContain("tracking-wider");
+    // P6: Page renders a semantic h1 Daily Sheet header
+    expect(html).toContain(t.dailySheetTitle);
   });
 
   it("renders compact action bar on mobile viewport and flush revenue inputs", () => {
@@ -149,8 +152,9 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
     expect(html).toContain(t.cashRevenue);
     expect(html).toContain(t.tngRevenue.replace("'", "&#x27;"));
 
+    // Check gross profit summary (grouped display format)
     expect(html).toContain(t.grossProfit);
-    expect(html).toContain("RM210.00");
+    expect(html).toContain("RM 210.00");
   });
 });
 
@@ -264,12 +268,15 @@ describe("mergeCostLines and getCostLineKey", () => {
     const riceMatches = html.match(/>Rice<\/span>/g) || [];
     expect(riceMatches).toHaveLength(1);
 
-    expect(html).not.toContain("RM20.00");
-    expect(html).not.toContain("RM30.00");
+    // Unmerged individual amounts (RM 20.00, RM 30.00) must NOT appear anywhere in the rendered markup
+    expect(html).not.toContain("RM 20.00");
+    expect(html).not.toContain("RM 30.00");
 
-    expect(html).toContain("RM50.00");
+    // The merged line amount RM 50.00 is rendered
+    expect(html).toContain("RM 50.00");
 
-    const deleteButtonMatches = html.match(new RegExp(`aria-label="${t.delete}"`, "g")) || [];
+    // Exactly one delete button is rendered for the single merged row (with category + amount + note accessible name)
+    const deleteButtonMatches = html.match(new RegExp(`aria-label="${t.delete} ${t.catRestock} RM 50\\.00 \\(Rice\\)"`, "g")) || [];
     expect(deleteButtonMatches).toHaveLength(1);
   });
 
@@ -305,11 +312,11 @@ describe("mergeCostLines and getCostLineKey", () => {
       })
     );
     expect(html3).toContain("Rice");
-    expect(html3).toContain("RM10.00");
+    expect(html3).toContain("RM 10.00");
     expect(html3).toContain("Shell");
-    expect(html3).toContain("RM25.00");
+    expect(html3).toContain("RM 25.00");
     expect(html3).toContain("Stove");
-    expect(html3).toContain("RM40.00");
+    expect(html3).toContain("RM 40.00");
 
     const htmlSingle = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
@@ -337,11 +344,11 @@ describe("mergeCostLines and getCostLineKey", () => {
       })
     );
     expect(html2).toContain("Rice");
-    expect(html2).toContain("RM10.00");
+    expect(html2).toContain("RM 10.00");
     expect(html2).toContain("Stove");
-    expect(html2).toContain("RM40.00");
+    expect(html2).toContain("RM 40.00");
     expect(html2).not.toContain("Shell");
-    expect(html2).not.toContain("RM25.00");
+    expect(html2).not.toContain("RM 25.00");
 
     const reloaded = mergeCostLines([lineA, lineB, lineC]);
     expect(reloaded[0].amountInput).toBe("10");
@@ -567,7 +574,7 @@ describe("Cost line inline errors and boxed styling parity", () => {
     expect(html).toContain('aria-describedby="cost-amount-error-0"');
     expect(html).toContain("border-finance-loss");
 
-    expect(html).not.toContain('aria-label="Close"');
+    expect(html).not.toContain('aria-label="关闭"');
   });
 });
 
@@ -814,12 +821,13 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       })
     );
 
-    const costSection = html.slice(html.indexOf('aria-label="Daily Costs Entry"'));
+    const costSection = html.slice(html.indexOf('aria-label="日常开销"'));
 
     expect(costSection).toContain('aria-expanded="false"');
     expect(costSection).not.toContain('aria-expanded="true"');
     expect(costSection).not.toContain('placeholder="0.00"');
-    expect(costSection).toContain('tabindex="0"');
+    // Summary row uses a native interactive <button> (not disabled)
+    expect(costSection).toContain('<button type="button" aria-expanded="false"');
     expect(costSection).toContain("cursor-pointer");
     expect(costSection).not.toContain("aria-disabled");
   });
@@ -839,7 +847,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       })
     );
 
-    const costSection = html.slice(html.indexOf('aria-label="Daily Costs Entry"'));
+    const costSection = html.slice(html.indexOf('aria-label="日常开销"'));
 
     expect(costSection).toContain('aria-expanded="true"');
     expect(costSection).toContain('placeholder="0.00"');
@@ -864,7 +872,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       })
     );
 
-    const costSection0 = htmlItem0.slice(htmlItem0.indexOf('aria-label="Daily Costs Entry"'));
+    const costSection0 = htmlItem0.slice(htmlItem0.indexOf('aria-label="日常开销"'));
     const trueCount0 = (costSection0.match(/aria-expanded="true"/g) || []).length;
     const falseCount0 = (costSection0.match(/aria-expanded="false"/g) || []).length;
     expect(trueCount0).toBe(1);
@@ -883,7 +891,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       })
     );
 
-    const costSection1 = htmlItem1.slice(htmlItem1.indexOf('aria-label="Daily Costs Entry"'));
+    const costSection1 = htmlItem1.slice(htmlItem1.indexOf('aria-label="日常开销"'));
     const trueCount1 = (costSection1.match(/aria-expanded="true"/g) || []).length;
     const falseCount1 = (costSection1.match(/aria-expanded="false"/g) || []).length;
     expect(trueCount1).toBe(1);
@@ -909,7 +917,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       })
     );
 
-    const costSection = html.slice(html.indexOf('aria-label="Daily Costs Entry"'));
+    const costSection = html.slice(html.indexOf('aria-label="日常开销"'));
     const trueCount = (costSection.match(/aria-expanded="true"/g) || []).length;
     const falseCount = (costSection.match(/aria-expanded="false"/g) || []).length;
     expect(trueCount).toBe(1);
@@ -938,26 +946,27 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
       })
     );
 
-    expect(html).toContain("RM1200000.00");
-    expect(html).toMatch(/class="[^"]*text-xs font-bold text-slate-700 tabular-nums whitespace-nowrap"[^>]*>RM1200000\.00/);
-    expect(html).not.toMatch(/class="[^"]*text-base[^"]*"[^>]*>RM1200000\.00/);
+    // Cost line summary amount: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs
+    expect(html).toContain("RM 1,200,000.00");
+    expect(html).toMatch(/class="[^"]*text-xs font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 1,200,000\.00/);
+    expect(html).not.toMatch(/class="[^"]*text-base[^"]*"[^>]*><span[^>]*>RM 1,200,000\.00/);
 
-    expect(html).toContain("-RM194313.88");
-    expect(html).toMatch(/class="[^"]*text-base font-bold text-finance-loss"[^>]*>-RM194313\.88/);
-    expect(html).not.toMatch(/class="[^"]*text-xl font-bold text-finance-loss"[^>]*>-RM194313\.88/);
+    // Sticky bottom bar gross profit: 100568612 - 120000000 = -19431388 -> −RM 194,313.88 (>11 chars) -> text-base
+    expect(html).toContain("194,313");
+    expect(html).toMatch(/class="[^"]*text-base lg:text-2xl font-bold mt-0\.5 lg:mt-0 text-finance-loss"/);
   });
 
   it("keeps standard base classes when formatted money amounts are <= 11 characters", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
-        initialCashSen: 50000000,
+        initialCashSen: 500000, // RM 5,000.00 -> 11 chars
         initialTngSen: 0,
         initialCostLines: [
           {
             clientId: "c-normal",
             category: "restock",
-            amountSen: 50000000,
+            amountSen: 500000, // RM 5,000.00 -> 11 chars
             note: "Standard order",
           },
         ],
@@ -967,12 +976,12 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
       })
     );
 
-    expect(html).toMatch(/class="[^"]*text-base font-bold text-slate-700 tabular-nums whitespace-nowrap"[^>]*>RM500000\.00/);
-    expect(html).not.toMatch(/class="[^"]*text-xs[^"]*"[^>]*>RM500000\.00/);
+    // Cost line summary amount: RM 5,000.00 (11 chars) -> keeps text-base (no text-xs)
+    expect(html).toMatch(/class="[^"]*text-base font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 5,000\.00/);
+    expect(html).not.toMatch(/class="[^"]*text-xs[^"]*"[^>]*><span[^>]*>RM 5,000\.00/);
 
-    expect(html).toContain("RM0.00");
-    expect(html).toMatch(/class="[^"]*text-xl font-bold text-brand-broccoli"[^>]*>RM0\.00/);
-    expect(html).not.toMatch(/class="[^"]*text-base font-bold text-brand-broccoli"[^>]*>RM0\.00/);
+    // Sticky bottom bar gross profit: RM 0.00 (7 chars) -> text-xl
+    expect(html).toMatch(/class="[^"]*text-xl lg:text-2xl font-bold mt-0\.5 lg:mt-0 text-finance-profit"/);
   });
 });
 
@@ -1192,11 +1201,27 @@ describe("shared merge rule in the form (Phase 7)", () => {
     expect(closed.expandedIndex).toBeNull();
   });
 
+  it("preserves and reopens a partially entered zero-amount row instead of discarding its category or note", () => {
+    const lines: CostLineItem[] = [
+      { clientId: "c-1", category: "restock", amountSen: 2000, amountInput: "20", note: "Rice" },
+      { clientId: "c-partial", category: "gas", amountSen: 0, amountInput: "", note: "Petronas refill" },
+    ];
+
+    const result = createNewCostLine(lines);
+
+    expect(result.lines).toHaveLength(2);
+    expect(result.lines[1].clientId).toBe("c-partial");
+    expect(result.lines[1].category).toBe("gas");
+    expect(result.lines[1].note).toBe("Petronas refill");
+    expect(result.expandedIndex).toBe(1);
+    expect(result.reopenedPartial).toBe(true);
+  });
+
   it("add on an overflowing draft appends a fresh row without merging or clamping", () => {
     const draft: CostLineItem[] = [
       { clientId: "a", category: "gas", amountSen: MAX },
       { clientId: "b", category: "gas", amountSen: 5 },
-      { clientId: "z", category: "gas", amountSen: 0 },
+      { clientId: "z", category: "restock", amountSen: 0 },
     ];
     const result = createNewCostLine(draft, () => ({ clientId: "new", category: "restock", amountSen: 0 }));
     expect(result.lines.map((l) => l.clientId)).toEqual(["a", "b", "new"]);
@@ -1235,16 +1260,13 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     expect(deleteSheetButton(render({}))).toBeNull();
   });
 
-  it("is shown, enabled, and solid red with white text when a saved Daily Sheet exists", () => {
+  it("is shown, enabled, and styled as a restrained ghost destructive action when a saved Daily Sheet exists", () => {
     const btn = deleteSheetButton(render({ savedSheet: SAVED }));
     expect(btn).not.toBeNull();
     expect(btn).not.toContain('disabled=""');
-    expect(btn).toMatch(/(\s|")bg-finance-loss(\s|")/);
-    expect(btn).toContain("hover:bg-finance-loss/90");
-    expect(btn).toMatch(/(\s|")text-white(\s|")/);
-    expect(btn).not.toMatch(/(\s|")bg-white(\s|")/);
-    expect(btn).not.toMatch(/(\s|")border-finance-loss(\s|")/);
-    expect(btn).not.toContain("text-finance-loss");
+    expect(btn).toContain("text-finance-loss");
+    expect(btn).toContain("hover:bg-finance-loss-light");
+    expect(btn).not.toMatch(/(\s|")bg-finance-loss(\s|")/);
   });
 
   it("is shown for a saved sheet with zero Cost Lines (short day)", () => {
@@ -1258,7 +1280,7 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     expect(btn).toMatch(/disabled=""/);
   });
 
-  it("comes after the sticky summary bar in the DOM, with its own bottom spacing", () => {
+  it("comes after the floating sticky summary card in the DOM, with its own spacing", () => {
     const html = render({
       savedSheet: SAVED,
       initialCostLines: [
@@ -1266,19 +1288,72 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
         { id: 2, category: "gas", amountSen: 500 },
       ],
     });
-    const barIdx = html.indexOf('class="sticky bottom-16 z-30 space-y-2"');
+    const barIdx = html.indexOf('data-testid="floating-save-card"');
     const btnIdx = html.indexOf(t.deleteSheetBtn);
     expect(barIdx).toBeGreaterThan(-1);
     expect(btnIdx).toBeGreaterThan(barIdx);
     const wrapperStart = html.lastIndexOf("<div", html.lastIndexOf("<button", btnIdx));
-    expect(html.slice(wrapperStart, html.indexOf(">", wrapperStart) + 1)).toContain("pb-4");
+    expect(html.slice(wrapperStart, html.indexOf(">", wrapperStart) + 1)).toContain("pb-2");
   });
 
-  it("summary bar keeps its sticky positioning class (not fixed)", () => {
+  it("opens with the Day's result card (phones and tablets): profit, then revenue minus costs", () => {
+    const html = render({
+      savedSheet: SAVED,
+      initialCashSen: 85000,
+      initialTngSen: 37500,
+      initialCostLines: [{ id: 1, category: "restock", amountSen: 8000 }],
+    });
+    const start = html.indexOf('data-testid="day-result"');
+    expect(start).toBeGreaterThan(-1);
+    const card = html.slice(html.lastIndexOf("<section", start), html.indexOf("</section>", start));
+    expect(card).toContain("lg:hidden");
+    expect(card).toContain("from-finance-profit-light");
+    expect(card).toContain(t.revenueShort);
+    expect(card).toContain(t.costsShort);
+    expect(card.replace(/<[^>]+>/g, "")).toMatch(/1,145\.00/);
+    // It comes before the Revenue rows.
+    expect(start).toBeLessThan(html.indexOf('id="cash-input"'));
+  });
+
+  it("draws no backdrop behind the Save card until it floats", () => {
+    const html = render({ savedSheet: SAVED });
+    const start = html.indexOf('data-testid="floating-save-card"');
+    const dock = html.slice(start, html.indexOf('data-testid="save-dock-summary"', start));
+    expect(dock).toContain('data-stuck="false"');
+    expect(dock).not.toContain("-z-10");
+  });
+
+  it("greys the result for an amount it cannot read, in the result card and the Save card", () => {
+    const html = render({ initialCashInput: "12.", initialTngInput: "100.00" });
+    const start = html.indexOf('data-testid="day-result"');
+    const card = html.slice(html.lastIndexOf("<section", start), html.indexOf("</section>", start));
+    expect(card).toContain("bg-surface border-surface-border");
+    expect(card).toContain("text-ink-muted");
+    expect(card).not.toContain("text-finance-loss");
+    const summary = html.slice(html.indexOf('data-testid="save-dock-summary"'));
+    const beforeDash = summary.slice(0, summary.indexOf("—"));
+    expect(beforeDash.slice(beforeDash.lastIndexOf('class="'))).toContain("text-ink-muted");
+  });
+
+  it("summary card stays floating sticky above mobile bottom nav and sticky on desktop", () => {
     for (const savedSheet of [null, SAVED]) {
       const html = render({ savedSheet });
-      expect(html).toContain('class="sticky bottom-16 z-30 space-y-2"');
+      expect(html).toContain('data-testid="floating-save-card"');
+      expect(html).toContain("sticky bottom-[var(--mobile-nav-height)] pb-1.5");
+      expect(html).toContain("pointer-events-none lg:pointer-events-auto");
+      expect(html).toContain("lg:top-8 lg:bottom-auto");
+      expect(html).toContain("backdrop-blur-md");
     }
+  });
+
+  it("shows New sheet status on an unsaved day and Saved status on a persisted day", () => {
+    const unsavedHtml = render({ savedSheet: null });
+    expect(unsavedHtml).toContain(t.newSheetState);
+    expect(unsavedHtml).not.toContain(`>${t.savedState}<`);
+
+    const savedHtml = render({ savedSheet: SAVED });
+    expect(savedHtml).toContain(`>${t.savedState}<`);
+    expect(savedHtml).not.toContain(`>${t.newSheetState}<`);
   });
 
   it("the delete-sheet modal cannot open while the save or Cost Line delete confirmation is open", () => {

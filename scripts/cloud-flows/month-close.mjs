@@ -1,3 +1,4 @@
+import { setLanguage } from "./settings-helpers.mjs";
 const kl = new Date(Date.now() + 8 * 3600e3);
 const month = new Date(Date.UTC(kl.getUTCFullYear(), kl.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
 const reopenButton = (page) => page.getByRole("button", { name: "Reopen Month (Admin Only)" });
@@ -14,22 +15,21 @@ const expectStored = async (page, want) => {
 };
 async function expectTile(page, status) {
   await page.goto(`/dashboard?month=${month}`);
-  await page.getByRole("button", { name: "Switch to English" }).click();
   // In the loaded month picker: the loading skeleton shows every status at once.
   await page.locator('button[aria-haspopup="listbox"]').getByText(status, { exact: true }).waitFor();
 }
 
 export default async function flow({ page, shot, openAs }) {
+  await setLanguage(page, "en");
   await page.goto(`/close?month=${month}`);
-  await page.getByRole("button", { name: "Switch to English" }).click();
   await page.getByPlaceholder("0.00").nth(0).fill("300");
   await page.getByPlaceholder("0.00").nth(1).fill("5");
   await shot("operator-before-close");
   await page.getByRole("button", { name: "Close Month" }).click();
-  await page.getByText("Month closed and locked successfully").waitFor();
+  await page.getByText("Month Close complete").filter({ visible: true }).first().waitFor();
   await expectStored(page, "cash 30000, tng 500, closed");
   await page.reload();
-  await page.getByText("Closed At").first().waitFor();
+  await page.getByText("Closed At").filter({ visible: true }).first().waitFor();
   if (await reopenButton(page).count()) throw new Error("Operator sees Reopen");
   const refused = await page.evaluate(async (m) => (await fetch("/api/cloud-v1/close/reopen", {
     method: "POST", body: JSON.stringify({ month: m, reason: "operator try" }),
@@ -40,13 +40,13 @@ export default async function flow({ page, shot, openAs }) {
   await expectTile(page, "Closed");
 
   const admin = await openAs("katte");
+  await setLanguage(admin, "en");
   await admin.goto(`/close?month=${month}`);
-  await admin.getByRole("button", { name: "Switch to English" }).click();
   await reopenButton(admin).click();
   await admin.getByPlaceholder("Explain why this month must be reopened").fill("Fix a typo in a sheet");
   await shot("admin-reopen-reason", admin);
   await admin.getByRole("button", { name: "Confirm Reopen" }).click();
-  await admin.getByText("Month reopened successfully").waitFor();
+  await admin.getByText("Month reopened successfully").filter({ visible: true }).first().waitFor();
   await admin.reload();
   await admin.getByText("Fix a typo in a sheet").waitFor();
   await admin.getByRole("button", { name: "Close Month" }).waitFor();

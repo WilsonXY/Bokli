@@ -26,7 +26,7 @@ const noComments = {
 
 const eslintConfig = [
   {
-    ignores: ["node_modules/**", ".next/**", ".next-prod/**", "next-env.d.ts", "drizzle/**", ".scratch/**", "out/**"],
+    ignores: ["node_modules/**", ".next/**", ".next-prod/**", "next-env.d.ts", "drizzle/**", ".scratch/**", ".agents/**", "out/**"],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
