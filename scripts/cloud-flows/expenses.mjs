@@ -8,8 +8,9 @@ const stored = (page) => page.evaluate(async (m) => {
   return (await res.json()).expenses.map((e) => `${e.type}:${e.amountSen}:${e.note ?? ""}`).sort().join(",");
 }, month);
 // The success banner pushes the form down when it auto-dismisses: wait it out before the next click.
+// (Visible only: the redesign also announces it in a screen-reader status line.)
 async function added(page) {
-  const banner = page.getByText("Expense added successfully");
+  const banner = page.getByText("Expense added successfully").filter({ visible: true }).first();
   await banner.waitFor();
   await banner.waitFor({ state: "detached" });
 }
@@ -70,13 +71,12 @@ export default async function flow({ page, shot }) {
   await shot("retried-one-row");
 
   // Delete the Stall Rent card: only that expense goes.
-  const rent = page.locator("div").filter({ hasText: "RM50.00" }).filter({ has: page.getByRole("button", { name: "Delete" }) }).last();
-  await rent.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: /^Delete Stall Rent RM\s?50\.00/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-  await page.getByText("Expense deleted").waitFor();
+  await page.getByText("Expense deleted").filter({ visible: true }).first().waitFor();
   await expectStored(page, "other:700:tape,utilities:1234:");
   await page.reload();
-  await page.getByText("RM12.34").first().waitFor();
-  if (await page.getByText("RM50.00").count()) throw new Error("Stall Rent still shown");
+  await page.getByText(/RM\s?12\.34/).filter({ visible: true }).first().waitFor();
+  if (await page.getByText(/RM\s?50\.00/).filter({ visible: true }).count()) throw new Error("Stall Rent still shown");
   await shot("deleted-one-card");
 };

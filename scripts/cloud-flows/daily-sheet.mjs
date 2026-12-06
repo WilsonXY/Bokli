@@ -19,13 +19,14 @@ const expectStored = async (page, want) => {
   for (let i = 0; i < 50 && (got = await stored(page)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
-const costs = (page) => page.getByRole("region", { name: "Daily Costs Entry" });
+const costs = (page) => page.getByRole("region", { name: "Daily Costs", exact: true });
 const costRows = (page) => costs(page).locator("[aria-expanded]");
-// The amount on each Cost Line row, top to bottom (the amount ends the row).
+// The amount on each Cost Line row, top to bottom (the amount ends the row;
+// spaces dropped, as the redesign renders "RM 80.00").
 const expectRows = async (page, want) => {
   let got;
   for (let i = 0; i < 50; i++) {
-    got = (await costRows(page).allInnerTexts()).map((t) => t.trim().match(/RM[\d,.]+$/)?.[0]).join(" ");
+    got = (await costRows(page).allInnerTexts()).map((t) => t.replace(/\s+/g, "").match(/RM[\d,.]+$/)?.[0]).join(" ");
     if (got === want) return;
     await new Promise((r) => setTimeout(r, 100));
   }
