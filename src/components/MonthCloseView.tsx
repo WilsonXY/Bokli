@@ -1108,10 +1108,9 @@ export function MonthCloseView({
                         ? "close-note-hint"
                         : undefined
                     }
+                    // Required: no placeholder, the hint under the box already asks for the reason
                     placeholder={
-                      !isBalanced && hasInputs && !hasParseError
-                        ? t.closeNoteExample
-                        : t.closeNoteOptional
+                      !isBalanced && hasInputs && !hasParseError ? undefined : t.closeNoteOptional
                     }
                     className="w-full h-12 px-3.5 rounded-xl bg-surface-input border border-surface-border text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface focus:border-brand-broccoli focus-visible:ring-2 focus-visible:ring-brand-broccoli/30 disabled:opacity-100 disabled:bg-surface-subtle disabled:text-ink-secondary disabled:border-surface-border disabled:cursor-default transition-colors"
                   />
