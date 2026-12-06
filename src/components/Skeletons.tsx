@@ -62,7 +62,6 @@ export function DailySheetSkeleton() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-4 sm:gap-5 items-start">
         <div className="lg:col-span-7 lg:row-span-2 space-y-4 sm:space-y-5">
-          {/* Result card (phones and tablets), then Revenue and Daily Costs: a heading row over each card */}
           <div className={`${card} lg:hidden h-[calc(7.15625rem+2px)] sm:h-[134.5px]`} />
           <div className="lg:!mt-0">
             <div className={`${bar} h-5 w-24 mb-2 ml-1.5`} />
@@ -87,7 +86,6 @@ export function DailySheetSkeleton() {
   );
 }
 
-/** Matches DashboardView: header, hero Profit Story + Waterfall card, 7/5 analytics row, and Daily Sheets ledger. */
 // The Overview header also carries the "+ 记账" / "+ Today's Sheet" button; its
 // hidden label wraps the row onto two lines exactly when the real one does
 // (English on phones), so the content below starts at the same height.
@@ -161,7 +159,6 @@ export function DashboardSkeleton() {
   );
 }
 
-/** Matches ExpensesView: header, 5/7 desktop grid with Profit Impact card and Recorded Items card. */
 export function ExpensesSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true">
@@ -187,7 +184,6 @@ export function ExpensesSkeleton() {
   );
 }
 
-/** Matches MonthCloseView: header, 5/7 desktop grid with Book Summary waterfall and Reconciliation card. */
 export function MonthCloseSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true">

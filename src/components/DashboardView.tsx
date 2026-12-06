@@ -63,10 +63,6 @@ export interface RankedCostCategory {
   exactShare: number;
 }
 
-/**
- * Compute the immediately preceding calendar month ("2026-01" -> "2025-12").
- * Ensures MoM comparison never silently skips unrecorded calendar months.
- */
 export function previousCalendarMonth(month: string): string | null {
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   if (!m) return null;
@@ -77,10 +73,6 @@ export function previousCalendarMonth(month: string): string | null {
   return `${year}-${String(mo - 1).padStart(2, "0")}`;
 }
 
-/**
- * Rank non-zero Cost Categories largest-first with exact sen shares and
- * rounded display percentages. Deterministic across server/client renders.
- */
 export function buildRankedCostCategories(
   costByCategory: SerializedCostByCategory | null
 ): RankedCostCategory[] {
@@ -107,10 +99,6 @@ export interface CalendarBarSlot {
   row: SerializedDailyTrendRow | null;
 }
 
-/**
- * Expand recorded daily rows across a calendar-proportional day span so gaps
- * between recorded days remain visually truthful.
- */
 export function buildCalendarSlots(
   activeMonth: string,
   trend: SerializedDailyTrendRow[]
@@ -170,11 +158,6 @@ export interface RevenueAllocation {
   shortfallSen: number;
 }
 
-/**
- * Truthful single-scale revenue/outflow allocation for both profitable and loss months.
- * Keeps Operating Expenses in neutral slate in every month and reserves crimson strictly
- * for the uncovered shortfall past revenue.
- */
 export function computeRevenueAllocation(
   tile: SerializedMonthTile | null
 ): RevenueAllocation | null {
@@ -358,7 +341,6 @@ export function DashboardView({
       ? Math.round((activeTile.netSen / activeTile.revenueSen) * 1000) / 10
       : null;
 
-  // Strict adjacent calendar month comparison (never silently skips missing months)
   const previousTile = useMemo(() => {
     const prevKey = previousCalendarMonth(activeMonth);
     if (!prevKey) return null;
@@ -380,7 +362,6 @@ export function DashboardView({
     [rankedCosts]
   );
 
-  // Single concise localized takeaway via i18n templates (no duplicate margin, no hardcoded prose)
   const insightSentence = useMemo(() => {
     if (!activeTile) return null;
     if (
@@ -418,7 +399,6 @@ export function DashboardView({
   const cashPct = splitTotal > 0 ? Math.round((split!.cashSen / splitTotal) * 100) : 0;
   const tngPct = splitTotal > 0 ? Math.max(0, 100 - cashPct) : 0;
 
-  // Calendar-proportional Daily Bar Chart
   const calendarSlots = useMemo(
     () => buildCalendarSlots(activeMonth, trend),
     [activeMonth, trend]
@@ -501,7 +481,6 @@ export function DashboardView({
     el.scrollTo({ left: nextLeft, behavior: scrollBehavior() });
   };
 
-  // Start scrolled at the latest recorded days when horizontal scroll is active
   useEffect(() => {
     const el = chartScrollRef.current;
     if (!el || !needsPlotScroll) return;
@@ -521,7 +500,6 @@ export function DashboardView({
 
   return (
     <div className="space-y-5">
-      {/* Page Header: Month Selector + Primary Today CTA available at every width (>=44px tap target) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold text-ink-primary tracking-tight">
           {t.overviewTitle}
@@ -552,17 +530,13 @@ export function DashboardView({
       </div>
 
       <div className="flex flex-col gap-5">
-        {/* 1. Hero Profit Story & Waterfall Ledger (2-col starting at md:768px for compact tablet fold) */}
         {activeTile && (
           <section
             aria-label={t.monthSummary}
             className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden grid grid-cols-1 md:grid-cols-12"
           >
-            {/* Left 6 Cols: Net Profit Hero + Margin/MoM + Concise Localized Insight */}
             <div className="md:col-span-6 p-5 sm:p-6 flex flex-col justify-start gap-5">
               <div>
-                {/* Net Profit + its margin pill own the first row at every width;
-                    the month-over-month chip sits on its own line below. */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-ink-muted">
                     {t.netProfit}
@@ -617,7 +591,6 @@ export function DashboardView({
               )}
             </div>
 
-            {/* Right 6 Cols: Profit Breakdown Waterfall + Truthful Allocation Bar */}
             <div className="md:col-span-6 p-5 sm:p-6 border-t md:border-t-0 md:border-l border-surface-border bg-surface-subtle/35 flex flex-col justify-between gap-4">
               <div className="space-y-2.5 text-sm">
                 <div className="flex items-center justify-between gap-3">
@@ -674,7 +647,6 @@ export function DashboardView({
                 </div>
               </div>
 
-              {/* Single-Scale Allocation Bar (Profit: scaled to revenue; Loss: gapless outflow bar with aligned 100%-revenue boundary + covered-amount legend) */}
               {allocation && (
                 <div className="space-y-2 pt-1">
                   {/* The hero line and the legend already state a shortfall; only a
@@ -822,15 +794,12 @@ export function DashboardView({
 
         {/* Consistent DOM & visual order across all viewports (matches DashboardSkeleton and linear keyboard focus) */}
         <div className="flex flex-col gap-5">
-          {/* 2. Analytics Bento Row */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Left 7 Cols: Calendar-Proportional Daily Bar Chart with Chrome-Style Browser Tabs */}
             <section className="lg:col-span-7 bg-surface border border-surface-border rounded-2xl shadow-card flex flex-col">
               <h2 className="sr-only">
                 {trendMetric === "revenue" ? t.dailyTrend : t.dailyCostTrend}
               </h2>
 
-              {/* Chrome-style Browser Tab Strip */}
               <div
                 role="tablist"
                 aria-label={t.chartMetricTabsLabel}
@@ -898,7 +867,6 @@ export function DashboardView({
                 })}
               </div>
 
-              {/* Tab Panel Body */}
               <div
                 id="daily-trend-panel"
                 role="tabpanel"
@@ -920,7 +888,6 @@ export function DashboardView({
                       : ""}
                   </div>
 
-                  {/* Calendar-Proportional Bar Chart with On-Demand Floating Popout in clean headspace above bars (never covers tabs, bars, or summary figures) */}
                   <div className="flex-1 grid grid-cols-[auto_1fr] gap-x-2.5">
                     <div
                       aria-hidden="true"
@@ -940,7 +907,6 @@ export function DashboardView({
                         }
                       }}
                     >
-                      {/* On-Demand Floating Day Popout positioned strictly ABOVE the bar plot so it never covers or blocks any bar or summary figure */}
                       {activeRow && activeSlotIdx >= 0 && (() => {
                         const effectiveViewportW = plotViewportWidth > 0 ? plotViewportWidth : 280;
                         const effectiveInnerW = needsPlotScroll
@@ -952,7 +918,6 @@ export function DashboardView({
                         const barCenterPx = trackPadPx + (activeSlotIdx + 0.5) * slotWidth;
                         const scrollOffset = needsPlotScroll ? plotScrollLeft : 0;
 
-                        // Hide popout cleanly when its bar scrolls completely out of the visible scroll window
                         if (
                           needsPlotScroll &&
                           (barRightPx < scrollOffset + 2 ||
@@ -988,12 +953,10 @@ export function DashboardView({
                             }}
                             className="pointer-events-auto absolute z-30 rounded-xl bg-surface border border-surface-border-strong/60 shadow-popover px-2.5 py-1 text-left transition-opacity duration-150 cursor-pointer"
                           >
-                            {/* Exact 4px vertical hover seam ending at the plot top boundary (never extends into bar hit targets) */}
                             <span
                               aria-hidden="true"
                               className="absolute -bottom-1 inset-x-0 h-1"
                             />
-                            {/* Downward caret pointing directly to the inspected bar */}
                             <span
                               aria-hidden="true"
                               style={{ left: `${caretLeft}px` }}
@@ -1067,7 +1030,6 @@ export function DashboardView({
 
                             {calendarSlots.map((slot) => {
                               const val = slot.row ? trendValueSen(slot.row, trendMetric) : 0;
-                              // Truthful zero rendering: val === 0 renders flat baseline pill, never a fake positive bar
                               const heightPct =
                                 slot.row && val > 0
                                   ? Math.max(2, Math.round((val / axisMaxSen) * 1000) / 10)
@@ -1206,7 +1168,6 @@ export function DashboardView({
                             })}
                           </div>
 
-                          {/* Calendar Day Tick Labels: Always include start & end bounds, skipping adjacent ticks within 2 slots of end */}
                           <div className="flex items-center gap-0.5 sm:gap-1 pt-2 h-6 min-w-0">
                             {calendarSlots.map((slot, idx) => {
                               const lastIdx = calendarSlots.length - 1;
@@ -1237,7 +1198,6 @@ export function DashboardView({
                       </div>
                     </div>
 
-                    {/* Persistent horizontal scroll controls when dense months scroll on phones/touch tablets (44px touch targets, rounded-xl button shape, aria-disabled keeps focus ring at boundaries) */}
                     {needsPlotScroll && (
                       <div className="col-start-2 flex items-center justify-between gap-2 pt-1">
                         <button
@@ -1281,7 +1241,6 @@ export function DashboardView({
                       </div>
                     )}
 
-                    {/* Discoverable keyboard hint (always available to SR via aria-describedby, visible when keyboard-focusing chart bars) */}
                     <p
                       id="chart-kbd-hint"
                       className={
@@ -1293,7 +1252,6 @@ export function DashboardView({
                       {t.chartKeyboardHint}
                     </p>
 
-                    {/* Micro-key explaining recorded zero marker vs unrecorded gap dots when present */}
                     {(metricValues.some((v) => v === 0) || calendarSlots.some((s) => s.row === null)) && (
                       <div className="col-start-2 flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 pt-1.5 text-[0.6875rem] text-ink-muted">
                         {metricValues.some((v) => v === 0) && (
@@ -1324,7 +1282,6 @@ export function DashboardView({
                     )}
                   </div>
 
-                  {/* Reference Summary Footer (Logged-day avg & Peak day stay 100% readable below the plot while inspecting any bar) */}
                   <div className="pt-2.5 border-t border-surface-border/70 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ink-muted num-tabular">
                     <span>
                       {t.dailyAverage}{lang === "zh" ? "：" : ": "}
@@ -1347,9 +1304,7 @@ export function DashboardView({
               </div>
             </section>
 
-            {/* Right 5 Cols: Revenue Channel Split + Ranked Cost Categories (Zero Visual Duplication) */}
             <div className="lg:col-span-5 flex flex-col gap-5">
-              {/* Payment Channel Split */}
               <section className="bg-surface border border-surface-border rounded-2xl p-5 sm:p-6 shadow-card space-y-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="text-base font-bold text-ink-primary">
@@ -1430,7 +1385,6 @@ export function DashboardView({
                 )}
               </section>
 
-              {/* Cost Categories: Single Ranked Horizontal Bar List (Zero Duplicated Strip) */}
               <section className="flex-1 bg-surface border border-surface-border rounded-2xl p-5 sm:p-6 shadow-card space-y-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <div>
@@ -1502,7 +1456,6 @@ export function DashboardView({
             </div>
           </div>
 
-          {/* 3. Daily Sheets Ledger */}
           <section className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
             <div className="px-5 py-4 sm:px-6 border-b border-surface-border flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -1521,7 +1474,6 @@ export function DashboardView({
               </div>
             ) : (
               <div>
-                {/* Desktop Table Column Headers */}
                 <div className="hidden sm:grid sm:grid-cols-12 px-6 py-2.5 text-xs font-semibold text-ink-muted bg-surface-subtle/50 border-b border-surface-border">
                   <span className="col-span-4">{t.dateCol}</span>
                   <span className="col-span-3 text-right">{t.sheetRevCol}</span>
@@ -1550,7 +1502,6 @@ export function DashboardView({
                           )}
                         </div>
 
-                        {/* Desktop Columns */}
                         <div className="hidden sm:block sm:col-span-3 text-right text-sm font-semibold text-ink-primary">
                           <span className="sr-only">{t.sheetRevCol}: </span>
                           <MoneyValue sen={row.totalSen} />
@@ -1572,7 +1523,6 @@ export function DashboardView({
                           </svg>
                         </div>
 
-                        {/* Mobile Compact Right Side */}
                         <div className="sm:hidden flex items-center justify-end gap-2">
                           <div className="text-right">
                             <div className="text-sm font-bold text-ink-primary">

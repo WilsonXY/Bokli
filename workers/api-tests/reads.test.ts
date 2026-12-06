@@ -31,7 +31,6 @@ for (const fixture of cases) {
   },60000);
 }
 it("lists the dates of a month that have a saved Daily Sheet, for Operator and Admin",async()=>{
-  // A sheet with RM 0 and no Cost Lines is still saved; other months stay out.
   await env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id,date,cash_sen,tng_sen) VALUES (1,'2026-01-31',0,0),(2,'2026-01-02',500,0),(3,'2026-02-01',100,0),(4,'2025-12-31',100,0)").run();
   await env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES (2,100,'gas'),(2,200,'restock')").run();
   for(const claims of [{},{email:"admin@example.invalid",sub:"synthetic-admin"}]){

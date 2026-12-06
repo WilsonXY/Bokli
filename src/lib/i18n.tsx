@@ -218,7 +218,6 @@ export const DICTIONARY = {
     closedAtLabel: "结账时间",
     reopenedAtLabel: "重开时间",
     reasonLabel: "重开原因",
-    // Settings
     settingsTitle: "设置",
     closeSettings: "关闭设置",
     settingsSubtitle: "管理外观主题、界面语言与当前账号",
@@ -458,7 +457,6 @@ export const DICTIONARY = {
     closedAtLabel: "Closed At",
     reopenedAtLabel: "Reopened At",
     reasonLabel: "Reason",
-    // Settings
     settingsTitle: "Settings",
     closeSettings: "Close Settings",
     settingsSubtitle: "Manage appearance, display language, and account",

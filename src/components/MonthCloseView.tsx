@@ -320,14 +320,13 @@ export function MonthCloseView({
   useEffect(() => {
     if (!retryingRefresh) return;
     const id = setTimeout(() => {
-      refreshAttemptRef.current += 1; // abandon the stalled attempt
+      refreshAttemptRef.current += 1;
       setRetryingRefresh(false);
       setRetryFailedOnce(true);
     }, READ_DEADLINE_MS);
     return () => clearTimeout(id);
   }, [retryingRefresh]);
 
-  // Clear pending refresh lock once the refreshed status actually lands
   useEffect(() => {
     if (
       (pendingStatusTarget === "closed" && isClosed) ||
@@ -343,7 +342,7 @@ export function MonthCloseView({
       setRefreshFailed(false);
       setRetryFailedOnce(false);
       setRetryingRefresh(false);
-      refreshAttemptRef.current += 1; // a retry still in flight is now moot
+      refreshAttemptRef.current += 1;
       // The form that held focus was replaced; land focus on the new state's
       // first control instead of leaving it on <body>.
       requestAnimationFrame(() => {
@@ -563,7 +562,6 @@ export function MonthCloseView({
       </span>
 
       <div className="space-y-6">
-      {/* Header & Month Selector — Stacks cleanly on narrow mobile */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 ref={pageHeadingRef} tabIndex={-1} className="text-2xl font-bold text-ink-primary tracking-tight focus:outline-none">
           {t.closeTitle}
@@ -647,9 +645,7 @@ export function MonthCloseView({
         </div>
       )}
 
-      {/* Grounded 2-Column Layout on Desktop (No Stretched Empty Holes) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 5 Cols: Accounting Waterfall Statement (Net Profit sits directly below deductions) */}
         {financials && (
           <section
             aria-label={t.bookSummaryTitle}
@@ -730,9 +726,7 @@ export function MonthCloseView({
           </section>
         )}
 
-        {/* Right 7 Cols: Closed Audit OR Open Reconciliation Centerpiece */}
         <div className={financials ? "lg:col-span-7 flex flex-col" : "lg:col-span-12"}>
-          {/* Case 1: CLOSED */}
           {isClosed && (
             <section
               aria-label={t.reconciliationSection}
@@ -753,7 +747,6 @@ export function MonthCloseView({
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24" aria-hidden="true">
                       {pendingStatusTarget === "open" ? (
-                        // Open padlock: the shackle lifted, matching "Month reopened"
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zM8 11V7a4 4 0 017.9-1" />
                       ) : (
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -903,7 +896,6 @@ export function MonthCloseView({
             </section>
           )}
 
-          {/* Case 2: OPEN or REOPENED */}
           {!isClosed && (
             <form
               onSubmit={handlePerformClose}
@@ -927,7 +919,6 @@ export function MonthCloseView({
                   </div>
                 )}
 
-                {/* Cash & TnG Counted Inputs with Explicit Labels and Unified Icons */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
@@ -1029,7 +1020,6 @@ export function MonthCloseView({
                   </div>
                 </div>
 
-                {/* Live Reconciliation Comparison Panel — Calm Neutral Before Input */}
                 <div
                   aria-live="polite"
                   className="p-4 rounded-xl bg-surface-subtle/60 border border-surface-border space-y-2.5"
@@ -1080,7 +1070,6 @@ export function MonthCloseView({
                   </div>
                 </div>
 
-                {/* Close Note */}
                 <div>
                   <label htmlFor="close-note-input" className="block text-xs font-semibold text-ink-secondary mb-1.5">
                     {t.closeNote}{lang === "zh" ? "" : " "}
@@ -1133,7 +1122,6 @@ export function MonthCloseView({
                   )}
                 </div>
 
-                {/* Empty Month Confirmation */}
                 {!hasSheetsInMonth && (
                   <label className="flex items-center gap-2.5 min-h-[44px] text-sm font-medium text-ink-secondary cursor-pointer select-none py-1">
                     <input
@@ -1148,9 +1136,7 @@ export function MonthCloseView({
                 )}
               </div>
 
-              {/* Action Footer: Close Month aligns strictly with Reconciliation readiness */}
               <div data-close-action-area className="space-y-2.5 pt-2">
-                {/* Once the close is acknowledged, the notice takes the button's place */}
                 {pendingStatusTarget !== "closed" && (
                 <button
                   type="submit"
@@ -1173,7 +1159,6 @@ export function MonthCloseView({
           )}
         </div>
       </div>
-      {/* Unsaved Month Close Draft Guard Modal */}
       {pendingNavigation !== null && (
         <div
           ref={discardModalRef}

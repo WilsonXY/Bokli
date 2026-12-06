@@ -525,7 +525,6 @@ export function ExpensesView({
 
       <div className="space-y-6">
 
-      {/* Header & Month Selector — Stacks cleanly on narrow mobile */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold text-ink-primary tracking-tight">
           {t.expensesTitle}
@@ -600,9 +599,7 @@ export function ExpensesView({
         </div>
       )}
 
-      {/* Responsive 2-Column Layout: Ruled Ledger Summary leads on top (mobile) and left (desktop); Register follows */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Summary Column — Hero Operating Expenses + Explicit Share Bar (--finance-opex) + Ruled Gross-to-Net Ledger */}
         {summary && netAfterExpenseSen !== null && (
           <section
             aria-label={t.monthSummary}
@@ -626,7 +623,6 @@ export function ExpensesView({
 
             </div>
 
-            {/* Ruled Gross-to-Net Ledger Breakdown (matching Month Close Book Summary) */}
             <div className="px-3.5 py-4 sm:px-6 sm:py-5 border-t border-surface-border bg-surface-subtle/40 space-y-2.5 text-sm">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-ink-secondary">{t.monthGrossProfit}</span>
@@ -679,7 +675,6 @@ export function ExpensesView({
           </section>
         )}
 
-        {/* Operating Expenses Register & Add Form Column */}
         <section
           aria-label={t.expensesTitle}
           className={`${summary ? "lg:col-span-7" : "lg:col-span-12"} space-y-4`}
@@ -778,7 +773,6 @@ export function ExpensesView({
               )
             )}
 
-            {/* Inline Add Expense Form */}
             {isDraftOpen && !isClosed && (
               <div className="border-t border-brand-broccoli/30 bg-surface-subtle/35">
                 <form ref={expenseFormRef} onSubmit={handleAddExpense} className="px-3.5 py-4 sm:p-6 space-y-4">
@@ -935,7 +929,6 @@ export function ExpensesView({
               </div>
             )}
 
-            {/* Add Expense Footer Action */}
             {!isClosed && !isDraftOpen && (
               <button
                 ref={addExpenseBtnRef}
@@ -963,7 +956,6 @@ export function ExpensesView({
         </section>
       </div>
 
-      {/* Delete Item Confirmation Dialog (viewport-bounded with scrollable long notes so actions stay reachable) */}
       {pendingDeleteExpense && (
         <div
           ref={deleteExpenseModalRef}
@@ -980,7 +972,6 @@ export function ExpensesView({
             }
           }}
         >
-          {/* Persistent non-inert status region outside inner aria-busy card */}
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {deletingKey !== null ? t.deleting : ""}
           </span>
@@ -1093,7 +1084,6 @@ export function ExpensesView({
         </div>
       )}
 
-      {/* Unsaved Operating Expense Draft Guard Modal */}
       {pendingNavigation !== null && (
         <div
           ref={discardModalRef}

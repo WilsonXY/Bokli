@@ -10,11 +10,6 @@ export interface FormattedMyrParts {
   plain: string;
 }
 
-/**
- * Format integer sen into display parts with thousands grouping and a true
- * mathematical minus sign (U+2212). Keeps `formatMyr` in `src/lib/money.ts`
- * untouched for wire/test compatibility.
- */
 export function formatDisplayMyrParts(sen: bigint | number): FormattedMyrParts {
   const value = typeof sen === "bigint" ? sen : BigInt(Math.round(sen));
   const negative = value < 0n;
@@ -36,9 +31,6 @@ export function formatDisplayMyr(sen: bigint | number): string {
   return formatDisplayMyrParts(sen).plain;
 }
 
-/**
- * Compact chart/axis formatter, e.g. RM 1,700 or RM 2.4k.
- */
 export function formatCompactMyr(sen: bigint | number): string {
   const value = typeof sen === "bigint" ? Number(sen) : sen;
   const absRm = Math.abs(value) / 100;

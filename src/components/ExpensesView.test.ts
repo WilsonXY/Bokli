@@ -156,13 +156,13 @@ describe("ExpensesView frontend review fixes", () => {
               id: 1,
               month: "2026-05",
               type: "rental",
-              amountSen: 10001, // RM 100.01
+              amountSen: 10001,
               note: "Rent",
               createdAt: "2026-05-01 10:00:00",
             },
           ],
           summary: {
-            grossSen: 10000, // RM 100.00
+            grossSen: 10000,
             operatingSen: 10001,
             netSen: -1,
           },
@@ -173,7 +173,6 @@ describe("ExpensesView frontend review fixes", () => {
       expect(html).not.toContain("占本月毛利润");
       expect(html).not.toContain("超出毛利润");
       expect(html).not.toContain("无毛利润可覆盖");
-      // The ledger below still carries the result, with the loss in red
       expect(html).toContain("本月毛利润");
       expect(html).toContain("text-finance-loss");
     });
@@ -284,27 +283,21 @@ describe("ExpensesView frontend review fixes", () => {
         }),
       );
 
-      // Summary hero Operating Expenses: RM 1,200,000.00 (>11 chars) -> text-2xl instead of text-3xl
       expect(html).toContain("1,200,000");
       expect(html).toMatch(/class="[^"]*text-2xl sm:text-4xl font-bold tracking-tight text-ink-primary"/);
 
-      // Summary ruled Gross Profit: RM 1,005,686.12 (>11 chars) -> replaces text-base with text-xs
       expect(html).toContain("RM 1,005,686.12");
       expect(html).toMatch(/class="[^"]*text-xs sm:text-base font-bold text-ink-primary"[^>]*><span[^>]*>RM 1,005,686\.12/);
       expect(html).not.toMatch(/class="[^"]*text-base sm:text-base font-bold text-ink-primary"[^>]*><span[^>]*>RM 1,005,686\.12/);
 
-      // Summary ruled Operating Expenses: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs and highlights subtracted outflow in red
       expect(html).toContain("RM 1,200,000.00");
       expect(html).toMatch(/class="[^"]*text-xs sm:text-base font-semibold num-tabular text-finance-loss"/);
 
-      // Summary ruled Net Profit: −RM 194,313.88 (>11 chars) -> text-base instead of text-xl
       expect(html).toContain("194,313");
       expect(html).toMatch(/class="[^"]*text-base sm:text-2xl font-bold tracking-tight text-finance-loss"/);
 
-      // Merged expense item: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs
       expect(html).toMatch(/class="[^"]*text-xs font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 1,200,000\.00/);
 
-      // Delete modal snapshot: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs
       expect(html).toMatch(/class="[^"]*text-xs font-bold text-finance-loss whitespace-nowrap"[^>]*><span[^>]*>RM 1,200,000\.00/);
     });
 
@@ -319,31 +312,27 @@ describe("ExpensesView frontend review fixes", () => {
               id: 1,
               month: "2026-05",
               type: "rental",
-              amountSen: 500000, // RM 5,000.00 -> 11 chars
+              amountSen: 500000,
               note: "Main Stall",
               createdAt: "2026-05-01 10:00:00",
             },
           ],
           summary: {
-            grossSen: 500000, // RM 5,000.00 -> 11 chars
-            operatingSen: 500000, // RM 5,000.00 -> 11 chars
-            netSen: 0, // RM 0.00 -> 7 chars
+            grossSen: 500000,
+            operatingSen: 500000,
+            netSen: 0,
           },
           isClosed: false,
         }),
       );
 
-      // Summary hero Operating Expenses: RM 5,000.00 (11 chars) -> text-3xl sm:text-4xl
       expect(html).toMatch(/class="[^"]*text-3xl sm:text-4xl font-bold tracking-tight text-ink-primary"/);
 
-      // Summary ruled Gross Profit: RM 5,000.00 (11 chars) -> keeps text-base sm:text-base (no text-xs)
       expect(html).toMatch(/class="[^"]*text-base sm:text-base font-bold text-ink-primary"[^>]*><span[^>]*>RM 5,000\.00/);
       expect(html).not.toMatch(/class="[^"]*text-xs[^"]*"[^>]*><span[^>]*>RM 5,000\.00/);
 
-      // Summary ruled Net Profit: RM 0.00 (7 chars) -> text-xl sm:text-2xl
       expect(html).toMatch(/class="[^"]*text-xl sm:text-2xl font-bold tracking-tight text-finance-profit"/);
 
-      // Merged expense item: RM 5,000.00 (11 chars) -> keeps text-base (no text-xs)
       expect(html).toMatch(/class="[^"]*text-base font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 5,000\.00/);
     });
   });

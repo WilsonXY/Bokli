@@ -316,10 +316,6 @@ export function DailySheetForm({
     }
   }, [costAmountErrorIndex]);
 
-  // The prop-sync effect and the unsaved-changes guard read the draft through a
-  // ref, so they do not re-run (and reset the form) on every keystroke. Keep this
-  // effect above the prop-sync one: effects run in order, so the ref is current
-  // when new page data arrives.
   const draftRef = useRef(draft);
   useEffect(() => {
     draftRef.current = draft;
@@ -643,7 +639,7 @@ export function DailySheetForm({
         refresh();
       });
     } finally {
-      void refreshSheetDates(savedDate.slice(0, 7)); // a conflict means another device changed the day
+      void refreshSheetDates(savedDate.slice(0, 7));
       mutationInFlightRef.current = null;
       setDeletingSheet(false);
     }
@@ -655,10 +651,8 @@ export function DailySheetForm({
     isTodayRef.current = isToday;
   }, [isToday]);
 
-  // Guard persistent nav links, browser Back/Forward (popstate), and document unload when draft has unsaved edits
   useEffect(() => {
     return registerGuard({
-      // Tapping the active Daily Sheet tab (`/`) while already viewing today (whether `/` or `/?date=<today>`) is a true no-op
       isSamePage: (targetHref) => targetHref === "/" && isTodayRef.current,
       isDirty: () =>
         isDraftModified(draftRef.current) || mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current,
@@ -835,7 +829,6 @@ export function DailySheetForm({
 
       <div className="space-y-4 sm:space-y-5">
 
-      {/* Consistent Page Header + Compact Date Toolbar (Status pill always visible even at 320px) */}
       <div className="space-y-2.5 sm:space-y-3">
         {/* Title row and date bar stay stacked until md, so the Today pill always has the title row's free middle (side by side, a 640-714px window puts the date bar under it) */}
         <div className="relative flex flex-col gap-2.5 sm:gap-3 md:flex-row md:items-center md:justify-between">
@@ -903,7 +896,6 @@ export function DailySheetForm({
             </div>
           )}
 
-          {/* Compact Date Stepper with 48px touch targets on phones & tablets (CalendarPopover right-aligned flush to stepper) */}
           <div className="relative inline-flex items-center justify-between md:justify-end gap-2 bg-surface border border-surface-border rounded-xl p-0.5 sm:p-1 shadow-card">
             <button
               type="button"
@@ -919,7 +911,6 @@ export function DailySheetForm({
               </svg>
             </button>
 
-            {/* Date Display + Calendar Popover Trigger */}
             <div className="flex items-center justify-center min-w-0">
               <button
                 ref={dateBtnRef}
@@ -984,11 +975,8 @@ export function DailySheetForm({
         )}
       </div>
 
-      {/* Main Responsive 2-Column Workspace (lg:grid-rows-[auto_1fr] keeps Delete directly under Day Summary) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-4 sm:gap-5 items-start">
-        {/* Left Column: Revenue Entry & Daily Costs */}
         <div className="lg:col-span-7 lg:row-span-2 space-y-4 sm:space-y-5">
-          {/* Day result first, big (phones and tablets; the desktop sidebar shows the same sum) */}
           <section
             aria-label={t.grossProfit}
             data-testid="day-result"
@@ -1031,7 +1019,6 @@ export function DailySheetForm({
             </div>
           </section>
 
-          {/* Section 1: Revenue, one row per channel: name left, amount box right (grouped list) */}
           {/* lg:!mt-0: the hidden result card above still counts for space-y */}
           <section aria-label={t.revenueTitle} className="lg:!mt-0">
             <div className="flex items-baseline justify-between gap-3 px-1.5 mb-2">
@@ -1123,7 +1110,6 @@ export function DailySheetForm({
             </div>
           </section>
 
-          {/* Section 2: Daily Costs, grouped list: heading and total above the card, rows and the Add row inside */}
           <section aria-label={t.costsTitle}>
             <div className="flex items-baseline justify-between gap-3 px-1.5 mb-2">
               <h2 className="text-sm font-bold text-ink-secondary whitespace-nowrap">
@@ -1136,7 +1122,6 @@ export function DailySheetForm({
             </div>
             <div className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
 
-            {/* Cost Lines List — Separate accessible expand & 48px delete targets, unified category icons */}
             {costLines.length > 0 ? (
               <div className="divide-y divide-surface-border">
                 {costLines.map((line, idx) => {
@@ -1150,7 +1135,6 @@ export function DailySheetForm({
                         isExpanded ? "bg-surface-subtle/35" : "bg-surface"
                       }`}
                     >
-                      {/* Summary Row: Two Sibling Buttons (No Nested Interactive Controls), 8px apart */}
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -1240,13 +1224,11 @@ export function DailySheetForm({
                         )}
                       </div>
 
-                      {/* Expanded Editor */}
                       {isExpanded && !isClosed && (
                         <div
                           ref={expandedEditorRef}
                           className="px-4 sm:px-6 pb-4 pt-3 sm:pb-5 sm:pt-3 border-t border-surface-border/70 space-y-2.5 sm:space-y-4 scroll-mb-40"
                         >
-                          {/* Category Pills */}
                           <div>
                             <span id={`cost-category-label-${idx}`} className="block text-xs font-semibold text-ink-muted mb-2">
                               {t.costCategory ?? t.selectCategory}
@@ -1373,7 +1355,6 @@ export function DailySheetForm({
               </div>
             )}
 
-            {/* Add Cost Line: the card's last row, full width (a plain row, not a box inside the card) */}
             {!isClosed && (
               <button
                 ref={addCostBtnRef}
@@ -1444,7 +1425,6 @@ export function DailySheetForm({
               }`}
             >
               <div className="px-4 py-2.5 sm:px-5 sm:py-3 lg:p-5 lg:space-y-4">
-                {/* Desktop Equation Breakdown */}
                 <div className="hidden lg:block space-y-2.5 pb-4 border-b border-surface-border">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-ink-primary">
@@ -1478,7 +1458,6 @@ export function DailySheetForm({
                   </div>
                 </div>
 
-                {/* Day Result + Scrolled Unsaved Indicator + 48px Undo & Save CTAs (roomy at 320px even when dirty) */}
                 <div className="flex lg:flex-col items-center lg:items-stretch justify-between gap-2 lg:gap-4">
                   <div
                     ref={saveSummaryRef}
@@ -1537,7 +1516,6 @@ export function DailySheetForm({
                           aria-label={t.discardChanges}
                           className="h-12 w-12 sm:w-auto px-0 sm:px-3.5 shrink-0 rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle shadow-control text-ink-secondary hover:text-ink-primary btn-tactile inline-flex items-center justify-center sm:gap-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         >
-                          {/* Undo arrow alone on phones; arrow + word from sm up */}
                           <svg className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.1" viewBox="0 0 24 24" aria-hidden="true">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
                           </svg>
@@ -1626,7 +1604,6 @@ export function DailySheetForm({
             if (e.target === e.currentTarget && !deletingSheet) setShowDeleteSheetModal(false);
           }}
         >
-          {/* Persistent non-inert status region outside inner aria-busy card */}
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {deletingSheet ? t.deleting : ""}
           </span>
@@ -1701,7 +1678,6 @@ export function DailySheetForm({
         </div>
       )}
 
-      {/* Delete Cost Line Confirmation Modal (viewport-bounded with scrollable long notes so actions stay reachable) */}
       {pendingDeleteIndex !== null && costLines[pendingDeleteIndex] && (
         <div
           ref={deleteCostLineModalRef}
@@ -1804,7 +1780,6 @@ export function DailySheetForm({
         </div>
       )}
 
-      {/* Discard Draft Confirmation Modal (prevents accidental one-tap draft loss beside Save) */}
       {showDiscardDraftModal && (
         <div
           ref={discardDraftModalRef}
@@ -1848,7 +1823,6 @@ export function DailySheetForm({
         </div>
       )}
 
-      {/* Unsaved Draft Guard Modal (inert background, focus trap, focus return) */}
       {pendingNavigation !== null && (
         <div
           ref={discardModalRef}
@@ -1900,7 +1874,6 @@ export function DailySheetForm({
         </div>
       )}
 
-      {/* Save Confirmation Modal (stays mounted with proactive focus & live status during in-flight Save) */}
       {showConfirmModal && (
         <div
           ref={confirmSaveModalRef}
@@ -1917,7 +1890,6 @@ export function DailySheetForm({
             }
           }}
         >
-          {/* Persistent non-inert status region outside inner aria-busy card */}
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {saving ? t.saving : ""}
           </span>

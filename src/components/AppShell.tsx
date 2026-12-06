@@ -38,7 +38,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
     userRole === "Admin" || userRole === "Operator" ? userRole : null,
   );
 
-  // Remember the last non-Settings page (including query params and hash fragments) so clicking the Settings button again closes Settings and returns there
   useEffect(() => {
     if (pathname.startsWith("/settings")) return;
     const search = typeof window !== "undefined" ? window.location.search : "";
@@ -48,7 +47,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
     try {
       sessionStorage.setItem("bokli_prev_route", href);
     } catch {
-      // Ignore storage failures
     }
   }, [pathname]);
 
@@ -64,13 +62,11 @@ export function AppShell({ children, userRole }: AppShellProps) {
             returnHref = saved;
           }
         } catch {
-          // Ignore storage failures
         }
       }
       router.push(returnHref && !returnHref.startsWith("/settings") ? returnHref : "/");
       return;
     }
-    // Capture the exact current URL (including ?date=/?month= query changes and #hash fragments) right before leaving
     const currentSearch = typeof window !== "undefined" ? window.location.search : "";
     const currentHash = typeof window !== "undefined" ? window.location.hash : "";
     const currentHref = `${pathname}${currentSearch}${currentHash}`;
@@ -78,14 +74,12 @@ export function AppShell({ children, userRole }: AppShellProps) {
     try {
       sessionStorage.setItem("bokli_prev_route", currentHref);
     } catch {
-      // Ignore storage failures
     }
     handleNavClick(e, "/settings");
   };
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    // Tapping the already-active tab without a query string to clear is a true no-op
     const currentSearch = typeof window !== "undefined" ? window.location.search : "";
     if (href === pathname && currentSearch === "") {
       e.preventDefault();
@@ -104,7 +98,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
         if (active) setResolvedRole(identity.role);
       })
       .catch(() => {
-        // Non-blocking: sidebar identity pill is optional on SSR / unauthenticated views
       });
     return () => {
       active = false;
@@ -171,7 +164,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
 
   return (
     <div className="min-h-screen bg-surface-canvas text-ink-primary flex flex-col lg:flex-row">
-      {/* Keyboard Skip Link */}
       <a
         href="#main-content"
         onClick={(e) => skipToMainContent(e, document)}
@@ -179,13 +171,11 @@ export function AppShell({ children, userRole }: AppShellProps) {
       >
         {t.skipToMain}
       </a>
-      {/* Desktop Left Sidebar Navigation (Full-height architectural rail with sticky nav) */}
       <aside
         aria-label={t.navSidebarLabel}
         className="hidden lg:block lg:w-[244px] shrink-0 bg-surface border-r border-surface-border z-30"
       >
         <div className="sticky top-0 h-screen flex flex-col">
-        {/* Brand Header */}
         <Link
           href="/dashboard"
           onClick={(e) => handleNavClick(e, "/dashboard")}
@@ -211,7 +201,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
           </div>
         </Link>
 
-        {/* Primary Nav Links */}
         <nav aria-label={t.navPrimaryLabel} className="flex-1 px-3 py-2 space-y-1">
           {primaryNav.map((item) => {
             const active = isNavActive(item.href);
@@ -236,7 +225,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
           })}
         </nav>
 
-        {/* Bottom Identity & Settings Link (clicking again closes Settings) */}
         <div className="px-3 py-4 border-t border-surface-border">
           <Link
             href="/settings"
@@ -266,9 +254,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
         </div>
       </aside>
 
-      {/* Main Content Wrapper */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile & Tablet Top Header — Solid opaque surface so scrolled amounts never bleed through */}
         <header className="lg:hidden sticky top-0 z-30 bg-surface border-b border-surface-border shadow-[0_1px_4px_rgba(22,22,20,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.34)] px-4 h-12 sm:h-14 flex items-center justify-between">
           <Link
             href="/dashboard"
@@ -310,7 +296,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
           </Link>
         </header>
 
-        {/* Responsive Main Workspace */}
         <main
           id="main-content"
           tabIndex={-1}
@@ -319,7 +304,6 @@ export function AppShell({ children, userRole }: AppShellProps) {
           {children}
         </main>
 
-        {/* Mobile & Tablet Persistent Bottom Navigation (4 spacious primary tabs) */}
         <nav
           data-bottom-nav="true"
           aria-label={t.navBottomLabel}

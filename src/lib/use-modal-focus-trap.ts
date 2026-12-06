@@ -8,9 +8,7 @@ interface UseModalFocusTrapOptions {
   onClose?: () => void;
   canClose?: boolean;
   returnFocusTo?: HTMLElement | null;
-  /** Live fallback control if returnFocusTo / invoker is detached when the modal closes. */
   fallbackFocusRef?: React.RefObject<HTMLElement | null>;
-  /** Skip restoring focus to invoker when closing because another modal (e.g. Discard guard) is taking focus. */
   suppressFocusRestore?: boolean;
 }
 

@@ -27,7 +27,6 @@ const mockFinancials = {
   netSen: 50000,
 };
 
-// The open form's variance row: from its label to the end of its row.
 const varianceRow = (html: string) => {
   const at = html.lastIndexOf(t.reconciliationDiff);
   return html.slice(at, html.indexOf("</div>", at));
@@ -67,7 +66,6 @@ describe("variance colours: short of the books in red, over in blue", () => {
         },
       })
     );
-  // The closed view's variance value: the span after its label.
   const closedVariance = (html: string) => {
     const at = html.indexOf(t.reconciliationDiff);
     return html.slice(at, html.indexOf("</div>", at));
@@ -137,7 +135,6 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Counted RM 600.00 against RM 500.00 expected: over the books, in blue (no status pill since Katte's 6 Dec feedback)
       const row = varianceRow(html);
       expect(row).toContain(t.reconciliationOverBy);
       expect(row).toContain("text-status-open");
@@ -181,7 +178,6 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // The variance row shows a green zero, neither over nor short
       const row = varianceRow(html);
       expect(row).toContain("text-finance-profit");
       expect(row).not.toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
@@ -259,7 +255,6 @@ describe("MonthCloseView variance-gating", () => {
       expect(html).toContain("现金实际余额");
       expect(html).not.toContain("实际现金盘点");
 
-      // P2: TnG 实际余额 (consistent channel label across app)
       expect(html).toContain("TnG 实际余额");
       expect(html).not.toContain("Touch &#x27;n Go 期末余额");
 

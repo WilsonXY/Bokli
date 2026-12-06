@@ -63,7 +63,6 @@ export function isFutureDateInKL(date: string, now: Date = new Date()): boolean 
   return date > today;
 }
 
-/** Short weekday for a YYYY-MM-DD date: 周一 / Mon. "" for a malformed date. */
 export function formatWeekday(dateStr: string, lang: "zh" | "en"): string {
   const parts = dateStr.split("-").map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return "";

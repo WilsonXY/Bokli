@@ -5,7 +5,6 @@ const stored = (page) => page.evaluate(async (m) => {
   if (!res.ok) throw new Error(`expenses read ${res.status}`);
   return (await res.json()).expenses.map((e) => `${e.type}:${e.amountSen}:${e.note ?? ""}`).sort().join(",");
 }, month);
-// (Visible only: the redesign also announces it in a screen-reader status line.)
 async function added(page) {
   const banner = page.getByText("Expense added successfully").filter({ visible: true }).first();
   await banner.waitFor();

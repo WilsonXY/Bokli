@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "app/layout.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "eslint.config.mjs": {
     "local/no-comments": {
       "count": 1
@@ -21,12 +16,7 @@
   },
   "scripts/cloud-flows/daily-sheet.mjs": {
     "local/no-comments": {
-      "count": 13
-    }
-  },
-  "scripts/cloud-flows/expenses.mjs": {
-    "local/no-comments": {
-      "count": 1
+      "count": 3
     }
   },
   "scripts/cloud-flows/month-close.mjs": {
@@ -39,16 +29,6 @@
       "count": 5
     }
   },
-  "scripts/cloud-flows/skeletons.mjs": {
-    "local/no-comments": {
-      "count": 10
-    }
-  },
-  "scripts/cloud-flows/tour.mjs": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "scripts/cloud-local.mjs": {
     "local/no-comments": {
       "count": 2
@@ -59,109 +39,54 @@
       "count": 2
     }
   },
-  "src/components/AppShell.test.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/components/AppShell.tsx": {
-    "local/no-comments": {
-      "count": 17
-    }
-  },
-  "src/components/BokliIcons.tsx": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/components/CalendarPopover.test.ts": {
-    "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/components/CalendarPopover.tsx": {
-    "local/no-comments": {
-      "count": 17
-    }
-  },
-  "src/components/CloudPage.tsx": {
-    "local/no-comments": {
-      "count": 30
-    }
-  },
-  "src/components/DailySheetForm.test.ts": {
-    "local/no-comments": {
-      "count": 15
-    }
-  },
-  "src/components/DailySheetForm.tsx": {
-    "local/no-comments": {
-      "count": 73
-    }
-  },
-  "src/components/DashboardView.test.ts": {
-    "local/no-comments": {
-      "count": 9
-    }
-  },
-  "src/components/DashboardView.tsx": {
-    "local/no-comments": {
-      "count": 41
-    }
-  },
-  "src/components/ExpensesView.test.ts": {
-    "local/no-comments": {
-      "count": 17
-    }
-  },
-  "src/components/ExpensesView.tsx": {
-    "local/no-comments": {
-      "count": 27
-    }
-  },
-  "src/components/MoneyValue.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/MonthCloseView.test.ts": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
-  "src/components/MonthCloseView.tsx": {
-    "local/no-comments": {
-      "count": 49
-    }
-  },
-  "src/components/MonthSelectorDropdown.test.ts": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/components/MonthSelectorDropdown.tsx": {
     "local/no-comments": {
       "count": 1
     }
   },
-  "src/components/SettingsView.test.ts": {
+  "src/components/CalendarPopover.test.ts": {
     "local/no-comments": {
-      "count": 3
+      "count": 2
     }
   },
-  "src/components/SettingsView.tsx": {
+  "src/components/CalendarPopover.tsx": {
     "local/no-comments": {
-      "count": 12
+      "count": 4
+    }
+  },
+  "src/components/CloudPage.tsx": {
+    "local/no-comments": {
+      "count": 28
+    }
+  },
+  "src/components/DailySheetForm.tsx": {
+    "local/no-comments": {
+      "count": 44
+    }
+  },
+  "src/components/DashboardView.tsx": {
+    "local/no-comments": {
+      "count": 5
+    }
+  },
+  "src/components/ExpensesView.tsx": {
+    "local/no-comments": {
+      "count": 17
+    }
+  },
+  "src/components/MonthCloseView.tsx": {
+    "local/no-comments": {
+      "count": 32
     }
   },
   "src/components/Skeletons.tsx": {
     "local/no-comments": {
-      "count": 10
+      "count": 6
     }
   },
   "src/components/daily-sheet-draft.ts": {
     "local/no-comments": {
-      "count": 18
+      "count": 17
     }
   },
   "src/db/month-lock-cases.ts": {
@@ -171,22 +96,7 @@
   },
   "src/lib/cloud-client.ts": {
     "local/no-comments": {
-      "count": 2
-    }
-  },
-  "src/lib/cloud-contract.ts": {
-    "local/no-comments": {
       "count": 1
-    }
-  },
-  "src/lib/datetime.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "src/lib/i18n.tsx": {
-    "local/no-comments": {
-      "count": 2
     }
   },
   "src/lib/money.ts": {
@@ -204,29 +114,19 @@
       "count": 2
     }
   },
-  "src/lib/sheet-dates.test.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "src/lib/sheet-dates.ts": {
     "local/no-comments": {
-      "count": 6
-    }
-  },
-  "src/lib/theme.tsx": {
-    "local/no-comments": {
-      "count": 2
+      "count": 4
     }
   },
   "src/lib/unsaved-guard.tsx": {
     "local/no-comments": {
-      "count": 8
+      "count": 4
     }
   },
   "src/lib/use-modal-focus-trap.ts": {
     "local/no-comments": {
-      "count": 11
+      "count": 9
     }
   },
   "src/lib/vocab.test.ts": {
@@ -250,11 +150,6 @@
     }
   },
   "workers/api-tests/jwt-fixtures.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "workers/api-tests/reads.test.ts": {
     "local/no-comments": {
       "count": 1
     }
@@ -305,11 +200,6 @@
     }
   },
   "workers/month-figures.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "workers/reads.ts": {
     "local/no-comments": {
       "count": 1
     }

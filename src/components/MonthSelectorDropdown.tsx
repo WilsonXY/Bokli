@@ -249,7 +249,6 @@ export function MonthSelectorDropdown({
         </svg>
       </button>
 
-      {/* Dropdown Menu — Single Tab stop via roving tabIndex + Arrow/Home/End navigation */}
       {isOpen && !disabled && (
         <div
           role="listbox"

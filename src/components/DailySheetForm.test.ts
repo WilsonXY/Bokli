@@ -104,7 +104,6 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
     expect(html).toContain("日常开销");
     expect(html).not.toContain("日常开销明细");
 
-    // P2: Unified 日常开销 without 今日开销总额 / 开销总额
     expect(html).not.toContain("今日开销总额");
     expect(html).not.toContain("开销总额");
 
@@ -125,12 +124,10 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
       })
     );
 
-    // P4: Date navigation button uses clean localized inline title
     expect(html).toContain('title="选择日期"');
 
     expect(html).toContain(t.saveSheet);
 
-    // P6: Page renders a semantic h1 Daily Sheet header
     expect(html).toContain(t.dailySheetTitle);
   });
 
@@ -152,7 +149,6 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
     expect(html).toContain(t.cashRevenue);
     expect(html).toContain(t.tngRevenue.replace("'", "&#x27;"));
 
-    // Check gross profit summary (grouped display format)
     expect(html).toContain(t.grossProfit);
     expect(html).toContain("RM 210.00");
   });
@@ -268,14 +264,11 @@ describe("mergeCostLines and getCostLineKey", () => {
     const riceMatches = html.match(/>Rice<\/span>/g) || [];
     expect(riceMatches).toHaveLength(1);
 
-    // Unmerged individual amounts (RM 20.00, RM 30.00) must NOT appear anywhere in the rendered markup
     expect(html).not.toContain("RM 20.00");
     expect(html).not.toContain("RM 30.00");
 
-    // The merged line amount RM 50.00 is rendered
     expect(html).toContain("RM 50.00");
 
-    // Exactly one delete button is rendered for the single merged row (with category + amount + note accessible name)
     const deleteButtonMatches = html.match(new RegExp(`aria-label="${t.delete} ${t.catRestock} RM 50\\.00 \\(Rice\\)"`, "g")) || [];
     expect(deleteButtonMatches).toHaveLength(1);
   });
@@ -826,7 +819,6 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
     expect(costSection).toContain('aria-expanded="false"');
     expect(costSection).not.toContain('aria-expanded="true"');
     expect(costSection).not.toContain('placeholder="0.00"');
-    // Summary row uses a native interactive <button> (not disabled)
     expect(costSection).toContain('<button type="button" aria-expanded="false"');
     expect(costSection).toContain("cursor-pointer");
     expect(costSection).not.toContain("aria-disabled");
@@ -946,12 +938,10 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
       })
     );
 
-    // Cost line summary amount: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs
     expect(html).toContain("RM 1,200,000.00");
     expect(html).toMatch(/class="[^"]*text-xs font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 1,200,000\.00/);
     expect(html).not.toMatch(/class="[^"]*text-base[^"]*"[^>]*><span[^>]*>RM 1,200,000\.00/);
 
-    // Sticky bottom bar gross profit: 100568612 - 120000000 = -19431388 -> −RM 194,313.88 (>11 chars) -> text-base
     expect(html).toContain("194,313");
     expect(html).toMatch(/class="[^"]*text-base lg:text-2xl font-bold mt-0\.5 lg:mt-0 text-finance-loss"/);
   });
@@ -960,13 +950,13 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
-        initialCashSen: 500000, // RM 5,000.00 -> 11 chars
+        initialCashSen: 500000,
         initialTngSen: 0,
         initialCostLines: [
           {
             clientId: "c-normal",
             category: "restock",
-            amountSen: 500000, // RM 5,000.00 -> 11 chars
+            amountSen: 500000,
             note: "Standard order",
           },
         ],
@@ -976,11 +966,9 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
       })
     );
 
-    // Cost line summary amount: RM 5,000.00 (11 chars) -> keeps text-base (no text-xs)
     expect(html).toMatch(/class="[^"]*text-base font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 5,000\.00/);
     expect(html).not.toMatch(/class="[^"]*text-xs[^"]*"[^>]*><span[^>]*>RM 5,000\.00/);
 
-    // Sticky bottom bar gross profit: RM 0.00 (7 chars) -> text-xl
     expect(html).toMatch(/class="[^"]*text-xl lg:text-2xl font-bold mt-0\.5 lg:mt-0 text-finance-profit"/);
   });
 });
@@ -1311,7 +1299,6 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     expect(card).toContain(t.revenueShort);
     expect(card).toContain(t.costsShort);
     expect(card.replace(/<[^>]+>/g, "")).toMatch(/1,145\.00/);
-    // It comes before the Revenue rows.
     expect(start).toBeLessThan(html.indexOf('id="cash-input"'));
   });
 

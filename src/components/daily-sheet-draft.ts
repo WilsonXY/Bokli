@@ -171,7 +171,6 @@ export function consolidateCostLinesForSave(lines: CostLineItem[]): {
   return { lines: result.lines, amountErrorIndex: zeroIdx === -1 ? null : zeroIdx };
 }
 
-// The category a new Cost Line row starts on.
 const NEW_COST_LINE_CATEGORY: CostCategory = "restock";
 
 function isUntouchedCostLinePlaceholder(line: CostLineItem): boolean {
@@ -188,7 +187,7 @@ export function createNewCostLine(
   newLineFactory?: () => CostLineItem
 ): { lines: CostLineItem[]; expandedIndex: number; reopenedPartial: boolean } {
   const consolidated = tryConsolidateCostLines(costLines).lines;
-  // (2) drop only an untouched empty row; a partly entered one (category, note
+  // Drop only an untouched empty row; a partly entered one (category, note
   // or typed amount chosen) is kept and reopened instead of adding another
   const kept = consolidated.filter((line) => !isUntouchedCostLinePlaceholder(line));
   const partialIdx = kept.findIndex((line) => line.amountSen <= 0);

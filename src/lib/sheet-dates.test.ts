@@ -51,7 +51,7 @@ it("a refresh after a save reads the month again and drops an older reply still 
   await old;
   expect(datesOf("2026-05")).toEqual(["2026-05-02", "2026-05-09"]);
   cloudRead.mockResolvedValueOnce({ month: "2026-05", dates: ["2026-05-02"] });
-  await store.refreshSheetDates("2026-05"); // after a delete
+  await store.refreshSheetDates("2026-05");
   expect(datesOf("2026-05")).toEqual(["2026-05-02"]);
   expect(cloudRead).toHaveBeenCalledTimes(3);
 });

@@ -10,7 +10,6 @@ export interface LeaveNavigationRequest {
 }
 
 interface UnsavedGuardEntry {
-  /** Return true when navigating to targetHref represents the same view (no-op: cancel link without prompting). */
   isSamePage?: (targetHref: string) => boolean;
   isDirty: (targetHref?: string) => boolean;
   onRequestLeave: (request: LeaveNavigationRequest) => void;
@@ -84,7 +83,6 @@ export function UnsavedGuardProvider({ children }: { children: React.ReactNode }
           : { __bokliIdx: nextIdx };
       History.prototype.replaceState.call(window.history, nextState, "");
     } catch {
-      // Ignore restricted history environments
     }
   }, []);
 
@@ -143,8 +141,6 @@ export function UnsavedGuardProvider({ children }: { children: React.ReactNode }
     (href: string, triggerEl: HTMLElement | null = null) => {
       const active = guardRef.current;
       if (!active) return true;
-      // Same-view target (e.g. tapping Daily Sheet `/` while already on `/?date=<today>`):
-      // prevent default navigation silently without discarding or prompting.
       if (active.isSamePage?.(href)) {
         return false;
       }
