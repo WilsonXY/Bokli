@@ -204,6 +204,7 @@ describe("CalendarPopover", () => {
     });
 
     it("shows no dots, and no error, when the month could not be read", async () => {
+      await loadSheetDates("2026-05"); // another month's dates must not show here
       await loadSheetDates("2026-04");
       const html = render("2026-04-15");
       expect(html).not.toContain("data-saved-dot");
