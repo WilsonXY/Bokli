@@ -264,7 +264,6 @@ export function MonthCloseView({
   const hasCashInput = cashOnHandInput.trim() !== "";
   const hasTngInput = tngOnHandInput.trim() !== "";
   const hasInputs = hasCashInput || hasTngInput;
-  const hasPartialInput = hasCashInput !== hasTngInput;
   const isAwaitingCount = !hasInputs && !hasParseError;
   const isTransitioning = submitting || pendingStatusTarget !== null;
   const canSubmitClose = !isTransitioning && !isAwaitingCount && gating.canClose;
@@ -793,7 +792,11 @@ export function MonthCloseView({
                   <span className="text-ink-muted block text-xs mb-1">{t.reconciliationDiff}</span>
                   <span
                     className={`font-bold text-base ${
-                      closeRecord?.balanced ? "text-finance-profit" : "text-finance-loss"
+                      closeRecord?.balanced
+                        ? "text-finance-profit"
+                        : (closeRecord?.differenceSen ?? 0) > 0
+                        ? "text-status-open"
+                        : "text-finance-loss"
                     }`}
                   >
                     {closeRecord?.balanced ? (
@@ -910,32 +913,9 @@ export function MonthCloseView({
               className="flex-1 bg-surface border border-surface-border rounded-2xl p-5 sm:p-6 shadow-card space-y-5 flex flex-col justify-between"
             >
               <div className="space-y-5">
-                {/* Clean Stacked Header — Zero Collision on 320px/390px */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-ink-primary">
-                    {t.reconciliationSection}
-                  </h2>
-                  <span
-                    aria-live="polite"
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
-                      hasParseError
-                        ? "bg-finance-loss-light text-finance-loss border-finance-loss-border"
-                        : isAwaitingCount
-                        ? "bg-surface-subtle text-ink-muted border-surface-border"
-                        : isBalanced
-                        ? "bg-finance-profit-light text-finance-profit border-finance-profit-border"
-                        : "bg-finance-cost-light text-finance-cost border-finance-cost/30"
-                    }`}
-                  >
-                    {hasParseError
-                      ? t.invalidAmount
-                      : isAwaitingCount
-                      ? t.reconciliationAwaiting
-                      : isBalanced
-                      ? t.reconciliationBalanced
-                      : t.reconciliationMismatch}
-                  </span>
-                </div>
+                <h2 className="text-base font-bold text-ink-primary">
+                  {t.reconciliationSection}
+                </h2>
 
                 {/* History banner; hidden once a new close is acknowledged so the
                     page never says "Reopened" and "Month closed" at once. */}
@@ -1069,11 +1049,6 @@ export function MonthCloseView({
                           "—"
                         )}
                       </span>
-                      {hasPartialInput && !hasParseError && (
-                        <span className="block text-[0.6875rem] text-ink-muted mt-0.5">
-                          {t.blankCountsZeroHint}
-                        </span>
-                      )}
                     </div>
                     <div className="text-right">
                       <span className="block text-xs text-ink-muted mb-0.5">
@@ -1090,11 +1065,7 @@ export function MonthCloseView({
                     <span className="font-semibold text-ink-secondary">
                       {t.reconciliationDiff}
                     </span>
-                    {isAwaitingCount ? (
-                      <span className="text-xs text-ink-muted">
-                        {t.reconciliationAwaitingHint}
-                      </span>
-                    ) : hasParseError || varianceSen === null ? (
+                    {isAwaitingCount || hasParseError || varianceSen === null ? (
                       <span className="font-bold text-base text-ink-muted num-tabular">
                         —
                       </span>
@@ -1103,7 +1074,8 @@ export function MonthCloseView({
                         <MoneyValue sen={0n} />
                       </span>
                     ) : (
-                      <span className="font-bold text-base text-finance-loss num-tabular">
+                      // Short of the books in red, over them in blue (Katte, 6 Dec)
+                      <span className={`font-bold text-base num-tabular ${varianceSen < 0n ? "text-finance-loss" : "text-status-open"}`}>
                         {varianceSen < 0n ? t.reconciliationShortBy : t.reconciliationOverBy}{" "}
                         <MoneyValue sen={varianceSen < 0n ? -varianceSen : varianceSen} />
                       </span>

@@ -62,7 +62,7 @@ describe("MonthCloseView variance-gating", () => {
       expect(gating.validationError).toBeNull();
     });
 
-    it("renders required badge and mismatch indicator in markup when variance != 0 without note", () => {
+    it("renders required badge and the over/short variance in markup when variance != 0 without note", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
@@ -77,8 +77,9 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Verify mismatch indicator is displayed
-      expect(html).toContain(t.reconciliationMismatch);
+      // The variance row says over or short (no status pill since Katte's 6 Dec feedback)
+      expect(html).toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
+      expect(html).not.toContain(t.reconciliationBalanced);
 
       // Verify close note label marks note as required
       expect(html).toContain(t.noteRequiredBadge);
@@ -105,7 +106,7 @@ describe("MonthCloseView variance-gating", () => {
       expect(gating.validationError).toBeNull();
     });
 
-    it("renders balanced badge and marks note as optional in markup when variance == 0", () => {
+    it("renders a zero variance and marks note as optional in markup when variance == 0", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
@@ -119,8 +120,9 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Verify balanced indicator is rendered
-      expect(html).toContain(t.reconciliationBalanced);
+      // The variance row shows a green zero, neither over nor short
+      expect(html).toContain("font-bold text-base text-finance-profit num-tabular");
+      expect(html).not.toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
 
       // Note label should NOT mark note as required
       expect(html).not.toContain(`(${t.noteRequiredBadge})`);
