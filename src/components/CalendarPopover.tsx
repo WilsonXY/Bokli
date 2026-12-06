@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { acquireDocumentScrollLock } from "@/lib/use-modal-focus-trap";
+import { useSheetDates } from "@/lib/sheet-dates";
 
 interface CalendarPopoverProps {
   date: string; // YYYY-MM-DD
@@ -42,6 +43,8 @@ export function CalendarPopover({
     initialMonth !== undefined ? initialMonth - 1 : 8,
   );
   const [activeDay, setActiveDay] = useState<number>(initialDay || 1);
+  const savedDates = useSheetDates(`${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`, isOpen);
+  const savedHintId = useId();
 
   useEffect(() => {
     if (isOpen) {
@@ -340,6 +343,7 @@ export function CalendarPopover({
           aria-modal="true"
           aria-label={t.datePickerLabel}
         >
+          <span id={savedHintId} hidden>{t.calendarSavedSheet}</span>
           {/* Portrait mobile sheet header with explicit 48px Close control (merged into month row on short landscape <=500px tall) */}
           <div className="sm:hidden [@media(max-height:500px)]:hidden shrink-0 flex items-center justify-between pl-2.5 pr-1 pb-2 mb-1.5 border-b border-surface-border/70">
             <span className="text-sm font-bold text-ink-primary">
@@ -447,6 +451,7 @@ export function CalendarPopover({
               const isToday = cellDate === todayKl;
               const isFuture = cellDate > todayKl;
               const isTabStop = !isFuture && day === effectiveTabDay;
+              const isSaved = savedDates?.has(cellDate) ?? false;
 
               return (
                 <button
@@ -470,7 +475,8 @@ export function CalendarPopover({
                   }}
                   onKeyDown={(e) => handleDayKeyDown(e, i)}
                   aria-label={cellDate}
-                  className={`h-12 [@media(max-height:500px)]:h-11 w-full rounded-xl text-sm font-medium num-tabular flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
+                  aria-describedby={isSaved ? savedHintId : undefined}
+                  className={`relative h-12 [@media(max-height:500px)]:h-11 w-full rounded-xl text-sm font-medium num-tabular flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
                     isSelected
                       ? "bg-brand-cta text-brand-cta-ink font-bold shadow-card"
                       : isFuture
@@ -481,6 +487,15 @@ export function CalendarPopover({
                   }`}
                 >
                   {day}
+                  {isSaved && (
+                    <span
+                      aria-hidden="true"
+                      data-saved-dot
+                      className={`absolute left-1/2 -translate-x-1/2 bottom-1.5 [@media(max-height:500px)]:bottom-1 w-1.5 h-1.5 rounded-full ${
+                        isSelected ? "bg-brand-cta-ink" : "bg-brand-broccoli"
+                      }`}
+                    />
+                  )}
                 </button>
               );
             })}

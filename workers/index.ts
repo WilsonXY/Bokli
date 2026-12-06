@@ -1,7 +1,7 @@
 import type { ExecutionContext, ScheduledController } from "@cloudflare/workers-types";
 import { ApiError, validateConfig, verifyAccess, lookupIdentity, type WorkerEnv } from "./auth";
 import { createD1Adapter } from "./d1";
-import { readDailySheet, readMonthPage, readHistory } from "./reads";
+import { readDailySheet, readMonthPage, readHistory, readSheetDates } from "./reads";
 import { MoneyRangeError } from "../src/lib/money";
 import { CLOUD_API_PREFIX, cloudOperations, type ApiErrorCode } from "../src/lib/cloud-contract";
 import { DrizzleQueryError } from "drizzle-orm";
@@ -30,7 +30,7 @@ const worker = {
       if (claims.common_name !== undefined || url.pathname === "/api/health") throw new ApiError(403,"forbidden");
       const identity = await lookupIdentity(claims,env,allowedEmails);
       const page = url.pathname.slice(CLOUD_API_PREFIX.length+1);
-      if (url.pathname !== `${CLOUD_API_PREFIX}/${page}` || !["identity","sheets","dashboard","expenses","close","history","close/reopen","operations/status"].includes(page)) throw new ApiError(404,"notFound");
+      if (url.pathname !== `${CLOUD_API_PREFIX}/${page}` || !["identity","sheets","dashboard","expenses","close","history","sheet-dates","close/reopen","operations/status"].includes(page)) throw new ApiError(404,"notFound");
       const expectedActor = request.headers.get("X-Bokli-Actor-Id");
       if (expectedActor !== null && expectedActor !== String(identity.id)) throw new ApiError(403,"identityChanged");
       if (request.method !== "GET") {
@@ -54,6 +54,7 @@ const worker = {
       if (page === "sheets") return json(await readDailySheet(db,url.searchParams.get("date")??undefined));
       if (page === "dashboard" || page === "expenses" || page === "close") return json(await readMonthPage(db,page,identity,url.searchParams.get("month")??undefined));
       if (page === "history") return json(await readHistory(db));
+      if (page === "sheet-dates") return json(await readSheetDates(db,url.searchParams.get("month")??""));
       throw new ApiError(404,"notFound");
     } catch (error) {
       // The supported adapter preserves D1's integer-overflow error as the query cause.

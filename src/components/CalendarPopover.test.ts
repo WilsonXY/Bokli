@@ -1,4 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
+import { loadSheetDates } from "@/lib/sheet-dates";
+
+vi.mock("@/lib/cloud-client", () => ({
+  cloudRead: async (_page: string, query: string) =>
+    query === "?month=2026-05" ? { month: "2026-05", dates: ["2026-05-03", "2026-05-15", "2026-05-20"] } : Promise.reject(new Error("offline")),
+}));
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 import { CalendarPopover } from "./CalendarPopover";
@@ -159,6 +165,40 @@ describe("CalendarPopover", () => {
       const futureButton = dayButtons.find((btn) => btn.props["aria-label"] === "2026-05-25");
       expect(futureButton).toBeDefined();
       expect(futureButton?.props.disabled).toBe(true);
+    });
+  });
+
+  describe("saved Daily Sheet dots", () => {
+    const render = (date: string) =>
+      ReactDOMServer.renderToStaticMarkup(
+        React.createElement(CalendarPopover, { date, todayKl: "2026-05-20", isOpen: true, onClose: vi.fn(), onSelectDate: vi.fn() }),
+      );
+    const button = (html: string, day: string) => html.match(new RegExp(`<button[^>]*aria-label="${day}"[^>]*>.*?</button>`))?.[0] ?? "";
+
+    it("marks each saved date with a dot and a screen-reader description, and no other date", async () => {
+      await loadSheetDates("2026-05");
+      const html = render("2026-05-15");
+      const hintId = html.match(/<span id="([^"]+)" hidden="">已录入<\/span>/)?.[1];
+      expect(hintId).toBeDefined();
+      for (const day of ["2026-05-03", "2026-05-15", "2026-05-20"]) {
+        expect(button(html, day), day).toContain(`aria-describedby="${hintId}"`);
+        expect(button(html, day), day).toMatch(/<span aria-hidden="true" data-saved-dot="true"/);
+      }
+      expect(html.match(/data-saved-dot/g)).toHaveLength(3);
+      expect(button(html, "2026-05-04")).not.toContain("aria-describedby");
+      // The dot is laid over the cell: same cell box, selected/today styling untouched.
+      expect(button(html, "2026-05-15")).toContain("bg-brand-cta text-brand-cta-ink");
+      expect(button(html, "2026-05-15")).toContain("bg-brand-cta-ink"); // white dot on the green selected day
+      expect(button(html, "2026-05-20")).toContain("border border-brand-broccoli");
+      expect(button(html, "2026-05-03")).toMatch(/class="relative h-12 [^"]*".*absolute/);
+    });
+
+    it("shows no dots, and no error, when the month could not be read", async () => {
+      await loadSheetDates("2026-04");
+      const html = render("2026-04-15");
+      expect(html).not.toContain("data-saved-dot");
+      expect(html).not.toContain("aria-describedby");
+      expect(html).toContain("2026年 4月");
     });
   });
 });

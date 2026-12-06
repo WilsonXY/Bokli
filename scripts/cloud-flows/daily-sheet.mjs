@@ -1,6 +1,7 @@
 import { setLanguage } from "./settings-helpers.mjs";
 // Daily Sheet on the cloud build: add, edit, delete; each save is checked against
-// what the Worker stored, and the form after a reload.
+// what the Worker stored, and the form after a reload. The date picker's saved
+// dot appears after the first save and goes after the delete.
 const expectValue = async (input, value) => {
   for (let i = 0; i < 50 && (await input.inputValue()) !== value; i++) await new Promise((r) => setTimeout(r, 100));
   if ((await input.inputValue()) !== value) throw new Error(`expected ${value}, got ${await input.inputValue()}`);
@@ -32,6 +33,19 @@ const expectRows = async (page, want) => {
   }
   throw new Error(`rows ${got}, want ${want}`);
 };
+// Opens the date picker and returns today's day button in it.
+async function openCalendar(page) {
+  await page.getByTitle("Pick a date").click();
+  return page.getByRole("dialog", { name: "Pick a date" }).locator('button[aria-current="date"]');
+}
+// Today's button in the open date picker has the saved dot, and screen readers hear "Saved".
+async function expectSavedDot(page, today, saved) {
+  if (saved) await today.locator("[data-saved-dot]").waitFor({ state: "attached" });
+  const heard = await today.evaluate((b) => document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent ?? "");
+  const dots = await today.locator("[data-saved-dot]").count();
+  if (heard !== (saved ? "Saved" : "") || dots !== (saved ? 1 : 0)) throw new Error(`today: dots ${dots}, heard "${heard}", want saved=${saved}`);
+}
+const sheetDatesRead = (page) => page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheet-dates?month="));
 async function save(page) {
   await page.getByRole("button", { name: "Save Sheet" }).click();
   await page.getByRole("button", { name: "Confirm & Save" }).click();
@@ -41,6 +55,12 @@ async function save(page) {
 export default async function flow({ page, shot }) {
   await setLanguage(page, "en");
   await page.goto("/");
+  // Nothing saved yet: today has no dot in the date picker.
+  const firstRead = sheetDatesRead(page);
+  let today = await openCalendar(page);
+  await firstRead;
+  await expectSavedDot(page, today, false);
+  await page.keyboard.press("Escape");
   await page.locator("#cash-input").fill("450.00");
   await page.locator("#tng-input").fill("120.50");
   await page.getByRole("button", { name: "Add Cost Line" }).click();
@@ -49,6 +69,19 @@ export default async function flow({ page, shot }) {
   await save(page);
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await shot("added");
+  // The save refreshed this month's saved dates: today now has a dot, without a reload.
+  today = await openCalendar(page);
+  await expectSavedDot(page, today, true);
+  await page.waitForTimeout(800);
+  await shot("calendar-saved-dot");
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width < 640) {
+    await page.setViewportSize({ width: 320, height: viewport.height });
+    await page.waitForTimeout(800);
+    await shot("calendar-saved-dot-320");
+    await page.setViewportSize(viewport);
+  }
+  await page.keyboard.press("Escape");
 
   await page.reload();
   await expectValue(page.locator("#cash-input"), "450");
@@ -98,9 +131,17 @@ export default async function flow({ page, shot }) {
 
   await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
   await shot("delete-confirm");
+  const afterDelete = sheetDatesRead(page);
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.getByText("Daily Sheet deleted").filter({ visible: true }).first().waitFor();
   await expectStored(page, "none");
+  // The delete refreshed the month too: the dot is gone.
+  await afterDelete;
+  today = await openCalendar(page);
+  await expectSavedDot(page, today, false);
+  await page.waitForTimeout(800);
+  await shot("calendar-dot-gone");
+  await page.keyboard.press("Escape");
   await page.reload();
   await expectValue(page.locator("#cash-input"), "");
   if (await page.getByRole("button", { name: "Delete Daily Sheet" }).count()) throw new Error("sheet still there");

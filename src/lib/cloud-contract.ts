@@ -29,6 +29,8 @@ export interface CloudReads {
   expenses: { activeMonth: string; availableMonths: string[]; monthOptions: MonthOption[]; expenses: OperatingExpense[]; summary: Wire<MonthPreview>; isClosed: boolean };
   close: { activeMonth: string; availableMonths: string[]; monthOptions: MonthOption[]; financials: Wire<MonthPreview>; closeRecord: Wire<MonthCloseWithReconciliation> | null; hasSheetsInMonth: boolean; userRole: UserRole };
   history: Wire<MonthCloseHistoryItem>[];
+  /** Dates (YYYY-MM-DD) in `month` that have a saved Daily Sheet. */
+  "sheet-dates": { month: string; dates: string[] };
 }
 export interface CloudFailure { code: string }
 /** Every error code the Worker can answer with. i18n.tsx must say how each one is shown. */

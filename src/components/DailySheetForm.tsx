@@ -8,6 +8,7 @@ import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
 import { useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { CalendarPopover } from "@/components/CalendarPopover";
+import { refreshSheetDates } from "@/lib/sheet-dates";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import {
   COST_CATEGORY_TOKENS,
@@ -597,6 +598,7 @@ export function DailySheetForm({
         }
         showSuccessMessage(t.saveSuccess);
       }
+      void refreshSheetDates(savedDate.slice(0, 7));
       succeeded = true;
       startTransition(() => {
         refresh();
@@ -647,6 +649,7 @@ export function DailySheetForm({
 
       // Moved to another date during the flight: the form holds that date now.
       dispatch({ type: "deleted", date: savedDate });
+      void refreshSheetDates(savedDate.slice(0, 7));
       if (dateRef.current === savedDate) {
         setExpandedIndex(null);
         setNoteErrorIndex(null);

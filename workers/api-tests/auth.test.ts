@@ -40,7 +40,7 @@ it("looks up the normalized signed email and ignores forged role headers",async(
   expect(await response.json()).toEqual({id:1,role:"Operator"});
 });
 
-const dataPaths=["identity","dashboard","sheets","expenses","close","history","close/reopen","operations"];
+const dataPaths=["identity","dashboard","sheets","expenses","close","history","sheet-dates","close/reopen","operations"];
 it("admits the mapped Admin only from the verified signed identity",async()=>{
   jwks([key]);
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{email:"admin@example.invalid",sub:"synthetic-admin"})}});
