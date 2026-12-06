@@ -28,7 +28,6 @@ function MonthPickerBar() {
   );
 }
 
-// Matches the month pages' header: 32px title over (phones) or beside the month picker.
 function HeaderBar() {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

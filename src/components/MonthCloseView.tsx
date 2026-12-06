@@ -1061,7 +1061,6 @@ export function MonthCloseView({
                         <MoneyValue sen={0n} />
                       </span>
                     ) : (
-                      // Short of the books in red, over them in blue (Katte, 6 Dec)
                       <span className={`font-bold text-base num-tabular ${varianceSen < 0n ? "text-finance-loss" : "text-status-open"}`}>
                         {varianceSen < 0n ? t.reconciliationShortBy : t.reconciliationOverBy}{" "}
                         <MoneyValue sen={varianceSen < 0n ? -varianceSen : varianceSen} />

@@ -639,7 +639,7 @@ export function DailySheetForm({
         refresh();
       });
     } finally {
-      void refreshSheetDates(savedDate.slice(0, 7));
+      void refreshSheetDates(savedDate.slice(0, 7)); // even after a refused delete: a conflict means another device changed the day
       mutationInFlightRef.current = null;
       setDeletingSheet(false);
     }
@@ -1562,7 +1562,7 @@ export function DailySheetForm({
             className="h-px w-full -mt-3 sm:-mt-5 pointer-events-none lg:hidden"
           />
 
-          {/* Quiet De-Escalated Destructive Action — Directly under Day Summary (cleanly below fold on 320x660 so it never peeks cut-off) */}
+          {/* Below the fold on a 320x660 screen, so it never peeks in cut off */}
           {sheetExists && (
             <div className="lg:col-span-5 lg:col-start-8 pt-6 lg:pt-1 pb-2 flex justify-center">
               <button

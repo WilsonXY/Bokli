@@ -61,7 +61,7 @@
   },
   "src/components/DailySheetForm.tsx": {
     "local/no-comments": {
-      "count": 44
+      "count": 45
     }
   },
   "src/components/DashboardView.tsx": {
@@ -76,12 +76,12 @@
   },
   "src/components/MonthCloseView.tsx": {
     "local/no-comments": {
-      "count": 32
+      "count": 31
     }
   },
   "src/components/Skeletons.tsx": {
     "local/no-comments": {
-      "count": 6
+      "count": 5
     }
   },
   "src/components/daily-sheet-draft.ts": {
