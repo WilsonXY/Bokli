@@ -286,8 +286,10 @@ export function ExpensesView({
       if (cancelled || addAttemptedRef.current) return;
       shown();
       if (saved.length > 0) {
+        // No auto-hide: this answers "did my last Save count?".
         clearSuccessTimer();
         setSuccessBanner(`${t.lastAddSaved} · ${saved.map(describe).join(", ")}`);
+        // The Save may have landed after this page's list was read.
         startTransition(() => {
           refresh();
         });

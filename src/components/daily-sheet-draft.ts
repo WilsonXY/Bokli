@@ -183,19 +183,22 @@ export function consolidateCostLinesForSave(lines: CostLineItem[]): {
   return { lines: result.lines, amountErrorIndex: zeroIdx === -1 ? null : zeroIdx };
 }
 
+// The category a new Cost Line row starts on.
+const NEW_COST_LINE_CATEGORY: CostCategory = "restock";
+
 function isUntouchedCostLinePlaceholder(line: CostLineItem): boolean {
   return (
     line.amountSen <= 0 &&
     (line.amountInput ?? "").trim() === "" &&
     (line.note ?? "").trim() === "" &&
-    line.category === "restock"
+    line.category === NEW_COST_LINE_CATEGORY
   );
 }
 
 export function createNewCostLine(
   costLines: CostLineItem[],
   newLineFactory?: () => CostLineItem
-): { lines: CostLineItem[]; expandedIndex: number; reopenedPartial?: boolean } {
+): { lines: CostLineItem[]; expandedIndex: number; reopenedPartial: boolean } {
   // (1) consolidate existing lines (kept unmerged if a merge would overflow)
   const consolidated = tryConsolidateCostLines(costLines).lines;
   // (2) drop only an untouched empty row; a partly entered one (category, note
@@ -210,7 +213,7 @@ export function createNewCostLine(
     ? newLineFactory()
     : {
         clientId: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        category: "restock",
+        category: NEW_COST_LINE_CATEGORY,
         amountSen: 0,
         amountInput: "",
         note: "",
@@ -489,6 +492,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
         : { ...newDraft(event.date, event.snapshot), touchedDuringSave: draft.touchedDuringSave };
     case "reverted":
       // Back on the saved figures: nothing typed is left for a refresh to keep.
+      // touchedDuringSave is left alone: Discard is disabled while a save is in flight.
       return { ...draft, ...draft.baseline, touched: false };
   }
 }
