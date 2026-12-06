@@ -1,20 +1,30 @@
-import { describe, it, expect, vi } from "vitest";
-import { loadSheetDates } from "@/lib/sheet-dates";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import type ReactType from "react";
 
 vi.mock("@/lib/cloud-client", () => ({
   cloudRead: async (_page: string, query: string) =>
     query === "?month=2026-05" ? { month: "2026-05", dates: ["2026-05-03", "2026-05-15", "2026-05-20"] } : Promise.reject(new Error("offline")),
 }));
-import React from "react";
-import ReactDOMServer from "react-dom/server";
-import { CalendarPopover } from "./CalendarPopover";
+// Fresh modules per test: the saved-dates cache lives for a page load, so one
+// test's dots never reach another.
+let React: typeof ReactType;
+let ReactDOMServer: typeof import("react-dom/server");
+let CalendarPopover: typeof import("./CalendarPopover").CalendarPopover;
+let loadSheetDates: typeof import("@/lib/sheet-dates").loadSheetDates;
+beforeEach(async () => {
+  vi.resetModules();
+  React = (await import("react")).default;
+  ReactDOMServer = (await import("react-dom/server")).default;
+  ({ CalendarPopover } = await import("./CalendarPopover"));
+  ({ loadSheetDates } = await import("@/lib/sheet-dates"));
+});
 
 // Helper to find React elements matching a predicate in a rendered VDOM tree
 function findReactElements(
   node: any,
-  predicate: (elem: React.ReactElement<any>) => boolean,
-): React.ReactElement<any>[] {
-  const matches: React.ReactElement<any>[] = [];
+  predicate: (elem: ReactType.ReactElement<any>) => boolean,
+): ReactType.ReactElement<any>[] {
+  const matches: ReactType.ReactElement<any>[] = [];
   function traverse(current: any) {
     if (!current) return;
     if (React.isValidElement(current)) {

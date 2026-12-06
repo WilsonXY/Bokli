@@ -145,6 +145,6 @@ export async function readHistory(db: Db): Promise<CloudReads["history"]> {
 /** Dates in `month` that have a saved Daily Sheet (RM 0 and no Cost Lines still counts). */
 export async function readSheetDates(db: Db, month: string): Promise<CloudReads["sheet-dates"]> {
   if (!isValidMonthStr(month)) throw new ApiError(400,"invalidQuery");
-  const rows = await db.all<{date:string}>(sql`SELECT date FROM daily_sheets WHERE date LIKE (${month} || '-%') ORDER BY date`);
+  const rows = await db.all<{date:string}>(sql`SELECT date FROM daily_sheets WHERE date BETWEEN ${`${month}-01`} AND ${`${month}-31`} ORDER BY date`);
   return {month,dates:rows.map(r=>r.date)};
 }

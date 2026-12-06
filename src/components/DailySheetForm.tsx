@@ -598,7 +598,6 @@ export function DailySheetForm({
         }
         showSuccessMessage(t.saveSuccess);
       }
-      void refreshSheetDates(savedDate.slice(0, 7));
       succeeded = true;
       startTransition(() => {
         refresh();
@@ -606,6 +605,8 @@ export function DailySheetForm({
     } catch (err) { // save() never throws; this is a local failure after the reply
       showSaveError(translateApiError(apiErrorPayloadFrom(err), t));
     } finally {
+      // Even a refused or unknown outcome may have changed the day (stored before the reply was lost).
+      void refreshSheetDates(savedDate.slice(0, 7));
       dispatch({ type: "saveEnded" });
       mutationInFlightRef.current = null;
       setSaving(false);
@@ -649,7 +650,6 @@ export function DailySheetForm({
 
       // Moved to another date during the flight: the form holds that date now.
       dispatch({ type: "deleted", date: savedDate });
-      void refreshSheetDates(savedDate.slice(0, 7));
       if (dateRef.current === savedDate) {
         setExpandedIndex(null);
         setNoteErrorIndex(null);
@@ -662,6 +662,7 @@ export function DailySheetForm({
         refresh();
       });
     } finally {
+      void refreshSheetDates(savedDate.slice(0, 7)); // a conflict means another device changed the day
       mutationInFlightRef.current = null;
       setDeletingSheet(false);
     }

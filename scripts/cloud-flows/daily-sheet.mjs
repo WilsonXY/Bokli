@@ -46,6 +46,12 @@ async function expectSavedDot(page, today, saved) {
   if (heard !== (saved ? "Saved" : "") || dots !== (saved ? 1 : 0)) throw new Error(`today: dots ${dots}, heard "${heard}", want saved=${saved}`);
 }
 const sheetDatesRead = (page) => page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheet-dates?month="));
+// The Worker's saved dates in that read must agree with the dot.
+async function expectRead(response, today, saved) {
+  const { dates } = await (await response).json();
+  const date = await today.getAttribute("data-calendar-day");
+  if (dates.includes(date) !== saved) throw new Error(`sheet-dates ${JSON.stringify(dates)}, want ${date} saved=${saved}`);
+}
 async function save(page) {
   await page.getByRole("button", { name: "Save Sheet" }).click();
   await page.getByRole("button", { name: "Confirm & Save" }).click();
@@ -58,7 +64,7 @@ export default async function flow({ page, shot }) {
   // Nothing saved yet: today has no dot in the date picker.
   const firstRead = sheetDatesRead(page);
   let today = await openCalendar(page);
-  await firstRead;
+  await expectRead(firstRead, today, false);
   await expectSavedDot(page, today, false);
   await page.keyboard.press("Escape");
   await page.locator("#cash-input").fill("450.00");
@@ -135,9 +141,9 @@ export default async function flow({ page, shot }) {
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await page.getByText("Daily Sheet deleted").filter({ visible: true }).first().waitFor();
   await expectStored(page, "none");
-  // The delete refreshed the month too: the dot is gone.
-  await afterDelete;
+  // The delete read the month again: the Worker no longer lists today, and the dot is gone.
   today = await openCalendar(page);
+  await expectRead(afterDelete, today, false);
   await expectSavedDot(page, today, false);
   await page.waitForTimeout(800);
   await shot("calendar-dot-gone");
