@@ -92,7 +92,7 @@ Checks or restores the Worker route that serves `bokli.ktte.me`. The laptop was 
 bash scripts/cloud-route.sh status|on   # on: adds bokli.ktte.me/* -> Worker "bokli" if missing
 ```
 
-It reads the token and account from `~/.config/bokli/` unless `CLOUDFLARE_API_TOKEN` is set (the
+It reads the token from `~/.config/bokli/cloudflare-staging.token` unless `CLOUDFLARE_API_TOKEN` is set (the
 GitHub deploy job passes its own).
 
 ## dev-preview.sh
