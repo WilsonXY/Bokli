@@ -34,7 +34,7 @@ export default async function flow({ page, shot }) {
   await (await draft(page, "Other", "7")).click();
   await page.locator("#expense-note-error").waitFor();
   await expectStored(page, "");
-  await page.locator("form").getByPlaceholder("Please specify description (Required)").fill("tape");
+  await page.locator("form").getByPlaceholder("Describe this cost (required)").fill("tape");
   await page.locator("form").getByRole("button", { name: "Add Operating Expense" }).click();
   await added(page);
   await expectStored(page, "other:700:tape");

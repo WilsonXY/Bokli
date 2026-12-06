@@ -31,12 +31,9 @@ const expectRows = async (page, want) => {
   }
   throw new Error(`rows ${got}, want ${want}`);
 };
-async function confirmSave(page) {
+async function save(page) {
   await page.getByRole("button", { name: "Save Sheet" }).click();
   await page.getByRole("button", { name: "Confirm & Save" }).click();
-}
-async function save(page) {
-  await confirmSave(page);
   await page.getByText("Daily Sheet saved successfully").filter({ visible: true }).first().waitFor();
 }
 
@@ -62,11 +59,13 @@ export default async function flow({ page, shot }) {
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
   await page.locator('input[inputmode="decimal"]').last().fill("12.50");
-  await confirmSave(page);
-  await page.getByRole("alert").filter({ hasText: "Note is required when category is 'Other'" }).waitFor();
+  // Save stops at the empty note, before the confirm dialog opens.
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await page.getByText("Note is required when category is 'Other'").filter({ visible: true }).first().waitFor();
+  if (await page.getByRole("button", { name: "Confirm & Save" }).count()) throw new Error("confirm dialog opened without the note");
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await shot("other-needs-note");
-  await page.getByPlaceholder("Please specify description (Required)").fill("ice");
+  await page.getByPlaceholder("Describe this cost (required)").fill("ice");
   await save(page);
   await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:8000:");
   await page.reload();
