@@ -41,8 +41,10 @@ function HeaderBar() {
 /**
  * Matches DailySheetForm box for box: the same root spacing, a 36px title row
  * over a 54px date toolbar (58px from 640 to 1023px; 59.2px on phones, which
- * show everything 10% bigger), then Revenue + Daily Costs (empty day) and the
- * Save card (phone heights measured at 390px), with the same 1px sticky sentinel below
+ * show everything 10% bigger), then the result card (below lg), Revenue and
+ * Daily Costs (empty day), each a heading over a card, and the Save card
+ * (phone heights measured at 390px; the 134.5px tablet result card is worked
+ * out, not measured), with the same 1px sticky sentinel below
  * on phones. scripts/cloud-flows/skeletons.mjs checks it at 390px and 1280px
  * only, so check the 640-1023px band by hand after changing the date bar.
  */
@@ -60,26 +62,19 @@ export function DailySheetSkeleton() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-4 sm:gap-5 items-start">
         <div className="lg:col-span-7 lg:row-span-2 space-y-4 sm:space-y-5">
-          <div className={`${card} h-[153.8px] sm:h-[182px] space-y-4 overflow-hidden`}>
-            <div className="flex items-center justify-between">
-              <div className={`${bar} h-5 w-24`} />
-              <div className={`${bar} h-5 w-28`} />
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:gap-4">
-              <div className={`${bar} h-12 sm:h-14 rounded-xl`} />
-              <div className={`${bar} h-12 sm:h-14 rounded-xl`} />
-            </div>
+          {/* Result card (phones and tablets), then Revenue and Daily Costs: a heading row over each card */}
+          <div className={`${card} lg:hidden h-[127.9px] sm:h-[134.5px]`} />
+          <div className="lg:!mt-0">
+            <div className={`${bar} h-5 w-24 mb-2`} />
+            <div className={`${card} h-[152.6px] sm:h-[147px] overflow-hidden`} />
           </div>
-          <div className={`${card} h-[182.6px] sm:h-[179px] space-y-4 overflow-hidden`}>
-            <div className="flex items-center justify-between">
-              <div className={`${bar} h-5 w-24`} />
-              <div className={`${bar} h-5 w-16`} />
-            </div>
-            <div className={`${bar} h-12 rounded-xl`} />
+          <div>
+            <div className={`${bar} h-5 w-24 mb-2`} />
+            <div className={`${card} h-[128.8px] sm:h-[122px] overflow-hidden`} />
           </div>
         </div>
 
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-5 pb-1.5 sm:pb-3 lg:pb-0">
           <div className={`${card} h-[78.6px] lg:h-[256px] overflow-hidden space-y-4`}>
             <div className={`${bar} h-5 w-28`} />
             <div className={`${bar} hidden lg:block h-10 w-40`} />

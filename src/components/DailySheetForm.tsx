@@ -345,8 +345,7 @@ export function DailySheetForm({
       if (!sentinel) return;
       const nav = document.querySelector<HTMLElement>('[data-bottom-nav="true"]');
       const navHeight = nav ? nav.getBoundingClientRect().height : 64;
-      const dockGap = window.innerWidth >= 640 ? 12 : 6;
-      setIsDockStuck(sentinel.getBoundingClientRect().top > window.innerHeight - navHeight - dockGap + 2);
+      setIsDockStuck(sentinel.getBoundingClientRect().top > window.innerHeight - navHeight + 2);
     };
     updateDockStuck();
     window.addEventListener("scroll", updateDockStuck, { passive: true });
@@ -1001,141 +1000,153 @@ export function DailySheetForm({
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-4 sm:gap-5 items-start">
         {/* Left Column: Revenue Entry & Daily Costs */}
         <div className="lg:col-span-7 lg:row-span-2 space-y-4 sm:space-y-5">
-          {/* Section 1: Revenue Entry Card (uniform px-3.5 mobile edge; compact vertical rhythm for 320x660 first-paint clearance) */}
-          <section aria-label={t.revenueTitle} className="bg-surface border border-surface-border rounded-2xl px-4 py-3.5 sm:p-6 shadow-card space-y-3 sm:space-y-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 className="text-base font-bold text-ink-primary whitespace-nowrap">
-                {t.revenueTitle}
-              </h2>
-              <span className="text-xs sm:text-sm font-medium text-ink-muted num-tabular whitespace-nowrap">
-                {t.totalRevenue}{lang === "zh" ? "：" : ": "}
+          {/* Day result first, big (phones and tablets; the desktop sidebar shows the same sum) */}
+          <section
+            aria-label={t.grossProfit}
+            data-testid="day-result"
+            className={`lg:hidden rounded-2xl border shadow-card px-4 pt-3.5 pb-4 sm:px-6 sm:py-5 ${
+              isNeutralZeroPreview
+                ? "bg-surface border-surface-border"
+                : grossProfitSen !== null && grossProfitSen < 0n
+                ? "bg-gradient-to-br from-finance-loss-light to-surface border-finance-loss-border"
+                : "bg-gradient-to-br from-finance-profit-light to-surface border-finance-profit-border"
+            }`}
+          >
+            <div className="text-xs sm:text-sm font-semibold text-ink-muted">{t.grossProfit}</div>
+            <div
+              className={`${amountSizeClass(
+                grossProfitSen !== null ? formatDisplayMyr(grossProfitSen) : "—",
+                "text-[1.75rem]",
+                "text-[2.125rem]"
+              )} font-bold leading-tight tracking-tight mt-0.5 mb-2 ${
+                isNeutralZeroPreview
+                  ? "text-ink-muted"
+                  : grossProfitSen !== null && grossProfitSen >= 0n
+                  ? "text-finance-profit"
+                  : "text-finance-loss"
+              }`}
+            >
+              {grossProfitSen !== null ? <MoneyValue sen={grossProfitSen} variant="metric" /> : "—"}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-ink-secondary num-tabular">
+              <span>
+                {t.revenueShort}{" "}
                 <span className="font-bold text-ink-primary">
                   {totalRevenueSen !== null ? <MoneyValue sen={totalRevenueSen} /> : "—"}
                 </span>
               </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              {/* Cash Revenue Input */}
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
-                  <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg bg-channel-cash-light text-channel-cash flex items-center justify-center shrink-0">
-                    <CashIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  </span>
-                  <label htmlFor="cash-input" className="text-xs sm:text-sm font-semibold text-ink-primary truncate">
-                    {t.cashRevenue}
-                  </label>
-                </div>
-
-                <div className="relative flex items-center">
-                  <span className="absolute left-2.5 sm:left-3.5 text-xs sm:text-sm font-bold text-channel-cash select-none">
-                    RM
-                  </span>
-                  <input
-                    ref={cashInputRef}
-                    id="cash-input"
-                    type="text"
-                    inputMode="decimal"
-                    disabled={isClosed || saving}
-                    value={cashInput}
-                    aria-invalid={cashError || undefined}
-                    aria-describedby={cashError ? "cash-input-error" : undefined}
-                    onChange={(e) => {
-                      const sanitized = sanitizeMoneyInput(e.target.value);
-                      if (sanitized !== null) {
-                        dispatch({ type: "edited", field: "cash", value: sanitized });
-                        if (errorMessage) setErrorMessage(null);
-                        if (successMessage) dismissSuccessMessage();
-                      }
-                    }}
-                    placeholder="0.00"
-                    className={`w-full h-12 sm:h-14 pl-9 sm:pl-11 pr-2.5 sm:pr-3.5 scroll-mb-40 rounded-xl bg-surface-input border ${
-                      cashError ? "border-finance-loss" : "border-surface-border"
-                    } text-base sm:text-xl font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
-                      cashError
-                        ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
-                        : "focus:border-channel-cash focus-visible:ring-channel-cash/30"
-                    } focus-visible:ring-2 disabled:opacity-60 transition-colors`}
-                  />
-                </div>
-                {cashError && (
-                  <div
-                    id="cash-input-error"
-                    role="alert"
-                    className="mt-1.5 py-1.5 px-3 rounded-lg bg-finance-loss-light border border-finance-loss-border text-xs text-finance-loss font-medium"
-                  >
-                    <span>{t.invalidAmount}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* TnG Revenue Input */}
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
-                  <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg bg-channel-tng-light text-channel-tng flex items-center justify-center shrink-0">
-                    <TngIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  </span>
-                  <label htmlFor="tng-input" className="text-xs sm:text-sm font-semibold text-ink-primary truncate">
-                    {t.tngRevenue}
-                  </label>
-                </div>
-
-                <div className="relative flex items-center">
-                  <span className="absolute left-2.5 sm:left-3.5 text-xs sm:text-sm font-bold text-channel-tng select-none">
-                    RM
-                  </span>
-                  <input
-                    id="tng-input"
-                    type="text"
-                    inputMode="decimal"
-                    disabled={isClosed || saving}
-                    value={tngInput}
-                    aria-invalid={tngError || undefined}
-                    aria-describedby={tngError ? "tng-input-error" : undefined}
-                    onChange={(e) => {
-                      const sanitized = sanitizeMoneyInput(e.target.value);
-                      if (sanitized !== null) {
-                        dispatch({ type: "edited", field: "tng", value: sanitized });
-                        if (errorMessage) setErrorMessage(null);
-                        if (successMessage) dismissSuccessMessage();
-                      }
-                    }}
-                    placeholder="0.00"
-                    className={`w-full h-12 sm:h-14 pl-9 sm:pl-11 pr-2.5 sm:pr-3.5 scroll-mb-40 rounded-xl bg-surface-input border ${
-                      tngError ? "border-finance-loss" : "border-surface-border"
-                    } text-base sm:text-xl font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
-                      tngError
-                        ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
-                        : "focus:border-channel-tng focus-visible:ring-channel-tng/30"
-                    } focus-visible:ring-2 disabled:opacity-60 transition-colors`}
-                  />
-                </div>
-                {tngError && (
-                  <div
-                    id="tng-input-error"
-                    role="alert"
-                    className="mt-1.5 py-1.5 px-3 rounded-lg bg-finance-loss-light border border-finance-loss-border text-xs text-finance-loss font-medium"
-                  >
-                    <span>{t.invalidAmount}</span>
-                  </div>
-                )}
-              </div>
+              <span className="text-ink-muted" aria-hidden="true">−</span>
+              <span>
+                {t.costsShort}{" "}
+                <span className="font-bold text-ink-primary"><MoneyValue sen={totalCostSen} /></span>
+              </span>
             </div>
           </section>
 
-          {/* Section 2: Daily Costs Card (matches Operating Expenses card: title + total in header, full-width 48px Add button in footer) */}
-          <section aria-label={t.costsTitle} className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
-            <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-surface-border flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <h2 className="text-base font-bold text-ink-primary whitespace-nowrap">
-                  {t.costsTitle}
-                </h2>
-                <span className="sr-only">{t.costCategory}</span>
-              </div>
-              <span className="text-sm font-bold text-ink-secondary num-tabular whitespace-nowrap shrink-0">
+          {/* Section 1: Revenue, one row per channel: name left, amount box right (grouped list) */}
+          {/* lg:!mt-0: the hidden result card above still counts for space-y */}
+          <section aria-label={t.revenueTitle} className="lg:!mt-0">
+            <div className="flex items-baseline justify-between gap-3 px-1.5 mb-2">
+              <h2 className="text-sm font-bold text-ink-secondary whitespace-nowrap">
+                {t.revenueTitle}
+              </h2>
+              <span className="text-sm font-semibold text-ink-muted num-tabular whitespace-nowrap">
+                <span className="sr-only">{t.totalRevenue}{lang === "zh" ? "：" : ": "}</span>
+                {totalRevenueSen !== null ? <MoneyValue sen={totalRevenueSen} /> : "—"}
+              </span>
+            </div>
+
+            <div className="bg-surface border border-surface-border rounded-2xl shadow-card divide-y divide-surface-border">
+              {([
+                {
+                  id: "cash-input",
+                  label: t.cashRevenue,
+                  icon: <CashIcon className="w-4 h-4" />,
+                  chip: "bg-channel-cash-light text-channel-cash",
+                  prefix: "text-channel-cash",
+                  focus: "focus:border-channel-cash focus-visible:ring-channel-cash/30",
+                  value: cashInput,
+                  error: cashError,
+                  field: "cash" as const,
+                  inputRef: cashInputRef,
+                },
+                {
+                  id: "tng-input",
+                  label: t.tngRevenue,
+                  icon: <TngIcon className="w-4 h-4" />,
+                  chip: "bg-channel-tng-light text-channel-tng",
+                  prefix: "text-channel-tng",
+                  focus: "focus:border-channel-tng focus-visible:ring-channel-tng/30",
+                  value: tngInput,
+                  error: tngError,
+                  field: "tng" as const,
+                  inputRef: undefined,
+                },
+              ]).map((row) => (
+                <div key={row.id} className="px-4 py-2.5 sm:px-6 sm:py-3">
+                  <div className="flex items-center gap-3">
+                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${row.chip}`}>
+                      {row.icon}
+                    </span>
+                    <label htmlFor={row.id} className="flex-1 min-w-0 text-sm sm:text-base font-semibold text-ink-primary truncate">
+                      {row.label}
+                    </label>
+                    <div className="relative flex items-center w-[9.5rem] sm:w-56 shrink-0">
+                      <span className={`absolute left-3 text-xs sm:text-sm font-bold select-none ${row.prefix}`}>
+                        RM
+                      </span>
+                      <input
+                        ref={row.inputRef}
+                        id={row.id}
+                        type="text"
+                        inputMode="decimal"
+                        disabled={isClosed || saving}
+                        value={row.value}
+                        aria-invalid={row.error || undefined}
+                        aria-describedby={row.error ? `${row.id}-error` : undefined}
+                        onChange={(e) => {
+                          const sanitized = sanitizeMoneyInput(e.target.value);
+                          if (sanitized !== null) {
+                            dispatch({ type: "edited", field: row.field, value: sanitized });
+                            if (errorMessage) setErrorMessage(null);
+                            if (successMessage) dismissSuccessMessage();
+                          }
+                        }}
+                        placeholder="0.00"
+                        className={`w-full h-12 pl-10 pr-3 scroll-mb-40 rounded-xl bg-surface-input border text-right ${
+                          row.error ? "border-finance-loss" : "border-surface-border"
+                        } text-base sm:text-lg font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
+                          row.error ? "focus:border-finance-loss focus-visible:ring-finance-loss/40" : row.focus
+                        } focus-visible:ring-2 disabled:opacity-60 transition-colors`}
+                      />
+                    </div>
+                  </div>
+                  {row.error && (
+                    <div
+                      id={`${row.id}-error`}
+                      role="alert"
+                      className="mt-2 py-1.5 px-3 rounded-lg bg-finance-loss-light border border-finance-loss-border text-xs text-finance-loss font-medium"
+                    >
+                      <span>{t.invalidAmount}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Section 2: Daily Costs, grouped list: heading and total above the card, rows and the Add row inside */}
+          <section aria-label={t.costsTitle}>
+            <div className="flex items-baseline justify-between gap-3 px-1.5 mb-2">
+              <h2 className="text-sm font-bold text-ink-secondary whitespace-nowrap">
+                {t.costsTitle}
+              </h2>
+              <span className="sr-only">{t.costCategory}</span>
+              <span className="text-sm font-semibold text-ink-muted num-tabular whitespace-nowrap shrink-0">
                 <MoneyValue sen={totalCostSen} />
               </span>
             </div>
+            <div className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
 
             {/* Cost Lines List — Separate accessible expand & 48px delete targets, unified category icons */}
             {costLines.length > 0 ? (
@@ -1390,14 +1401,15 @@ export function DailySheetForm({
                 <span>{t.addCostLine}</span>
               </button>
             )}
+            </div>
           </section>
         </div>
 
-        {/* Floating Sticky Summary & Save Card on Mobile/Tablet (pure floating card, zero backdrop bar behind it), Sticky Sidebar Card on Desktop (lg+) */}
+        {/* Floating Summary & Save card on phones and tablets, over a page-coloured backdrop that runs down to the tab bar (so no page content shows cut off under the card); sticky sidebar card on desktop (lg+) */}
         <div
           data-testid="floating-save-card"
           data-stuck={isDockStuck ? "true" : "false"}
-          className="sticky bottom-[calc(var(--mobile-nav-height)+0.375rem)] sm:bottom-[calc(var(--mobile-nav-height)+0.75rem)] z-30 pointer-events-none lg:pointer-events-auto lg:top-8 lg:bottom-auto lg:col-span-5 lg:col-start-8 space-y-2.5"
+          className="sticky bottom-[var(--mobile-nav-height)] pb-1.5 sm:pb-3 lg:pb-0 z-30 pointer-events-none lg:pointer-events-auto lg:top-8 lg:bottom-auto lg:col-span-5 lg:col-start-8 space-y-2.5"
         >
             {errorMessage && (
               <div role="alert" className="pointer-events-auto py-2.5 px-4 rounded-xl bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-semibold flex items-start justify-between gap-2 shadow-card animate-slide-down">
@@ -1572,6 +1584,10 @@ export function DailySheetForm({
                 </div>
               </div>
             </div>
+            {/* Last, so space-y never shifts the card when it appears */}
+            {isDockStuck && (
+              <div aria-hidden="true" className="lg:hidden absolute -inset-x-4 sm:-inset-x-6 -top-4 bottom-0 -z-10 bg-gradient-to-b from-surface-canvas/0 via-surface-canvas via-[1rem] to-surface-canvas" />
+            )}
           </div>
 
           {/* 1px sentinel in normal flow right below the Save card so dock border/scrim renders only when actively stuck */}

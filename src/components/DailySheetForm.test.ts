@@ -1369,7 +1369,7 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     for (const savedSheet of [null, SAVED]) {
       const html = render({ savedSheet });
       expect(html).toContain('data-testid="floating-save-card"');
-      expect(html).toContain("sticky bottom-[calc(var(--mobile-nav-height)+0.375rem)]");
+      expect(html).toContain("sticky bottom-[var(--mobile-nav-height)] pb-1.5");
       expect(html).toContain("pointer-events-none lg:pointer-events-auto");
       expect(html).toContain("lg:top-8 lg:bottom-auto");
       expect(html).toContain("backdrop-blur-md");

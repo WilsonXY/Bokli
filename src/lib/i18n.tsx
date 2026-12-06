@@ -40,6 +40,8 @@ export const DICTIONARY = {
     cashRevenue: "现金收入",
     tngRevenue: "TnG 收入",
     totalRevenue: "营业总额",
+    revenueShort: "收入",
+    costsShort: "开销",
     // Daily Costs
     costsTitle: "日常开销",
     totalCosts: "日常开销",
@@ -292,6 +294,8 @@ export const DICTIONARY = {
     cashRevenue: "Cash Revenue",
     tngRevenue: "TnG Revenue",
     totalRevenue: "Total Revenue",
+    revenueShort: "Revenue",
+    costsShort: "Costs",
     // Daily Costs
     costsTitle: "Daily Costs",
     totalCosts: "Daily Costs",
