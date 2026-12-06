@@ -60,7 +60,9 @@
     --status-open: 7 89 133;              /* #075985 */
     --status-open-bg: 224 242 254;        /* #e0f2fe */
 
-    /* Dedicated Cost Category Palette (verified disjoint from Cash emerald, TnG cobalt, Profit green, Cost amber & Loss crimson) */
+    /* Dedicated Cost Category Palette (verified disjoint from Cash emerald, TnG cobalt, Profit green, Cost amber & Loss crimson).
+       Not tested: Restock's cyan (the most common category, also reused by icons) stays >= 25deg of hue
+       from Cash and TnG, and no category colour is violet or lavender. */
     --cat-restock: #0891b2;
     --cat-restock-soft: #ecfeff;
     --cat-gas: #db2777;
