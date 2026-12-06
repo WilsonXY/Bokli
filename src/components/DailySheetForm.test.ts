@@ -1365,6 +1365,29 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     expect(html.slice(wrapperStart, html.indexOf(">", wrapperStart) + 1)).toContain("pb-2");
   });
 
+  it("opens with the Day's result card (phones and tablets): profit, then revenue minus costs", () => {
+    const html = render({
+      savedSheet: SAVED,
+      initialCashSen: 85000,
+      initialTngSen: 37500,
+      initialCostLines: [{ id: 1, category: "restock", amountSen: 8000 }],
+    });
+    const start = html.indexOf('data-testid="day-result"');
+    expect(start).toBeGreaterThan(-1);
+    const card = html.slice(html.lastIndexOf("<section", start), html.indexOf("</section>", start));
+    expect(card).toContain("lg:hidden");
+    expect(card).toContain("from-finance-profit-light");
+    expect(card).toContain(t.revenueShort);
+    expect(card).toContain(t.costsShort);
+    expect(card.replace(/<[^>]+>/g, "")).toMatch(/1,145\.00/);
+    // It comes before the Revenue rows.
+    expect(start).toBeLessThan(html.indexOf('id="cash-input"'));
+  });
+
+  it("draws no backdrop behind the Save card until it floats", () => {
+    expect(render({ savedSheet: SAVED })).not.toContain("bg-surface-canvas before:absolute");
+  });
+
   it("summary card stays floating sticky above mobile bottom nav and sticky on desktop", () => {
     for (const savedSheet of [null, SAVED]) {
       const html = render({ savedSheet });

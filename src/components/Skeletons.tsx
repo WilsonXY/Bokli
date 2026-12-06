@@ -65,11 +65,11 @@ export function DailySheetSkeleton() {
           {/* Result card (phones and tablets), then Revenue and Daily Costs: a heading row over each card */}
           <div className={`${card} lg:hidden h-[calc(7.15625rem+2px)] sm:h-[134.5px]`} />
           <div className="lg:!mt-0">
-            <div className={`${bar} h-5 w-24 mb-2`} />
+            <div className={`${bar} h-5 w-24 mb-2 ml-1.5`} />
             <div className={`${card} h-[calc(8.5rem+3px)] sm:h-[147px] overflow-hidden`} />
           </div>
           <div>
-            <div className={`${bar} h-5 w-24 mb-2`} />
+            <div className={`${bar} h-5 w-24 mb-2 ml-1.5`} />
             <div className={`${card} h-[calc(4.25rem+54px)] sm:h-[122px] overflow-hidden`} />
           </div>
         </div>
