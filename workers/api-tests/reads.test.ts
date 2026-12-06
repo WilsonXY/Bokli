@@ -15,10 +15,11 @@ it("loads an absent Daily Sheet as null through the real Worker and D1",async()=
   expect(await response.json()).toEqual({date:"2026-01-02",todayKl:getTodayInKualaLumpur(),isClosed:false,data:null});
 });
 
-const cases = JSON.parse(env.TEST_READ_CASES) as import("./legacy-reference").ReferenceCase[];
+interface ReferenceCase {name:string;sql:string[];reads:{path:string;expected:unknown}[];referenceNow?:string}
+const cases = JSON.parse(env.TEST_READ_CASES) as ReferenceCase[];
 for (const fixture of cases) {
-  it(`matches current SQLite page consumers: ${fixture.name}`,async()=>{
-    // Anchor both real service implementations to the reference's captured clock, including midnight.
+  it(`matches the frozen SQLite reference: ${fixture.name}`,async()=>{
+    // Pin the clock to the one the reference was captured with: defaults depend on today's month.
     vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date(cases[0].referenceNow!));
     for (const statement of fixture.sql) await env.BOKLI_DB.prepare(statement).run();
     const jwt=await token(key);

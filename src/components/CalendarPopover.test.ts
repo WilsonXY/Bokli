@@ -58,7 +58,7 @@ describe("CalendarPopover", () => {
       expect(html).toContain('aria-modal="true"');
       expect(html).toContain('aria-label="选择日期"');
       expect(html).toContain("z-[45]");
-      expect(html).toContain("2026");
+      expect(html).toContain("2026年 5月");
       // Single Tab stop inside day grid via roving tabIndex
       const tabZeroDayButtons =
         html.match(/<button[^>]*tabindex="0"[^>]*aria-label="2026-05-\d{2}"/g) ?? [];

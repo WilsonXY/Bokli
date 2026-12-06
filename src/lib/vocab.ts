@@ -1,5 +1,5 @@
 /**
- * Single source of truth for the domain vocabularies (see CONTEXT.md).
+ * Single source of truth for the domain vocabularies (see GLOSSARY.md).
  * The DB CHECK constraints in src/db/schema.ts keep literal IN-lists so the
  * generated migration SQL never changes; src/lib/vocab.test.ts asserts they
  * stay in sync with these arrays.
@@ -26,7 +26,7 @@ export const OPERATING_EXPENSE_TYPES = [
 export type OperatingExpenseType = (typeof OPERATING_EXPENSE_TYPES)[number];
 
 /**
- * Checks whether a category is a valid Cost Category per CONTEXT.md.
+ * Checks whether a category is a valid Cost Category per GLOSSARY.md.
  */
 export function isValidCostCategory(category: unknown): category is CostCategory {
   return (

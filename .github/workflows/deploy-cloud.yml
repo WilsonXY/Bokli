@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # read this commit's CI run
 
 concurrency:
   group: deploy-cloud-production
@@ -33,6 +34,36 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && ${#TAG} -le 80 ]] || { echo "Tag must look like v2.0.0"; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: CI passed on this commit and the health login gets through Cloudflare Access
+        # Before any database step. The Client ID goes into the Worker's config, and a malformed one
+        # would make the Worker refuse every request, so it is checked here. The live Worker must
+        # answer the token with JSON (403 until this deploy sets the ID, then ok), not the login page.
+        # Either reply comes only after the Worker verified the login's signed assertion.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          [[ "$CF_ACCESS_CLIENT_ID" =~ ^[A-Za-z0-9_-]+\.access$ && -n "$CF_ACCESS_CLIENT_SECRET" ]] ||
+            { echo "::error::Set the CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET secrets (docs/runbook-cloud.md)"; exit 1; }
+          # A header file keeps the secret off curl's command line; it is gone before npm ci runs.
+          trap 'rm -f "$RUNNER_TEMP/access-headers"' EXIT
+          (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
+          reply=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
+          rm "$RUNNER_TEMP/access-headers"
+          jq -e '.status == "ok" or .code == "forbidden"' <<<"${reply% (HTTP *}" > /dev/null 2>&1 ||
+            { body=${reply% (HTTP *}; body=${body:0:300}; echo "::error::Cloudflare Access did not pass the health token to the Worker (docs/runbook-cloud.md). Reply${reply#"${reply% (HTTP *}"}: ${body//$'\n'/ }"; exit 1; }
+          # CI's latest run on main for this commit (a later scheduled or manual run counts) must have
+          # passed as a whole, with every job below in it.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&per_page=100" \
+            -q '.workflow_runs | (max_by([.run_started_at // .created_at, .id]) // {id: "-", status: "never run"}) | "\(.id) \(.status)\(if .conclusion then " \(.conclusion)" else "" end)"')
+          [ "${run#* }" = "completed success" ] || { echo "::error::CI's latest run on $GITHUB_SHA is '${run#* }' (run ${run%% *}). If it is still going, wait; if it failed, re-run it. Then re-run this deploy."; exit 1; }
+          run=${run%% *}
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          for c in check build deploy-scripts d1-foundation browser-flows; do
+            jq -e --arg c "$c" 'any(.jobs[]; .name == $c and .conclusion == "success")' "$RUNNER_TEMP/jobs.json" > /dev/null ||
+              { echo "::error::CI run $run on $GITHUB_SHA has no passed $c job."; exit 1; }
+          done
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
@@ -53,15 +84,20 @@ jobs:
             [ -f "drizzle/$m" ] || { echo "The database already has $m, which this commit lacks: tag a newer main commit, or roll back in the Cloudflare dashboard"; exit 1; }
           done
       - name: Database steps
+        id: db
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler d1 migrations apply BOKLI_DB --remote --env production --config workers/wrangler.json
       - name: Deploy
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --config workers/wrangler.json --env production --message "$TAG $GITHUB_SHA" --var "APP_VERSION:$TAG"
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+        run: >-
+          npx wrangler deploy --config workers/wrangler.json --env production --message "$TAG $GITHUB_SHA"
+          --var "APP_VERSION:$TAG" --var "ACCESS_HEALTH_SERVICE_ID:$CF_ACCESS_CLIENT_ID"
       - name: The new version is live and bokli.ktte.me points to it
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -69,4 +105,48 @@ jobs:
         run: |
           npx wrangler deployments status --config workers/wrangler.json --env production | tee /dev/stderr | grep -qF "$TAG $GITHUB_SHA"
           bash scripts/cloud-route.sh status | tee /dev/stderr | grep -q '^CLOUD:'
+      - name: bokli.ktte.me answers through the login with this version and its database
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/access-headers"' EXIT
+          (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CF_ACCESS_CLIENT_ID" "$CF_ACCESS_CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
+          for _ in $(seq 12); do
+            got=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" https://bokli.ktte.me/api/health) || true
+            [ "$(jq -r 'select(.status == "ok") | .version' <<<"${got% (HTTP *}" 2>/dev/null)" = "$TAG" ] && { echo "Live: $got"; exit 0; }
+            sleep 5
+          done
+          body=${got% (HTTP *}; body=${body:0:300}
+          echo "::error::/api/health did not answer ok with $TAG. Last answer${got#"${got% (HTTP *}"}: ${body//$'\n'/ }"; exit 1
 
+      - name: Discord message
+        # One embed per release, coloured by outcome, its title linking to this run (as Storagi's
+        # auto-deploy does). The webhook URL is a secret: it reaches curl as a config on a pipe, never
+        # on a command line. A failed post is a warning and never fails the deploy.
+        if: always()
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATUS: ${{ job.status }}
+          DB: ${{ steps.db.outcome }}
+          DEPLOYED: ${{ steps.deploy.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [[ $DISCORD_WEBHOOK_URL =~ ^https://discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$ ]] ||
+            { echo "::warning::No Discord message: DISCORD_WEBHOOK_URL is missing or not a Discord webhook URL (docs/runbook-cloud.md)"; exit 0; }
+          d="Commit ${GITHUB_SHA:0:7}"
+          if [ "$STATUS" = success ]; then c=3066993 t="✅ Bokli $TAG is live"
+          elif [ "$DEPLOYED" = success ]; then c=15158332 t="🚨 Bokli $TAG deployed but not verified"
+            d+=" ($STATUS). The new version was uploaded but a step after it did not pass: open the run, roll back in Cloudflare if needed."
+          elif [[ -n $DB && $DB != skipped ]]; then c=15105570 t="⚠️ Bokli $TAG: database steps may have run, deploy did not finish"
+            d+=" ($STATUS). Check which version Cloudflare serves, then open the run."
+          else c=15158332 t="❌ Bokli $TAG not deployed"
+            d+=" ($STATUS). Production unchanged."
+          fi
+          rc=0
+          code=$(jq -nc --arg t "$t" --arg d "$d" --arg u "$RUN_URL" --argjson c "$c" \
+            '{embeds: [{title: $t[:256], description: $d, url: $u, color: $c}]}' |
+            curl -q -s --max-time 15 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+              --data-binary @- -K <(printf 'url = "%s"\n' "$DISCORD_WEBHOOK_URL")) || rc=$?
+          [[ $rc == 0 && $code == 2?? ]] || echo "::warning::Discord message not sent (curl exit $rc, HTTP ${code:-none})"

@@ -1,19 +1,22 @@
 import { sql, type SQL } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
+import { monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
+import type { D1Database } from "@cloudflare/workers-types";
 import { ApiError, normalizeEmail, type CloudIdentity, type WorkerEnv } from "./auth";
 import { getTodayInKualaLumpur } from "../src/lib/datetime";
-import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
+import { isValidDateStr, isValidMonthStr, sumSen, subSen, evaluateReconciliation } from "../src/lib/money";
 import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES } from "../src/lib/vocab";
 import { groupCostLines, CostLineAmountOverflowError } from "../src/lib/cost-line-group";
 import { parseJsonBody, parsePositiveId } from "../src/lib/parse";
+import type { ApiErrorCode } from "../src/lib/cloud-contract";
 
 type Db = ReturnType<typeof createD1Adapter>;
 export type Operation = import("../src/lib/cloud-contract").CloudOperation;
 const MAX = Number.MAX_SAFE_INTEGER;
 export class WriteError extends ApiError {
-  constructor(status: number, code: string, readonly error: string) { super(status, code); }
+  constructor(status: number, code: ApiErrorCode, readonly error: string) { super(status, code); }
 }
-function invalid(error: string, code = "saveError"): never { throw new WriteError(400, code, error); }
+function invalid(error: string, code: ApiErrorCode = "saveError"): never { throw new WriteError(400, code, error); }
 function amount(value: unknown): number {
   if (typeof value === "string" && /^-?\d+$/.test(value.trim())) value = Number(value.trim());
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) invalid("Amount must be a non-negative safe integer (sen)", "invalidAmount");
@@ -33,7 +36,7 @@ function date(value: unknown): string {
   if (value > getTodayInKualaLumpur()) invalid("Date is in the future", "futureDate");
   return value;
 }
-function month(value: unknown, futureCode = "futureDate"): string {
+function month(value: unknown, futureCode: ApiErrorCode = "futureDate"): string {
   if (typeof value !== "string" || !isValidMonthStr(value)) invalid("Invalid month format, expected YYYY-MM");
   if (value > getTodayInKualaLumpur().slice(0,7)) invalid("Month is in the future", futureCode);
   return value;
@@ -121,16 +124,7 @@ const expenseJson = sql`json_object('id',e.id,'month',e.month,'type',e.type,'amo
 const closeJson = sql`json_object('id',c.id,'month',c.month,'revenueSen',c.revenue_sen,'dailyCostSen',c.daily_cost_sen,'grossSen',c.gross_sen,
   'operatingSen',c.operating_sen,'netSen',c.net_sen,'cashOnHandSen',c.cash_on_hand_sen,'tngOnHandSen',c.tng_on_hand_sen,
   'note',c.note,'closedAt',c.closed_at,'reopenedAt',c.reopened_at,'reopenReason',c.reopen_reason)`;
-function previewQuery(businessMonth: string) {
-  return sql`SELECT
-    (SELECT CAST(COALESCE(SUM(cash_sen),0) AS TEXT) FROM daily_sheets WHERE date LIKE ${businessMonth+"-%"}) AS cash,
-    (SELECT CAST(COALESCE(SUM(tng_sen),0) AS TEXT) FROM daily_sheets WHERE date LIKE ${businessMonth+"-%"}) AS tng,
-    (SELECT CAST(COALESCE(SUM(l.amount_sen),0) AS TEXT) FROM cost_lines l JOIN daily_sheets s ON s.id=l.daily_sheet_id WHERE s.date LIKE ${businessMonth+"-%"}) AS cost,
-    (SELECT CAST(COALESCE(SUM(amount_sen),0) AS TEXT) FROM operating_expenses WHERE month=${businessMonth}) AS operating,
-    (SELECT CAST(COUNT(*) AS TEXT) FROM daily_sheets WHERE date LIKE ${businessMonth+"-%"}) AS sheetCount`;
-}
-interface Preview { cash:string;tng:string;cost:string;operating:string;sheetCount:string }
-const guardErrors: Record<string,[number,string]> = {
+const guardErrors: Record<string,[number,ApiErrorCode]> = {
   BOKLI_MONTH_LOCKED:[409,"monthClosed"], BOKLI_MAINTENANCE:[503,"maintenance"], BOKLI_FORBIDDEN:[403,"forbidden"], BOKLI_MONEY_RANGE:[422,"moneyRange"],
   BOKLI_NOT_FOUND:[404,"notFound"], BOKLI_SHEET_CHANGED:[409,"sheetChanged"], BOKLI_LEGACY_SCOPE:[409,"legacyReceiptUnscoped"],
   BOKLI_ALREADY_OPEN:[400,"saveError"], BOKLI_STALE_CLOSE:[409,"closeChanged"], BOKLI_EMPTY_MONTH:[400,"saveError"], BOKLI_VARIANCE_NOTE:[400,"varianceNoteRequired"],
@@ -138,143 +132,62 @@ const guardErrors: Record<string,[number,string]> = {
   BOKLI_EXPENSE_OVERFLOW:[400,"invalidAmount"],
 };
 /** Exact registered errors only: substring lookalikes remain unknown outcomes. */
-export function writeGuardError(error: unknown): WriteError | undefined {
+function writeGuardError(error: unknown): WriteError | undefined {
   const cause = error instanceof Error ? error.message.replace(/^D1_ERROR: /, "").replace(/: SQLITE_CONSTRAINT(?:_[A-Z]+)?$/, "") : "";
   const code = /^BOKLI_[A-Z_]+$/.test(cause) ? cause : undefined;
   const mapped = code && guardErrors[code];
   return mapped ? new WriteError(mapped[0],mapped[1],"Cloud write guard refused the operation") : undefined;
 }
 
-export async function mutate(request: Request, env: WorkerEnv, identity: CloudIdentity, emailClaim: unknown, page: string) {
+/**
+ * HTTP adapter: Origin/CSRF marker, content type and query rules, then one Operation.
+ * index.ts has already matched the method and path to `operation`. These HTTP checks run
+ * before the Operation's own (a stray query string is refused before the Admin-only reopen rule).
+ */
+export async function mutate(request: Request, env: WorkerEnv, identity: CloudIdentity, emailClaim: unknown, operation: Operation) {
   const url = new URL(request.url);
   if (request.headers.get("Origin") !== url.origin || request.headers.get("X-Bokli-Api-Generation") !== "cloud-v1" ||
     ["cross-site","none"].includes(request.headers.get("Sec-Fetch-Site") ?? "")) throw new WriteError(403,"forbidden","Invalid mutation Origin or CSRF marker");
   // Browsers send an empty body stream with a bodyless DELETE; read one chunk, never the whole body.
-  const firstChunk = page === "sheets" && request.method === "DELETE" && request.body ? await request.clone().body!.getReader().read() : null;
-  const bodylessDelete = page === "sheets" && request.method === "DELETE" && (request.body === null || firstChunk!.done || firstChunk!.value.byteLength === 0);
+  const firstChunk = operation === "sheet.delete" && request.body ? await request.clone().body!.getReader().read() : null;
+  const bodylessDelete = operation === "sheet.delete" && (request.body === null || firstChunk!.done || firstChunk!.value.byteLength === 0);
   if (!bodylessDelete && request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") throw new WriteError(415,"saveError","Content-Type must be application/json");
   const parsed = bodylessDelete ? {ok:true as const,body:{} as Record<string,unknown>} : await parseJsonBody(request);
   if (!parsed.ok) throw new WriteError(parsed.status,parsed.code,parsed.error);
-  const body = parsed.body;
-  const key = page === "expenses" && request.method === "POST" && !request.headers.has("Idempotency-Key") ? crypto.randomUUID() : operationId(request.headers.get("Idempotency-Key"));
-  const email = normalizeEmail(emailClaim);
-  const db = createD1Adapter(env.BOKLI_DB.withSession("first-primary"));
-  if (page === "close/reopen" && request.method === "POST") {
-    if (identity.role !== "Admin") throw new WriteError(403,"forbidden","Admin role required to reopen a closed month");
-    if (url.search) invalid("Unexpected query parameters");
-    if (typeof body.month !== "string" || !isValidMonthStr(body.month)) invalid("Invalid month format, expected YYYY-MM");
-    const businessMonth = body.month;
-    if (typeof body.reason !== "string") invalid("A reason is required to reopen a closed month","reopenReasonRequired");
-    const reason = note(body.reason);
-    if (!reason) invalid("A reason is required to reopen a closed month","reopenReasonRequired");
-    const at = new Date().toISOString();
-    return commit(db,identity,email,"month.reopen",key,JSON.stringify({month:businessMonth,reason}),(pending,guard)=>[
-      guard(sql`NOT EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth})`,"BOKLI_NOT_FOUND"),
-      guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND reopened_at IS NOT NULL AND reopened_at<>'')`,"BOKLI_ALREADY_OPEN"),
-      sql`UPDATE month_closes SET reopened_at=${at},reopen_reason=${reason} WHERE month=${businessMonth} AND ${pending}`,
-      sql`INSERT INTO month_close_events(month,action,at,reason,snapshot,actor_user_id,actor_role)
-        SELECT c.month,'reopen',c.reopened_at,c.reopen_reason,${closeJson},${identity.id},${identity.role} FROM month_closes c WHERE c.month=${businessMonth} AND ${pending}`,
-      sql`UPDATE cloud_operation_receipts SET status=200,result=(SELECT json_object('close',json(${closeJson}),'message',${`Month "${businessMonth}" successfully reopened`}) FROM month_closes c WHERE c.month=${businessMonth})
-        WHERE actor_user_id=${identity.id} AND operation='month.reopen' AND operation_id=${key} AND ${pending}`,
-    ]);
-  }
-  if (page === "close" && request.method === "POST") {
-    if (url.search) invalid("Unexpected query parameters");
-    const businessMonth = month(body.month), cash = amount(body.cashOnHandSen), tng = amount(body.tngOnHandSen), trimmed = note(body.note), confirmEmpty = Boolean(body.confirmEmpty);
-    const payload = JSON.stringify({month:businessMonth,cashOnHandSen:cash,tngOnHandSen:tng,note:trimmed,confirmEmpty});
-    // Replays must not recompute a snapshot against later edits/close/reopen state.
-    const [receipt] = await db.all<Receipt>(receiptQuery(identity,"month.close",key));
-    if (receipt) return result(receipt,payload,"");
-    for (let attempt=0;attempt<3;attempt++) {
-      const [snapshot] = await db.all<Preview>(previewQuery(businessMonth));
-      const cashSen = sumSen([BigInt(snapshot.cash)]), tngSen = sumSen([BigInt(snapshot.tng)]);
-      const revenue = sumSen([cashSen,tngSen]), cost = sumSen([BigInt(snapshot.cost)]), operating = sumSen([BigInt(snapshot.operating)]);
-      const {grossSen,netSen} = computeProfit({revenueSen:revenue,dailyCostSen:cost,operatingSen:operating});
-      const r = evaluateReconciliation({expectedSen:netSen,cashOnHandSen:BigInt(cash),tngOnHandSen:BigInt(tng)});
-      const at = new Date().toISOString();
-      const warning = r.balanced ? null : `Reconciliation mismatch: expected ${r.expectedSen} sen, actual ${r.actualSen} sen (difference: ${r.differenceSen} sen)`;
-      const revenueSen=Number(revenue),dailyCostSen=Number(cost),gross=Number(grossSen),operatingSen=Number(operating),net=Number(netSen);
-      try {
-        return await commit(db,identity,email,"month.close",key,payload,(pending,guard)=>[
-          guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND (reopened_at IS NULL OR reopened_at=''))`,"BOKLI_MONTH_LOCKED"),
-          guard(sql`EXISTS(SELECT 1 FROM (${previewQuery(businessMonth)}) live WHERE cash<>${snapshot.cash} OR tng<>${snapshot.tng} OR cost<>${snapshot.cost} OR operating<>${snapshot.operating} OR sheetCount<>${snapshot.sheetCount})`,"BOKLI_STALE_CLOSE"),
-          guard(sql`${snapshot.sheetCount}='0' AND ${confirmEmpty?1:0}=0`,"BOKLI_EMPTY_MONTH"),
-          guard(sql`${r.balanced?1:0}=0 AND ${trimmed} IS NULL`,"BOKLI_VARIANCE_NOTE"),
-          sql`UPDATE month_closes SET revenue_sen=${revenueSen},daily_cost_sen=${dailyCostSen},gross_sen=${gross},operating_sen=${operatingSen},net_sen=${net},
-            cash_on_hand_sen=${cash},tng_on_hand_sen=${tng},note=${trimmed},closed_at=${at},reopened_at=NULL,reopen_reason=NULL WHERE month=${businessMonth} AND ${pending}`,
-          sql`INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen,note,closed_at)
-            SELECT ${businessMonth},${revenueSen},${dailyCostSen},${gross},${operatingSen},${net},${cash},${tng},${trimmed},${at} WHERE ${pending} AND NOT EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth})`,
-          sql`INSERT INTO month_close_events(month,action,at,reason,snapshot,actor_user_id,actor_role)
-            SELECT c.month,'close',c.closed_at,c.note,${closeJson},${identity.id},${identity.role} FROM month_closes c WHERE c.month=${businessMonth} AND ${pending}`,
-          sql`UPDATE cloud_operation_receipts SET status=201,result=(SELECT json_patch(json_object('close',json(${closeJson}),'balanced',json(${r.balanced?'true':'false'}),
-            'differenceSen',${Number(r.differenceSen)},'expectedSen',${Number(r.expectedSen)},'actualSen',${Number(r.actualSen)}),CASE WHEN ${warning} IS NULL THEN '{}' ELSE json_object('warning',${warning}) END) FROM month_closes c WHERE c.month=${businessMonth})
-            WHERE actor_user_id=${identity.id} AND operation='month.close' AND operation_id=${key} AND ${pending}`,
-        ]);
-      } catch (error) {
-        if (writeGuardError(error)?.code !== "closeChanged") throw error;
-        if (attempt===2) throw new WriteError(409,"closeChanged","Month changed during close; review its current totals");
-      }
-    }
-  }
-  if (page === "sheets" && request.method === "DELETE") {
+  let input = parsed.body;
+  if (operation === "sheet.delete") {
     if (!bodylessDelete || [...url.searchParams.keys()].some(k=>!["date","id","updatedAt"].includes(k)) || [...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1)) invalid("Invalid Daily Sheet delete query");
-    const businessDate = url.searchParams.get("date");
-    if (!businessDate || !isValidDateStr(businessDate)) invalid("Invalid date format, expected YYYY-MM-DD");
-    const parsedId = parsePositiveId(url.searchParams.get("id"),"id");
-    if (!parsedId.ok) invalid(parsedId.error);
-    const updatedAt = url.searchParams.get("updatedAt");
-    if (!updatedAt || updatedAt.length>100) invalid("updatedAt is required");
-    const id = parsedId.id;
-    return commit(db,identity,email,"sheet.delete",key,JSON.stringify({date:businessDate,id,updatedAt}),(pending,guard)=>[
-      guard(sql`NOT EXISTS(SELECT 1 FROM daily_sheets WHERE date=${businessDate})`,"BOKLI_NOT_FOUND"),
-      guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessDate.slice(0,7)} AND (reopened_at IS NULL OR reopened_at=''))`,"BOKLI_MONTH_LOCKED"),
-      guard(sql`NOT EXISTS(SELECT 1 FROM daily_sheets WHERE date=${businessDate} AND id=${id} AND updated_at=${updatedAt})`,"BOKLI_SHEET_CHANGED"),
-      sql`DELETE FROM daily_sheets WHERE date=${businessDate} AND id=${id} AND updated_at=${updatedAt} AND ${pending}`,
-      sql`UPDATE cloud_operation_receipts SET status=200,result=json_object('deleted',json('true'),'date',${businessDate})
-        WHERE actor_user_id=${identity.id} AND operation='sheet.delete' AND operation_id=${key} AND ${pending}`,
-    ]);
+    input = {date:url.searchParams.get("date"),id:url.searchParams.get("id"),updatedAt:url.searchParams.get("updatedAt")};
+  } else if (url.search) invalid("Unexpected query parameters");
+  // Unkeyed expense adds are compatibility-only: a fresh key, never retried.
+  const key = operation === "expense.add" && !request.headers.has("Idempotency-Key") ? crypto.randomUUID() : request.headers.get("Idempotency-Key");
+  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string} /* unchecked: runOperation normalizes it or refuses */, operation, key, input);
+}
+
+export interface Actor { identity: CloudIdentity; email: string }
+type OperationResult = ReturnType<typeof result>;
+
+/**
+ * Runs one keyed Operation as a single D1 batch: validates the input, applies it at most once
+ * per actor and key, and returns the stored result. Input and registered guard refusals throw
+ * WriteError; money overflow (MoneyRangeError, D1 integer overflow) and other D1 failures pass
+ * through for the caller to map. `email` is the signed Access email: a malformed one throws
+ * ApiError 403 unknownIdentity, and the batch re-checks that it is still mapped to the actor.
+ */
+export async function runOperation(binding: D1Database, actor: Actor, operation: Operation, key: unknown, input: Record<string, unknown>): Promise<OperationResult> {
+  const checkedKey = operationId(key);
+  actor = {...actor, email: normalizeEmail(actor.email)};
+  if (operation === "month.reopen" && actor.identity.role !== "Admin") throw new WriteError(403,"forbidden","Admin role required to reopen a closed month");
+  try {
+    return await operations[operation](createD1Adapter(binding.withSession("first-primary")), actor, checkedKey, input);
+  } catch (error) {
+    throw writeGuardError(error) ?? error;
   }
-  if (page === "expenses" && request.method === "POST") {
-    if (url.search) invalid("Unexpected query parameters");
-    const businessMonth = month(body.month,"saveError");
-    if (typeof body.type !== "string" || !OPERATING_EXPENSE_TYPES.includes(body.type as typeof OPERATING_EXPENSE_TYPES[number])) invalid("Invalid Operating Expense type");
-    const expenseType = body.type, value = amount(body.amountSen), trimmed = note(body.note);
-    if (expenseType === "other" && !trimmed) invalid("Note is required for other","otherNoteRequired");
-    const payload = JSON.stringify({month:businessMonth,type:expenseType,amountSen:value,note:trimmed});
-    const legacy = await legacyReceipt(db,key,identity);
-    if (legacy) {
-      if (legacy.owner !== String(identity.id)) throw new WriteError(409,"legacyReceiptUnscoped","Historical expense key requires explicit ownership verification");
-      if (legacy.month !== businessMonth || legacy.type !== expenseType || legacy.amount !== String(value) || legacy.note !== trimmed) invalid("Idempotency key was already used for a different Operating Expense");
-      return {body:legacyResult(legacy.result),status:200,replayed:true};
-    }
-    const target = sql`month=${businessMonth} AND type=${expenseType} AND note IS ${trimmed}`;
-    const response = await commit(db,identity,email,"expense.add",key,payload,(pending,guard) => [
-      guard(sql`EXISTS(SELECT 1 FROM operating_expenses WHERE ${target} AND (id<1 OR id>${MAX} OR typeof(amount_sen)<>'integer' OR amount_sen<0 OR amount_sen>${MAX}))`,"BOKLI_MONEY_RANGE"),
-      guard(sql`EXISTS(SELECT 1 FROM operating_expenses WHERE ${target} AND amount_sen>${MAX}-${value})`,"BOKLI_EXPENSE_OVERFLOW"),
-      guard(sql`EXISTS(SELECT 1 FROM operating_expense_add_requests WHERE idempotency_key=${key})`,"BOKLI_LEGACY_SCOPE"),
-      sql`UPDATE operating_expenses SET amount_sen=amount_sen+${value},updated_at=${new Date().toISOString()} WHERE ${target} AND ${pending}`,
-      sql`INSERT INTO operating_expenses(month,type,amount_sen,note) SELECT ${businessMonth},${expenseType},${value},${trimmed}
-        WHERE ${pending} AND NOT EXISTS(SELECT 1 FROM operating_expenses WHERE ${target})`,
-      sql`UPDATE cloud_operation_receipts SET status=CASE WHEN changes()=0 THEN 200 ELSE 201 END,
-        result=(SELECT json_object('expense',json(${expenseJson}),'merged',json(CASE WHEN changes()=0 THEN 'true' ELSE 'false' END),'alreadySaved',json('false')) FROM operating_expenses e WHERE ${target})
-        WHERE actor_user_id=${identity.id} AND operation='expense.add' AND operation_id=${key} AND ${pending}`,
-    ]);
-    return response.replayed ? {...response,status:200,body:expenseReplay(response.body)} : response;
-  }
-  if (page === "expenses" && request.method === "DELETE") {
-    if (url.search) invalid("Unexpected query parameters");
-    if (!Array.isArray(body.ids) || body.ids.length<1 || body.ids.length>50) invalid("ids must contain 1 to 50 IDs");
-    const ids = [...new Set(body.ids.map(value => {
-      const id = parsePositiveId(value,"ids entry"); if (!id.ok) invalid(id.error); return id.id;
-    }))].sort((a,b)=>a-b);
-    const inIds = sql`id IN (${sql.join(ids.map(id=>sql`${id}`),sql`,`)})`;
-    return commit(db,identity,email,"expense.delete",key,JSON.stringify({ids}),(pending) => [
-      sql`DELETE FROM operating_expenses WHERE ${inIds} AND ${pending}`,
-      sql`UPDATE cloud_operation_receipts SET status=200,result=json_object('deleted',changes()) WHERE actor_user_id=${identity.id} AND operation='expense.delete' AND operation_id=${key} AND ${pending}`,
-    ]);
-  }
-  if (page !== "sheets" || request.method !== "POST") throw new ApiError(405,"mutationNotSupported");
-  if (url.search) invalid("Unexpected query parameters");
+}
+
+type Run = (db: Db, actor: Actor, key: string, body: Record<string, unknown>) => Promise<OperationResult>;
+
+const saveSheet: Run = async (db, {identity, email}, key, body) => {
   const businessDate = date(body.date);
   if (["sheetId","category","amountSen","note","action"].some(k => body[k] !== undefined)) invalid("Unexpected legacy field");
   if (!Array.isArray(body.costLines) || body.costLines.length > 30) invalid("costLines must be an array of at most 30 Cost Lines");
@@ -309,4 +222,120 @@ export async function mutate(request: Request, env: WorkerEnv, identity: CloudId
       WHERE actor_user_id=${identity.id} AND operation='sheet.save' AND operation_id=${key} AND ${pending}`,
   ]);
   return response;
-}
+};
+
+const deleteSheet: Run = async (db, {identity, email}, key, body) => {
+  const businessDate = typeof body.date === "string" ? body.date : null;
+  if (!businessDate || !isValidDateStr(businessDate)) invalid("Invalid date format, expected YYYY-MM-DD");
+  const parsedId = parsePositiveId(body.id,"id");
+  if (!parsedId.ok) invalid(parsedId.error);
+  const updatedAt = typeof body.updatedAt === "string" ? body.updatedAt : null;
+  if (!updatedAt || updatedAt.length>100) invalid("updatedAt is required");
+  const id = parsedId.id;
+  return commit(db,identity,email,"sheet.delete",key,JSON.stringify({date:businessDate,id,updatedAt}),(pending,guard)=>[
+    guard(sql`NOT EXISTS(SELECT 1 FROM daily_sheets WHERE date=${businessDate})`,"BOKLI_NOT_FOUND"),
+    guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessDate.slice(0,7)} AND (reopened_at IS NULL OR reopened_at=''))`,"BOKLI_MONTH_LOCKED"),
+    guard(sql`NOT EXISTS(SELECT 1 FROM daily_sheets WHERE date=${businessDate} AND id=${id} AND updated_at=${updatedAt})`,"BOKLI_SHEET_CHANGED"),
+    sql`DELETE FROM daily_sheets WHERE date=${businessDate} AND id=${id} AND updated_at=${updatedAt} AND ${pending}`,
+    sql`UPDATE cloud_operation_receipts SET status=200,result=json_object('deleted',json('true'),'date',${businessDate})
+      WHERE actor_user_id=${identity.id} AND operation='sheet.delete' AND operation_id=${key} AND ${pending}`,
+  ]);
+};
+
+const addExpense: Run = async (db, {identity, email}, key, body) => {
+  const businessMonth = month(body.month,"saveError");
+  if (typeof body.type !== "string" || !OPERATING_EXPENSE_TYPES.includes(body.type as typeof OPERATING_EXPENSE_TYPES[number])) invalid("Invalid Operating Expense type");
+  const expenseType = body.type, value = amount(body.amountSen), trimmed = note(body.note);
+  if (expenseType === "other" && !trimmed) invalid("Note is required for other","otherNoteRequired");
+  const payload = JSON.stringify({month:businessMonth,type:expenseType,amountSen:value,note:trimmed});
+  const legacy = await legacyReceipt(db,key,identity);
+  if (legacy) {
+    if (legacy.owner !== String(identity.id)) throw new WriteError(409,"legacyReceiptUnscoped","Historical expense key requires explicit ownership verification");
+    if (legacy.month !== businessMonth || legacy.type !== expenseType || legacy.amount !== String(value) || legacy.note !== trimmed) invalid("Idempotency key was already used for a different Operating Expense");
+    return {body:legacyResult(legacy.result),status:200,replayed:true};
+  }
+  const target = sql`month=${businessMonth} AND type=${expenseType} AND note IS ${trimmed}`;
+  const response = await commit(db,identity,email,"expense.add",key,payload,(pending,guard) => [
+    guard(sql`EXISTS(SELECT 1 FROM operating_expenses WHERE ${target} AND (id<1 OR id>${MAX} OR typeof(amount_sen)<>'integer' OR amount_sen<0 OR amount_sen>${MAX}))`,"BOKLI_MONEY_RANGE"),
+    guard(sql`EXISTS(SELECT 1 FROM operating_expenses WHERE ${target} AND amount_sen>${MAX}-${value})`,"BOKLI_EXPENSE_OVERFLOW"),
+    guard(sql`EXISTS(SELECT 1 FROM operating_expense_add_requests WHERE idempotency_key=${key})`,"BOKLI_LEGACY_SCOPE"),
+    sql`UPDATE operating_expenses SET amount_sen=amount_sen+${value},updated_at=${new Date().toISOString()} WHERE ${target} AND ${pending}`,
+    sql`INSERT INTO operating_expenses(month,type,amount_sen,note) SELECT ${businessMonth},${expenseType},${value},${trimmed}
+      WHERE ${pending} AND NOT EXISTS(SELECT 1 FROM operating_expenses WHERE ${target})`,
+    sql`UPDATE cloud_operation_receipts SET status=CASE WHEN changes()=0 THEN 200 ELSE 201 END,
+      result=(SELECT json_object('expense',json(${expenseJson}),'merged',json(CASE WHEN changes()=0 THEN 'true' ELSE 'false' END),'alreadySaved',json('false')) FROM operating_expenses e WHERE ${target})
+      WHERE actor_user_id=${identity.id} AND operation='expense.add' AND operation_id=${key} AND ${pending}`,
+  ]);
+  return response.replayed ? {...response,status:200,body:expenseReplay(response.body)} : response;
+};
+
+const deleteExpenses: Run = async (db, {identity, email}, key, body) => {
+  if (!Array.isArray(body.ids) || body.ids.length<1 || body.ids.length>50) invalid("ids must contain 1 to 50 IDs");
+  const ids = [...new Set(body.ids.map(value => {
+    const id = parsePositiveId(value,"ids entry"); if (!id.ok) invalid(id.error); return id.id;
+  }))].sort((a,b)=>a-b);
+  const inIds = sql`id IN (${sql.join(ids.map(id=>sql`${id}`),sql`,`)})`;
+  return commit(db,identity,email,"expense.delete",key,JSON.stringify({ids}),(pending) => [
+    sql`DELETE FROM operating_expenses WHERE ${inIds} AND ${pending}`,
+    sql`UPDATE cloud_operation_receipts SET status=200,result=json_object('deleted',changes()) WHERE actor_user_id=${identity.id} AND operation='expense.delete' AND operation_id=${key} AND ${pending}`,
+  ]);
+};
+
+const closeMonth: Run = async (db, {identity, email}, key, body) => {
+  const businessMonth = month(body.month), cash = amount(body.cashOnHandSen), tng = amount(body.tngOnHandSen), trimmed = note(body.note), confirmEmpty = Boolean(body.confirmEmpty);
+  const payload = JSON.stringify({month:businessMonth,cashOnHandSen:cash,tngOnHandSen:tng,note:trimmed,confirmEmpty});
+  // Replays must not recompute a snapshot against later edits/close/reopen state.
+  const [receipt] = await db.all<Receipt>(receiptQuery(identity,"month.close",key));
+  if (receipt) return result(receipt,payload,"");
+  for (let attempt=0;attempt<3;attempt++) {
+    const [snapshot] = await db.all<MonthTotals>(monthTotalsQuery(sql`${businessMonth}`));
+    const {revenueSen:revenue,dailyCostSen:cost,operatingSen:operating,grossSen,netSen} = monthFigures(snapshot);
+    const r = evaluateReconciliation({expectedSen:netSen,cashOnHandSen:BigInt(cash),tngOnHandSen:BigInt(tng)});
+    const at = new Date().toISOString();
+    const warning = r.balanced ? null : `Reconciliation mismatch: expected ${r.expectedSen} sen, actual ${r.actualSen} sen (difference: ${r.differenceSen} sen)`;
+    const revenueSen=Number(revenue),dailyCostSen=Number(cost),gross=Number(grossSen),operatingSen=Number(operating),net=Number(netSen);
+    try {
+      return await commit(db,identity,email,"month.close",key,payload,(pending,guard)=>[
+        guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND (reopened_at IS NULL OR reopened_at=''))`,"BOKLI_MONTH_LOCKED"),
+        guard(sql`EXISTS(SELECT 1 FROM (${monthTotalsQuery(sql`${businessMonth}`)}) live WHERE cash<>${snapshot.cash} OR tng<>${snapshot.tng} OR cost<>${snapshot.cost} OR operating<>${snapshot.operating} OR sheetCount<>${snapshot.sheetCount})`,"BOKLI_STALE_CLOSE"),
+        guard(sql`${snapshot.sheetCount}='0' AND ${confirmEmpty?1:0}=0`,"BOKLI_EMPTY_MONTH"),
+        guard(sql`${r.balanced?1:0}=0 AND ${trimmed} IS NULL`,"BOKLI_VARIANCE_NOTE"),
+        sql`UPDATE month_closes SET revenue_sen=${revenueSen},daily_cost_sen=${dailyCostSen},gross_sen=${gross},operating_sen=${operatingSen},net_sen=${net},
+          cash_on_hand_sen=${cash},tng_on_hand_sen=${tng},note=${trimmed},closed_at=${at},reopened_at=NULL,reopen_reason=NULL WHERE month=${businessMonth} AND ${pending}`,
+        sql`INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen,note,closed_at)
+          SELECT ${businessMonth},${revenueSen},${dailyCostSen},${gross},${operatingSen},${net},${cash},${tng},${trimmed},${at} WHERE ${pending} AND NOT EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth})`,
+        sql`INSERT INTO month_close_events(month,action,at,reason,snapshot,actor_user_id,actor_role)
+          SELECT c.month,'close',c.closed_at,c.note,${closeJson},${identity.id},${identity.role} FROM month_closes c WHERE c.month=${businessMonth} AND ${pending}`,
+        sql`UPDATE cloud_operation_receipts SET status=201,result=(SELECT json_patch(json_object('close',json(${closeJson}),'balanced',json(${r.balanced?'true':'false'}),
+          'differenceSen',${Number(r.differenceSen)},'expectedSen',${Number(r.expectedSen)},'actualSen',${Number(r.actualSen)}),CASE WHEN ${warning} IS NULL THEN '{}' ELSE json_object('warning',${warning}) END) FROM month_closes c WHERE c.month=${businessMonth})
+          WHERE actor_user_id=${identity.id} AND operation='month.close' AND operation_id=${key} AND ${pending}`,
+      ]);
+    } catch (error) {
+      if (writeGuardError(error)?.code !== "closeChanged") throw error;
+    }
+  }
+  throw new WriteError(409,"closeChanged","Month changed during close; review its current totals");
+};
+
+const reopenMonth: Run = async (db, {identity, email}, key, body) => {
+  if (typeof body.month !== "string" || !isValidMonthStr(body.month)) invalid("Invalid month format, expected YYYY-MM");
+  const businessMonth = body.month;
+  if (typeof body.reason !== "string") invalid("A reason is required to reopen a closed month","reopenReasonRequired");
+  const reason = note(body.reason);
+  if (!reason) invalid("A reason is required to reopen a closed month","reopenReasonRequired");
+  const at = new Date().toISOString();
+  return commit(db,identity,email,"month.reopen",key,JSON.stringify({month:businessMonth,reason}),(pending,guard)=>[
+    guard(sql`NOT EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth})`,"BOKLI_NOT_FOUND"),
+    guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND reopened_at IS NOT NULL AND reopened_at<>'')`,"BOKLI_ALREADY_OPEN"),
+    sql`UPDATE month_closes SET reopened_at=${at},reopen_reason=${reason} WHERE month=${businessMonth} AND ${pending}`,
+    sql`INSERT INTO month_close_events(month,action,at,reason,snapshot,actor_user_id,actor_role)
+      SELECT c.month,'reopen',c.reopened_at,c.reopen_reason,${closeJson},${identity.id},${identity.role} FROM month_closes c WHERE c.month=${businessMonth} AND ${pending}`,
+    sql`UPDATE cloud_operation_receipts SET status=200,result=(SELECT json_object('close',json(${closeJson}),'message',${`Month "${businessMonth}" successfully reopened`}) FROM month_closes c WHERE c.month=${businessMonth})
+      WHERE actor_user_id=${identity.id} AND operation='month.reopen' AND operation_id=${key} AND ${pending}`,
+  ]);
+};
+
+const operations: Record<Operation, Run> = {
+  "sheet.save": saveSheet, "sheet.delete": deleteSheet, "expense.add": addExpense,
+  "expense.delete": deleteExpenses, "month.close": closeMonth, "month.reopen": reopenMonth,
+};

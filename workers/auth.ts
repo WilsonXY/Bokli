@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { createD1Adapter } from "./d1";
 import { userEmails, users } from "../src/db/schema";
 import type { UserRole } from "../src/db/schema";
+import type { ApiErrorCode } from "../src/lib/cloud-contract";
 
 export interface WorkerEnv {
   BOKLI_DB: D1Database;
@@ -15,7 +16,7 @@ export interface WorkerEnv {
   HEALTHCHECK_URL?: string;
 }
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code); }
+  constructor(readonly status: number, readonly code: ApiErrorCode) { super(code); }
 }
 export function normalizeEmail(value: unknown): string {
   if (typeof value !== "string" || [...value].some(character=>character.charCodeAt(0)>127)) throw new ApiError(403,"unknownIdentity");
@@ -57,7 +58,8 @@ export async function verifyAccess(request: Request, env: WorkerEnv): Promise<Re
     const now = Math.floor(Date.now()/1000);
     if (header.alg !== "RS256" || (header.typ !== undefined && header.typ !== "JWT") || typeof header.kid !== "string" || !header.kid || header.crit !== undefined ||
       claims.iss !== env.ACCESS_ISSUER || claims.type !== "app" ||
-      !Array.isArray(claims.aud) || !claims.aud.every(a=>typeof a === "string") || !claims.aud.includes(env.ACCESS_AUD) ||
+      // "aud" may be one string or a list (RFC 7519); Access sends a string for service tokens.
+      !(claims.aud === env.ACCESS_AUD || (Array.isArray(claims.aud) && claims.aud.every(a=>typeof a === "string") && claims.aud.includes(env.ACCESS_AUD))) ||
       !Number.isSafeInteger(claims.exp) || (claims.exp as number) <= now ||
       !Number.isSafeInteger(claims.iat) || (claims.iat as number) > now || (claims.iat as number) >= (claims.exp as number) ||
       (claims.nbf !== undefined && (!Number.isSafeInteger(claims.nbf) || (claims.nbf as number) > now))) throw new Error();

@@ -74,8 +74,8 @@ immutable, with no expiry or garbage collection. Migration 0011 is additive.
 `GET operations/status?operation=<name>&operationId=<key>` reads authenticated
 caller-scoped results with a `first-primary` D1 session. Names are `sheet.save`,
 `sheet.delete`, `expense.add`, `expense.delete`, `month.close`, `month.reopen`.
-It returns `{saved:false}` or `{saved:true,status,result}`. The compatible
-`GET expenses?idempotencyKey=<key>` uses the same caller-scoped resolution.
+It returns `{saved:false}` or `{saved:true,status,result}`. The older
+`GET expenses?idempotencyKey=<key>` uses the same caller-scoped resolution (the screens no longer call it).
 Expense adds preserve 200/201, `merged`, `alreadySaved` and replay semantics.
 Unkeyed expense POSTs are compatibility-only and never automatically retried.
 
@@ -117,24 +117,30 @@ failures roll back the complete batch, including its pending claim and audit.
 
 `npm run test:d1` retains the foundation/migration suites and then runs the actual
 Worker in isolated workerd with ephemeral local D1, signed synthetic JWTs and
-network-disabled JWKS fixtures. SQLite reference responses are generated using
-current retained services over an in-memory synthetic DB. No remote database,
+network-disabled JWKS fixtures. Reference responses come from
+`api-tests/reference-cases.json`: the retired SQLite services' answers, frozen on
+2026-12-03. Bookkeeping rules are tested through `runOperation` in
+`api-tests/rules.test.ts`. No remote database,
 external Wrangler config, persistence path or account credentials are used.
 Bundle/config checks run in `test:deploy`; the independent esbuild
 bundle includes neither Node/Next/auth/SQLite runtime nor test authorization.
 
 `wrangler.json` disables workers.dev and preview URLs; `/api/*` runs before assets.
-It contains no routes, database IDs, account settings or auth values. Deployment and
-approved bindings/configuration/real identity/remote CPU gates remain later work.
+Its top level has no routes, database IDs or auth values; `env.production` holds the
+live database binding, health-ping cron and public Access settings (secrets live in
+Cloudflare, see `docs/runbook-cloud.md`). `env.staging` is left over from the staging
+deploy dropped on 2026-10-16. Production
+deploys only from a `vX.Y.Z` release tag (`docs/runbook-cloud.md`).
 Nothing is deployed by tests or feature pushes.
 
 ## Static screens
 
 `npm run build` exports the four screens to `out/`. Each page is a client shell
 (`src/components/CloudPage.tsx`) that reads `/api/cloud-v1/*` and renders the usual
-view; writes go through `apiFetch` (`src/lib/cloud-client.ts`). It sends the mapped actor, one Idempotency-Key per save
-attempt (reused while the draft is unchanged; Operating Expenses keep their stored
-pending keys) and asks `operations/status` before resending an unknown outcome.
+view; writes go through `save(operation, input)` (`src/lib/cloud-client.ts`). It sends the
+mapped actor and one Idempotency-Key per unconfirmed save, kept in browser storage for a
+day and reused while the input is unchanged (also after a reload), and asks
+`operations/status` before resending an unknown outcome.
 Today's date comes from the Worker per request. Sign Out goes to
 `/cdn-cgi/access/logout`. Next uses `.next` as scratch space for the export.
 

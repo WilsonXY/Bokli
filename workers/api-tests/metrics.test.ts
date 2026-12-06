@@ -9,13 +9,13 @@ it("measures statements and parameters on actual local Worker/D1 reads at 10x Co
   const inserts=[];
   for(let day=1;day<=10;day++){
     inserts.push(env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id,date,cash_sen,tng_sen) VALUES (?,?,100,200)").bind(day,`2026-01-${String(day).padStart(2,"0")}`));
-    for(let line=0;line<30;line++) inserts.push(env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES (?,1,'gas')").bind(day));
+    for(let line=0;line<30;line++) inserts.push(env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category,note) VALUES (?,1,'gas',?)").bind(day,`synthetic-${line}`));
   }
   for(let expense=0;expense<50;expense++) inserts.push(env.BOKLI_DB.prepare("INSERT INTO operating_expenses(month,type,amount_sen,note) VALUES ('2026-01','rental',1,?)").bind(`synthetic-${expense}`));
   await env.BOKLI_DB.batch(inserts);
   const key=await signingKey();const jwt=await token(key);
   const evidence=[];
-  for(const [path,statements] of [["identity",1],["dashboard?month=2026-01",4],["expenses?month=2026-01",3],["close?month=2026-01",2],["history",2],["sheets?date=2026-01-01",2],["sheets?date=2026-01-31",2],["dashboard",4],["expenses",3],["close",2]] as const){
+  for(const [path,statements] of [["identity",1],["dashboard?month=2026-01",4],["expenses?month=2026-01",4],["close?month=2026-01",3],["history",2],["sheets?date=2026-01-01",2],["sheets?date=2026-01-31",2],["dashboard",4],["expenses",4],["close",3]] as const){
     const measured=instrument(env.BOKLI_DB);
     jwks([key]);
     const response=await worker.fetch(new Request(`https://synthetic.invalid/api/cloud-v1/${path}`,{headers:{"Cf-Access-Jwt-Assertion":jwt}}),{...env,BOKLI_DB:measured.binding});

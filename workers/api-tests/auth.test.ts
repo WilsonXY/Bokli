@@ -1,6 +1,7 @@
 import { applyD1Migrations, env, SELF, fetchMock } from "cloudflare:test";
-import { beforeAll, beforeEach, afterEach, expect, it } from "vitest";
-import { signingKey, token, jwks, seedIdentity, type SigningKey } from "./jwt-fixtures";
+import { beforeAll, beforeEach, afterEach, expect, it, vi } from "vitest";
+import worker from "../index";
+import { signingKey, token, jwks, seedIdentity, issuer, type SigningKey } from "./jwt-fixtures";
 let key: SigningKey;
 beforeAll(async()=>{key=await signingKey();});
 beforeEach(async()=>{
@@ -15,6 +16,21 @@ it("verifies the service JWT signature and exposes only coarse health",async()=>
   const response=await SELF.fetch("https://synthetic.invalid/api/health",{headers:{"Cf-Access-Jwt-Assertion":jwt}});
   expect({status:response.status,body:await response.clone().json()}).toEqual({status:200,body:{status:"ok",version:"stage3-synthetic"}});
   expect(await response.json()).toEqual({status:"ok",version:"stage3-synthetic"});
+});
+it("accepts the health token in the shape Cloudflare Access really sends",async()=>{
+  // Claims as Access issued them for the production service token (2026-12-06): "aud" is a
+  // single string, not a list; no nbf or email; extra policy fields.
+  jwks([key]);
+  const now=Math.floor(Date.now()/1000);
+  const jwt=await token(key,{type:"app",iat:now,exp:now+86400,iss:issuer,sub:"",aud:"synthetic-audience",
+    common_name:env.ACCESS_HEALTH_SERVICE_ID,policy_id:"synthetic-policy",h_INTERNAL_DO_NOT_USE:"synthetic.invalid",nbf:undefined,email:undefined},{typ:"JWT"});
+  const response=await SELF.fetch("https://synthetic.invalid/api/health",{headers:{"Cf-Access-Jwt-Assertion":jwt}});
+  expect({status:response.status,body:await response.json()}).toEqual({status:200,body:{status:"ok",version:"stage3-synthetic"}});
+});
+it("accepts a single-string audience on an email login too (allowed by RFC 7519; Access sends a list today)",async()=>{
+  jwks([key]);
+  const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{aud:"synthetic-audience"})}});
+  expect(response.status).toBe(200);
 });
 it("looks up the normalized signed email and ignores forged role headers",async()=>{
   jwks([key]);
@@ -40,7 +56,10 @@ it.each([
   ["expired",{exp:Math.floor(Date.now()/1000)-1}],
   ["wrong issuer",{iss:"https://other.cloudflareaccess.com"}],
   ["wrong audience",{aud:["other"]}],
-  ["scalar audience",{aud:"synthetic-audience"}],
+  ["wrong single-string audience",{aud:"other"}],
+  ["single-string audience that only starts with ours",{aud:"synthetic-audience-extra"}],
+  ["audience list with a non-string",{aud:["synthetic-audience",1]}],
+  ["object audience",{aud:{0:"synthetic-audience"}}],
   ["future nbf",{nbf:Math.floor(Date.now()/1000)+1000}],
   ["future iat",{iat:Math.floor(Date.now()/1000)+1000}],
   ["string expiry",{exp:"9999999999"}],
@@ -48,6 +67,20 @@ it.each([
 ])("rejects a signed token with %s",async(_name,claims)=>{
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,claims)}});
   expect(response.status).toBe(401);
+});
+it("rejects a token in its expiry second and accepts it a minute earlier",async()=>{
+  // A pinned clock: a real one could tick past the expiry second and hide an off-by-one.
+  const expiry=1_800_000_000;
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime((expiry-60)*1000);
+    const jwt=await token(key,{exp:expiry});
+    const send=async()=>(await worker.fetch(new Request("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":jwt}}),env)).status;
+    jwks([key]);
+    expect(await send()).toBe(200);
+    vi.setSystemTime(expiry*1000);
+    expect(await send()).toBe(401); // refused before the keys are fetched
+  } finally { vi.useRealTimers(); }
 });
 it.each(["", "invalid", "a.b.c", "a.b", "a.b.c.d", "x".repeat(16385)])("rejects malformed JWT #%#",async jwt=>{
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":jwt}});

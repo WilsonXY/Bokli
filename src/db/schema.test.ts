@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
+import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { openDb, type Db } from "./index";
+import * as schema from "./schema";
 import {
   costLines,
   dailySheets,
@@ -13,11 +15,17 @@ import {
   users,
 } from "./schema";
 
-import { runMigrations } from "./migrate";
 
 let tmpDir: string;
+type Db = BetterSQLite3Database<typeof schema>;
 let db: Db;
-let sqlite: import("better-sqlite3").Database;
+let sqlite: Database.Database;
+
+function openDb(dbPath: string): { db: Db; sqlite: Database.Database } {
+  const raw = new Database(dbPath);
+  raw.pragma("foreign_keys = ON");
+  return { db: drizzle(raw, { schema }), sqlite: raw };
+}
 
 beforeAll(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-test-"));
@@ -25,7 +33,7 @@ beforeAll(() => {
   const opened = openDb(dbPath);
   db = opened.db;
   sqlite = opened.sqlite;
-  runMigrations(dbPath);
+  migrate(db, { migrationsFolder: path.resolve(process.cwd(), "drizzle") });
 });
 
 afterAll(() => {
@@ -248,6 +256,52 @@ describe("schema sanity", () => {
             "UPDATE operating_expenses SET note = NULL WHERE month = '2025-05' AND note = 'x'",
           )
           .run(),
+      ).toThrow(/UNIQUE/);
+    });
+  });
+
+  describe("Cost Line identity (Daily Sheet, category, note) is unique", () => {
+    const sheet = (date: string) =>
+      db.insert(dailySheets).values({ date }).returning({ id: dailySheets.id }).get()!.id;
+    const insertLine = (dailySheetId: number, category: string, note: string | null) =>
+      db.insert(costLines).values({ dailySheetId, amountSen: 100, category, note }).run();
+
+    it("rejects a second row with the same non-NULL note", () => {
+      const id = sheet("2025-01-01");
+      insertLine(id, "restock", "Rice");
+      expect(() => insertLine(id, "restock", "Rice")).toThrow(/UNIQUE/);
+    });
+
+    it("rejects a second row with a NULL note (NULLs are not distinct here)", () => {
+      const id = sheet("2025-01-02");
+      insertLine(id, "gas", null);
+      expect(() => insertLine(id, "gas", null)).toThrow(/UNIQUE/);
+    });
+
+    it("allows distinct notes, NULL beside a note, and other days/categories", () => {
+      const a = sheet("2025-01-03");
+      const b = sheet("2025-01-04");
+      insertLine(a, "restock", "A");
+      insertLine(a, "restock", "B");
+      insertLine(a, "restock", "a"); // case-sensitive, like the merge rule
+      insertLine(a, "restock", null);
+      insertLine(a, "gas", null);
+      insertLine(b, "restock", null);
+      insertLine(b, "restock", "A");
+      const rows = sqlite
+        .prepare("SELECT COUNT(*) AS n FROM cost_lines WHERE daily_sheet_id IN (?, ?)")
+        .get(a, b) as { n: number };
+      expect(rows.n).toBe(7);
+    });
+
+    it("rejects an UPDATE that moves a row onto an existing identity", () => {
+      const id = sheet("2025-01-05");
+      insertLine(id, "restock", null);
+      insertLine(id, "restock", "x");
+      expect(() =>
+        sqlite
+          .prepare("UPDATE cost_lines SET note = NULL WHERE daily_sheet_id = ? AND note = 'x'")
+          .run(id),
       ).toThrow(/UNIQUE/);
     });
   });

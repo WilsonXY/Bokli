@@ -1,10 +1,23 @@
-import type { UserRole } from "../db/schema";
-import type { DashboardMonthData, MonthTile } from "../services/dashboard";
-import type { DailySheetWithCosts, ReplaceCostLineInput } from "../services/daily-sheet";
-import type { MonthPreview, AddOperatingExpenseResult } from "../services/operating-expense";
-import type { MonthCloseWithReconciliation, MonthCloseHistoryItem } from "../services/month-close";
-import type { OperatingExpense, MonthClose } from "../db/schema";
+import type { CostCategory } from "./vocab";
+import type { CostLine, DailySheet, MonthClose, OperatingExpense, UserRole } from "../db/schema";
 import type { MonthOption } from "./months";
+
+export type MonthStatus = "open" | "closed" | "reopened";
+/** One month's summary on the dashboard; a closed month shows its Month Close snapshot. */
+export interface MonthTile {
+  month: string; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint;
+  status: MonthStatus; balanced?: boolean;
+}
+export interface DailyTrendRow { date: string; cashSen: bigint; tngSen: bigint; totalSen: bigint; costSen: bigint }
+export interface DashboardMonthData {
+  tile: MonthTile; trend: DailyTrendRow[]; split: { cashSen: bigint; tngSen: bigint; totalSen: bigint };
+  costByCategory: Record<CostCategory, bigint>;
+}
+export interface DailySheetWithCosts { sheet: DailySheet; costLines: CostLine[]; totalCostSen: bigint; totalRevenueSen: bigint; grossProfitSen: bigint }
+export interface MonthPreview { month: string; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint }
+export interface MonthCloseHistoryItem extends MonthClose { expectedSen: bigint; actualSen: bigint; differenceSen: bigint; balanced: boolean }
+export interface MonthCloseWithReconciliation extends MonthCloseHistoryItem { warning?: string }
+export type AddOperatingExpenseResult = OperatingExpense & { merged: boolean; alreadySaved: boolean };
 
 /** Cloud generations always use this path, including on rollback. Never fall back to /api/*. */
 export const CLOUD_API_PREFIX = "/api/cloud-v1";
@@ -18,9 +31,16 @@ export interface CloudReads {
   history: Wire<MonthCloseHistoryItem>[];
 }
 export interface CloudFailure { code: string }
+/** Every error code the Worker can answer with. i18n.tsx must say how each one is shown. */
+export type ApiErrorCode =
+  | "closeChanged" | "forbidden" | "futureDate" | "identityChanged" | "identityUnavailable" | "invalidAmount"
+  | "invalidConfiguration" | "invalidIdentity" | "invalidQuery" | "invalidRecord" | "legacyReceiptUnscoped" | "maintenance"
+  | "monthClosed" | "moneyRange" | "mutationNotSupported" | "notFound" | "operationConflict" | "otherNoteRequired"
+  | "outcomeUnknown" | "readUnavailable" | "reopenReasonRequired" | "saveError" | "sheetChanged" | "unknownIdentity"
+  | "varianceNoteRequired";
 /** Implemented cloud consumers. Persist operation ID/body before sending; never use laptop fallback. */
 export type CloudMutation =
-  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; cashSen?: number; tngSen?: number; costLines: Wire<ReplaceCostLineInput>[] }; result: Wire<DailySheetWithCosts> }
+  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: string; note?: string | null }[] }; result: Wire<DailySheetWithCosts> }
   | { method: "DELETE"; path: "/api/cloud-v1/sheets"; query: { date: string; id: number; updatedAt: string }; result: { deleted: true; date: string } }
   | { method: "POST"; path: "/api/cloud-v1/expenses"; body: { month: string; type: string; amountSen: number; note?: string | null }; result: { expense: AddOperatingExpenseResult; merged: boolean; alreadySaved: boolean } }
   | { method: "DELETE"; path: "/api/cloud-v1/expenses"; body: { ids: number[] }; result: { deleted: number } }
@@ -35,4 +55,9 @@ export interface CloudMutationHeaders {
   "X-Bokli-Api-Generation": "cloud-v1";
 }
 export type CloudOperation = "sheet.save" | "sheet.delete" | "expense.add" | "expense.delete" | "month.close" | "month.reopen";
+/** `${method} ${page}` of each keyed write under the cloud API prefix. */
+export const cloudOperations: Record<string,CloudOperation> = {
+  "POST sheets":"sheet.save", "DELETE sheets":"sheet.delete", "POST expenses":"expense.add", "DELETE expenses":"expense.delete",
+  "POST close":"month.close", "POST close/reopen":"month.reopen",
+};
 export type CloudOperationStatus<T = unknown> = {saved:false} | {saved:true;status:200|201;result:T};

@@ -99,3 +99,87 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
         run: npm run test:d1
+
+  app-changed:
+    # Does this change touch the app? Only PRs that change nothing but docs or
+    # tests answer no; every other event answers yes.
+    name: app-changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.app.outputs.run }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: app
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A failed diff fails this job. --no-renames lists a moved file's old path
+          # too, so moving app code into docs/ or a test file still counts.
+          changed=$([ "$EVENT" != pull_request ] || git diff --name-only --no-renames "origin/$BASE_REF...HEAD")
+          if [ "$EVENT" = pull_request ] &&
+             ! grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)' <<<"$changed"; then
+            echo "Only docs or tests changed: browser-flows will be skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  browser-flows:
+    # The app in a real browser against the local Worker with fake data
+    # (scripts/cloud-flows). PRs run at phone size, where Mom uses it; main runs
+    # at desktop size, so a release tag's commit has been checked at both.
+    name: browser-flows
+    needs: app-changed
+    # Docs- and test-only PRs show this job as skipped. GitHub counts a skipped
+    # job as passing, so it can still be a required check. This job is also
+    # skipped when app-changed fails or the run is cancelled before it starts,
+    # so app-changed must be a required check too: then those cases block.
+    if: needs.app-changed.outputs.run != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Browser flows (side by side, each with its own local Worker)
+        # Each flow takes about 30 s and has its own 5-minute limit, so a hang fails that
+        # flow and its log still prints; this step limit is the backstop and still keeps
+        # the evidence.
+        timeout-minutes: 8
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          SIZE: ${{ github.event_name == 'pull_request' && '--mobile' || '' }}
+        run: |
+          flows="daily-sheet expenses month-close tour"
+          for f in $flows; do
+            timeout -k 30s 5m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $SIZE --no-build > "$RUNNER_TEMP/$f.log" 2>&1 &
+            echo "$f $!" >> "$RUNNER_TEMP/pids"
+          done
+          failed=""
+          while read -r f pid; do
+            rc=0; wait "$pid" || rc=$?
+            case $rc in 124|137) echo "::error::$f timed out after 5 minutes (or was killed)";; esac
+            [ "$rc" = 0 ] || failed="$failed $f"
+          done < "$RUNNER_TEMP/pids"
+          for f in $flows; do
+            echo "::group::$f"; grep -vE '^\[wrangler:info\]' "$RUNNER_TEMP/$f.log" || true; echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::Browser flows failed:$failed"; exit 1; fi
+      - name: Keep the screenshots and video of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-flows-evidence
+          path: .evidence/
+          include-hidden-files: true
+          retention-days: 7

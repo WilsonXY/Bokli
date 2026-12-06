@@ -4,12 +4,7 @@ Working rules for any agent (T3 Code/Antigravity, OpenCode) touching this repo.
 Human = Katte; only he merges, deploys, and approves PRs.
 
 ## Domain language
-`CONTEXT.md` is the glossary. Use those exact terms; never the "Avoid" synonyms.
-
-## Knowledge Base (vault): out of date, read-only
-The markdown vault (path is machine-specific) has not been maintained since
-mid-October 2026 and is marked [OUT OF DATE]. Do not rely on it; this repo
-(`docs/`, this file) is the source of truth. Never write to it.
+`GLOSSARY.md` is the glossary. Use those exact terms; never the "Avoid" synonyms.
 
 ## Where it runs
 Production is Cloudflare only: static pages from `npm run build` (`out/`), the
@@ -17,9 +12,11 @@ Worker in `workers/`, and the D1 database `bokli`. The laptop server was retired
 on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 - Never run a command against the remote D1 database (`--remote`) unless Katte
   asked for it in this task. Use `npm run cloud:local` or the tests (fake data).
-- `src/services/` and `src/db/index.ts` (SQLite) no longer run in production.
-  They stay as the reference the Worker tests compare against; tests pass their
-  own temp DB via `BOKLI_DB_PATH`.
+- The Worker is the only implementation of the bookkeeping rules. Test a rule
+  through `runOperation` (`workers/api-tests/rules.test.ts`); the old SQLite
+  services were deleted on 2026-12-03 and live on only as the frozen answers in
+  `workers/api-tests/reference-cases.json`. Never regenerate or edit those answers
+  from the Worker's output: a Worker bug would become the expected answer.
 
 ## Verification (before claiming any change done)
 ```bash
@@ -27,7 +24,7 @@ npx tsc --noEmit
 npm run lint           # ESLint, zero warnings allowed
 npm run test:unit      # fast (~20 s)
 npm run test:d1        # Worker + local D1 tests: when touching workers/, drizzle/,
-                       # src/db/, src/lib/ or src/services/
+                       # src/db/ or src/lib/
 npm run test:deploy    # Worker bundle + migration folder: when touching workers/,
                        # drizzle/, package*.json or .nvmrc
 npm run build          # static pages into out/
@@ -43,8 +40,12 @@ Run it on the final commit (after review fixes) and attach the files to the PR:
 
 CI (`.github/workflows/ci.yml`) runs on every PR and gates merging: `check`
 (typecheck, lint, unit tests, schema changes have a migration), `build` (static
-build), `deploy-scripts` (Worker bundle and migration-folder tests) and
-`d1-foundation` (`test:d1`). A PR is not done until `gh pr checks` is green.
+build), `deploy-scripts` (Worker bundle and migration-folder tests),
+`d1-foundation` (`test:d1`) and `browser-flows` (the `scripts/cloud-flows` in a real
+browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PRs,
+as decided by `app-changed`).
+A flow fails on any page error or Worker 5xx. A PR is not done until `gh pr checks`
+is green.
 
 ## Git & deploy (hard rules)
 - Never commit straight to `main`; never push without the checks above passing.

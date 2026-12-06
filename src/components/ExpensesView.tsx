@@ -3,13 +3,13 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput } from "@/lib/money";
-import { apiFetch } from "@/lib/cloud-client";
-import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
+import { checkUnconfirmed, save } from "@/lib/cloud-client";
+import { useI18n, translateApiError } from "@/lib/i18n";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { useUnsavedGuard } from "@/lib/unsaved-guard";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
-import type { OperatingExpenseType } from "@/services/operating-expense";
+import type { OperatingExpenseType } from "@/lib/vocab";
 import { scrollBehavior } from "@/lib/motion";
 
 // How long the add/delete success banner stays visible before it auto-dismisses.
@@ -93,165 +93,6 @@ export function resolveExpenseDraftAfterAdd(
   };
 }
 
-// One Idempotency-Key per Save action. If a save's reply is lost (dropped
-// connection, server killed mid-reply) the add may already be stored; tapping
-// Save again with the same values must resend the same key so the server adds
-// nothing twice. Changed values are a new Save action and get a new key.
-// Unconfirmed Saves are also kept in browser storage (one entry per key, so
-// tabs and reloads don't erase each other's), so a reload still reuses the key
-// and can ask the server whether the Save went through.
-// Scope: built for one expenses tab at a time (the Operator's normal use).
-// Two tabs open together share the storage without coordination, so rare
-// cross-tab timing (simultaneous Saves, one tab confirming while another holds
-// an older answer or key) is not handled.
-// Known limit: when unsure, a stored key is reused (never double count). If
-// storage cleanup fails after an OK reply and, after a reload, the status check
-// also fails, one genuine identical repeat Save can be dropped as a replay.
-export interface PendingExpenseAdd {
-  key: string;
-  body: string;
-  createdAt: number;
-  /** The "not saved" notice was shown; don't repeat it on every load. */
-  reported?: boolean;
-}
-
-export function resolveExpenseAddRequest(
-  pending: readonly PendingExpenseAdd[],
-  body: string,
-  generateKey: () => string,
-  now: number
-): PendingExpenseAdd {
-  return (
-    pending.find((p) => p.body === body) ?? { key: generateKey(), body, createdAt: now }
-  );
-}
-
-type KeyValueStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-const PENDING_EXPENSE_ADDS_STORAGE_KEY = "bokli.pendingExpenseAdds";
-export const PENDING_EXPENSE_ADD_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
-// Storage can be missing or throw (private mode, blocked); losing it only
-// falls back to the in-page key, so every access swallows errors.
-function getBrowserStorage(): KeyValueStorage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function isPendingExpenseAdd(value: unknown): value is PendingExpenseAdd {
-  const v = value as Partial<PendingExpenseAdd> | null;
-  if (
-    typeof v?.key !== "string" ||
-    v.key === "" ||
-    typeof v.body !== "string" ||
-    typeof v.createdAt !== "number"
-  ) {
-    return false;
-  }
-  try {
-    const body = JSON.parse(v.body);
-    return typeof body?.type === "string" && typeof body?.amountSen === "number";
-  } catch {
-    return false;
-  }
-}
-
-function readPendingExpenseAdds(storage: KeyValueStorage | null): PendingExpenseAdd[] {
-  try {
-    const parsed: unknown = JSON.parse(
-      storage?.getItem(PENDING_EXPENSE_ADDS_STORAGE_KEY) ?? "[]"
-    );
-    return Array.isArray(parsed) ? parsed.filter(isPendingExpenseAdd) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writePendingExpenseAdds(
-  storage: KeyValueStorage | null,
-  entries: PendingExpenseAdd[]
-): void {
-  try {
-    if (entries.length === 0) {
-      storage?.removeItem(PENDING_EXPENSE_ADDS_STORAGE_KEY);
-    } else {
-      storage?.setItem(PENDING_EXPENSE_ADDS_STORAGE_KEY, JSON.stringify(entries));
-    }
-  } catch {}
-}
-
-export function loadPendingExpenseAdds(
-  storage: KeyValueStorage | null,
-  now: number
-): PendingExpenseAdd[] {
-  return readPendingExpenseAdds(storage).filter(
-    (e) => now - e.createdAt <= PENDING_EXPENSE_ADD_MAX_AGE_MS
-  );
-}
-
-// Adds or replaces the entry for this key and drops expired entries. Unexpired
-// entries are never dropped by count: each still protects a possible retry.
-export function savePendingExpenseAdd(
-  storage: KeyValueStorage | null,
-  pending: PendingExpenseAdd,
-  now: number
-): void {
-  const others = loadPendingExpenseAdds(storage, now).filter(
-    (e) => e.key !== pending.key
-  );
-  writePendingExpenseAdds(storage, [...others, pending]);
-}
-
-// Candidates a new Save may reuse a key from: stored entries first (they carry
-// the current reported flag), then the in-page copy (the fallback when storage
-// is unavailable). Keys this page saw confirmed are excluded even if a failed
-// storage cleanup left them behind.
-export function reusablePendingExpenseAdds(
-  stored: readonly PendingExpenseAdd[],
-  inPage: PendingExpenseAdd | null,
-  confirmedKeys: ReadonlySet<string>
-): PendingExpenseAdd[] {
-  return [...stored, ...(inPage ? [inPage] : [])].filter(
-    (e) => !confirmedKeys.has(e.key)
-  );
-}
-
-// Only if storage still holds this key: it may have been confirmed meanwhile.
-export function markPendingExpenseAddReported(
-  storage: KeyValueStorage | null,
-  key: string
-): void {
-  const entries = readPendingExpenseAdds(storage);
-  if (entries.some((e) => e.key === key)) {
-    writePendingExpenseAdds(
-      storage,
-      entries.map((e) => (e.key === key ? { ...e, reported: true } : e))
-    );
-  }
-}
-
-export function clearPendingExpenseAdd(
-  storage: KeyValueStorage | null,
-  key: string
-): void {
-  const entries = readPendingExpenseAdds(storage);
-  if (entries.some((e) => e.key === key)) {
-    writePendingExpenseAdds(
-      storage,
-      entries.filter((e) => e.key !== key)
-    );
-  }
-}
-
-// getRandomValues, unlike randomUUID, also works on a plain-http page.
-export function generateIdempotencyKey(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 function ExpenseCategoryIcon({ type }: { type: OperatingExpenseType }) {
   const tokenMap: Record<OperatingExpenseType, { bg: string; fg: string }> = {
     rental: { bg: "var(--op-rental-soft)", fg: "var(--op-rental)" },
@@ -291,16 +132,14 @@ function ExpenseCategoryIcon({ type }: { type: OperatingExpenseType }) {
 }
 
 interface ExpensesViewProps {
-  /** Cloud build: re-fetch the page data; router.refresh() only re-renders a static page. */
-  onRefresh?: () => void;
+  /** Re-fetches the page data (the page is static, so router.refresh() would not). */
+  onRefresh: () => void;
   currentMonth: string;
-  availableMonths: string[];
   initialExpenses: OperatingExpenseItem[];
   summary?: MonthSummary | null;
   isClosed: boolean;
   userRole?: string;
-  monthOptions?: MonthOption[];
-  loadError?: string | null;
+  monthOptions: MonthOption[];
   initialPendingDeleteExpense?: MergedExpenseItem | null;
   initialAmountError?: boolean;
   initialNoteError?: boolean;
@@ -313,12 +152,10 @@ interface ExpensesViewProps {
 export function ExpensesView({
   onRefresh,
   currentMonth,
-  availableMonths,
   initialExpenses,
   summary,
   isClosed,
   monthOptions,
-  loadError,
   initialPendingDeleteExpense = null,
   initialAmountError = false,
   initialNoteError = false,
@@ -328,7 +165,7 @@ export function ExpensesView({
   initialNoteInput = "",
 }: ExpensesViewProps) {
   const router = useRouter();
-  const refresh = onRefresh ?? (() => router.refresh());
+  const refresh = onRefresh;
   const { t } = useI18n();
   const [, startTransition] = useTransition();
 
@@ -372,13 +209,9 @@ export function ExpensesView({
   // disabled attribute — is what guarantees no keystroke is lost. Non-null only
   // while an add is in flight.
   const touchedDuringAddRef = useRef<Set<ExpenseDraftField> | null>(null);
-  // The Save whose outcome is unknown (no OK reply yet); see resolveExpenseAddRequest.
-  const pendingAddRef = useRef<PendingExpenseAdd | null>(null);
   // Set once the Operator saves on this page: from then on her own Save's
   // reply decides, and a late status answer for an older key is ignored.
   const addAttemptedRef = useRef(false);
-  // Keys confirmed saved on this page; never reused for a later Save.
-  const confirmedKeysRef = useRef(new Set<string>());
 
   function markTouchedDuringAdd(field: ExpenseDraftField) {
     touchedDuringAddRef.current?.add(field);
@@ -439,47 +272,19 @@ export function ExpensesView({
     return found ? found.label : key;
   };
 
+  // Adds left unconfirmed by an earlier page or another tab (reply lost): ask
+  // the server once whether they went through, so the Operator knows whether to
+  // add them again. Their keys stay stored for reuse until then.
   useEffect(() => {
-    const storage = getBrowserStorage();
-    // Reported entries are checked too: a retry may have saved since the
-    // "not saved" notice; only that notice is not repeated.
-    const unconfirmed = loadPendingExpenseAdds(storage, Date.now());
-    if (unconfirmed.length === 0) return;
-
     let cancelled = false;
-    const describe = (p: PendingExpenseAdd) => {
-      const { type, amountSen } = JSON.parse(p.body) as {
-        type: string;
-        amountSen: number;
-      };
-      return `${getCategoryLabel(type)} ${formatMyr(BigInt(amountSen))}`;
-    };
+    // Stored entries come from browser storage: describe them without trusting them.
+    const describe = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
+      `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
 
-    Promise.all(
-      unconfirmed.map((p) =>
-        apiFetch(`/api/expenses?idempotencyKey=${encodeURIComponent(p.key)}`)
-          .then((res) => (res.ok ? res.json() : null))
-          .then((data: { saved?: unknown } | null) =>
-            typeof data?.saved === "boolean" ? data.saved : null
-          )
-          // Unknown again; the next page load asks again.
-          .catch(() => null)
-      )
-    ).then((answers) => {
+    checkUnconfirmed("expense.add").then(({ saved, notSaved, shown }) => {
+      // Not shown: the next page load asks again.
       if (cancelled || addAttemptedRef.current) return;
-      const saved = unconfirmed.filter((_, i) => answers[i] === true);
-      const notSaved = unconfirmed.filter(
-        (p, i) => answers[i] === false && !p.reported
-      );
-
-      for (const p of saved) {
-        confirmedKeysRef.current.add(p.key);
-        clearPendingExpenseAdd(storage, p.key);
-      }
-      // Keep the key: re-adding the same values must still not double count
-      // if the lost request lands late.
-      for (const p of notSaved) markPendingExpenseAddReported(storage, p.key);
-
+      shown();
       if (saved.length > 0) {
         clearSuccessTimer();
         setSuccessBanner(`${t.lastAddSaved} · ${saved.map(describe).join(", ")}`);
@@ -646,50 +451,23 @@ export function ExpensesView({
     setAdding(true);
 
     addAttemptedRef.current = true;
-    const storage = getBrowserStorage();
-    const now = Date.now();
-    const request = resolveExpenseAddRequest(
-      reusablePendingExpenseAdds(
-        loadPendingExpenseAdds(storage, now),
-        pendingAddRef.current,
-        confirmedKeysRef.current
-      ),
-      JSON.stringify({
+    try {
+      const reply = await save("expense.add", {
         month: currentMonth,
         type: newType,
         amountSen: Number(parsedSen),
         note: noteInput.trim() || undefined,
-      }),
-      generateIdempotencyKey,
-      now
-    );
-    pendingAddRef.current = request;
-    savePendingExpenseAdd(storage, request, now);
-
-    try {
-      const res = await apiFetch("/api/expenses", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": request.key,
-        },
-        body: request.body,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw Object.assign(new Error(data.error ?? ""), { code: data.code });
+      if (!reply.saved) {
+        setInlineError(translateApiError(reply.error, t));
+        return;
       }
-      // Confirmed saved: the next Save is a new action with a new key.
-      pendingAddRef.current = null;
-      confirmedKeysRef.current.add(request.key);
-      clearPendingExpenseAdd(storage, request.key);
-
+      const saved = reply.result.expense as OperatingExpenseItem; // the server checked the type
       setExpenses((prev) => {
-        const exists = prev.some((item) => item.id === data.expense.id);
+        const exists = prev.some((item) => item.id === saved.id);
         return exists
-          ? prev.map((item) => (item.id === data.expense.id ? data.expense : item))
-          : [...prev, data.expense];
+          ? prev.map((item) => (item.id === saved.id ? saved : item))
+          : [...prev, saved];
       });
       // Only clear what was actually submitted: anything she typed during the
       // flight is a new draft and stays on screen (with the card open).
@@ -710,8 +488,6 @@ export function ExpensesView({
       startTransition(() => {
         refresh();
       });
-    } catch (err) {
-      setInlineError(translateApiError(apiErrorPayloadFrom(err), t));
     } finally {
       touchedDuringAddRef.current = null;
       setAdding(false);
@@ -728,39 +504,21 @@ export function ExpensesView({
 
     // One request for the whole card: the server deletes every id in a single
     // transaction, so a failure leaves nothing half-deleted.
-    const deletedIds: number[] = [];
-    let succeeded = false;
-    try {
-      const res = await apiFetch("/api/expenses", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw Object.assign(
-          new Error(data.error || "Failed to delete expense"),
-          { code: data.code }
-        );
-      }
-      deletedIds.push(...ids);
-      succeeded = true;
-      showSuccessBanner(t.deleteExpenseSuccess);
-    } catch (err) {
-      setDeleteExpenseError(translateApiError(apiErrorPayloadFrom(err), t));
+    const reply = await save("expense.delete", { ids });
+    setDeletingKey(null);
+    if (!reply.saved) {
+      setDeleteExpenseError(translateApiError(reply.error, t));
       requestAnimationFrame(() => {
         deleteExpenseModalRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
       });
-    } finally {
-      if (deletedIds.length > 0) {
-        setExpenses((prev) => prev.filter((item) => !deletedIds.includes(item.id)));
-        startTransition(() => {
-          refresh();
-        });
-      }
-      setDeletingKey(null);
+      return false;
     }
-    return succeeded;
+    setExpenses((prev) => prev.filter((item) => !ids.includes(item.id)));
+    showSuccessBanner(t.deleteExpenseSuccess);
+    startTransition(() => {
+      refresh();
+    });
+    return true;
   }
 
   const totalExpenseSen = useMemo(() => {
@@ -793,13 +551,7 @@ export function ExpensesView({
         <MonthSelectorDropdown
           currentMonth={currentMonth}
           disabled={adding || deletingKey !== null}
-          options={
-            monthOptions ??
-            availableMonths.map((m) => ({
-              month: m,
-              status: isClosed ? "closed" : "open",
-            }))
-          }
+          options={monthOptions}
           onSelect={(month, triggerEl) => {
             if (month === currentMonth) return;
             if (adding || deletingKey !== null) return;
@@ -818,626 +570,608 @@ export function ExpensesView({
         />
       </div>
 
-      {loadError ? (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="p-5 rounded-2xl bg-finance-loss-light border border-finance-loss-border text-finance-loss space-y-1.5 shadow-card"
-        >
-          <div className="flex items-center gap-2">
-            <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+      {isClosed && (
+        <div className="py-2.5 px-4 bg-status-closed-bg border border-status-closed/20 rounded-xl text-status-closed text-sm font-semibold flex items-center gap-2">
+          <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>{t.monthLocked}</span>
+        </div>
+      )}
+
+      {inlineError && (
+        <div role="alert" className="py-2.5 px-4 rounded-xl bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-semibold flex items-start justify-between gap-2 shadow-card animate-slide-down">
+          <div className="flex items-start gap-2 min-w-0">
+            <svg className="w-4 h-4 mt-0.5 shrink-0 text-finance-loss" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
-            <h3 className="text-sm font-bold text-finance-loss">{t.loadError}</h3>
+            <span className="break-words whitespace-normal">{inlineError}</span>
           </div>
-          <p className="text-xs text-ink-secondary">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => setInlineError(null)}
+            className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
+            aria-label={t.closeLabel}
+          >
+            ✕
+          </button>
         </div>
-      ) : (
-        <>
-          {isClosed && (
-            <div className="py-2.5 px-4 bg-status-closed-bg border border-status-closed/20 rounded-xl text-status-closed text-sm font-semibold flex items-center gap-2">
-              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              <span>{t.monthLocked}</span>
-            </div>
-          )}
+      )}
 
-          {inlineError && (
-            <div role="alert" className="py-2.5 px-4 rounded-xl bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-semibold flex items-start justify-between gap-2 shadow-card animate-slide-down">
-              <div className="flex items-start gap-2 min-w-0">
-                <svg className="w-4 h-4 mt-0.5 shrink-0 text-finance-loss" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-                <span className="break-words whitespace-normal">{inlineError}</span>
+      {successBanner && (
+        <div className="py-2.5 px-4 rounded-xl bg-brand-broccoli-light border border-brand-broccoli/30 text-sm text-brand-broccoli font-semibold flex items-center justify-between gap-2 shadow-card animate-slide-down">
+          <div className="flex items-start gap-2 min-w-0">
+            <svg className="w-4 h-4 mt-0.5 shrink-0 text-brand-broccoli" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span className="break-words whitespace-normal">{successBanner}</span>
+          </div>
+          <button
+            type="button"
+            onClick={dismissSuccessBanner}
+            className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+            aria-label={t.closeLabel}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Responsive 2-Column Layout: Ruled Ledger Summary leads on top (mobile) and left (desktop); Register follows */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Summary Column — Hero Operating Expenses + Explicit Share Bar (--finance-opex) + Ruled Gross-to-Net Ledger */}
+        {summary && netAfterExpenseSen !== null && (
+          <section
+            aria-label={t.monthSummary}
+            className="lg:col-span-5 lg:sticky lg:top-8 bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden"
+          >
+            <div className="px-3.5 py-4 sm:p-6 space-y-4">
+              <div>
+                <div className="text-sm font-semibold text-ink-muted">
+                  {t.expensesThisMonthLabel}
+                </div>
+                <div
+                  className={`mt-1.5 ${amountSizeClass(
+                    formatDisplayMyr(totalExpenseSen),
+                    "text-2xl",
+                    "text-3xl"
+                  )} sm:text-4xl font-bold tracking-tight text-ink-primary`}
+                >
+                  <MoneyValue sen={totalExpenseSen} variant="hero" />
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setInlineError(null)}
-                className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
-                aria-label={t.closeLabel}
-              >
-                ✕
-              </button>
-            </div>
-          )}
 
-          {successBanner && (
-            <div className="py-2.5 px-4 rounded-xl bg-brand-broccoli-light border border-brand-broccoli/30 text-sm text-brand-broccoli font-semibold flex items-center justify-between gap-2 shadow-card animate-slide-down">
-              <div className="flex items-start gap-2 min-w-0">
-                <svg className="w-4 h-4 mt-0.5 shrink-0 text-brand-broccoli" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="break-words whitespace-normal">{successBanner}</span>
+            </div>
+
+            {/* Ruled Gross-to-Net Ledger Breakdown (matching Month Close Book Summary) */}
+            <div className="px-3.5 py-4 sm:px-6 sm:py-5 border-t border-surface-border bg-surface-subtle/40 space-y-2.5 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-ink-secondary">{t.monthGrossProfit}</span>
+                <span
+                  className={`${amountSizeClass(
+                    formatDisplayMyr(BigInt(summary.grossSen)),
+                    "text-xs",
+                    "text-base"
+                  )} sm:text-base font-bold ${
+                    summary.grossSen < 0 ? "text-finance-loss" : "text-ink-primary"
+                  }`}
+                >
+                  <MoneyValue sen={BigInt(summary.grossSen)} />
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={dismissSuccessBanner}
-                className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
-                aria-label={t.closeLabel}
-              >
-                ✕
-              </button>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-ink-muted">{t.operatingExpenses}</span>
+                <span
+                  className={`${amountSizeClass(
+                    formatDisplayMyr(totalExpenseSen),
+                    "text-xs",
+                    "text-base"
+                  )} sm:text-base font-semibold num-tabular ${
+                    totalExpenseSen > 0n ? "text-finance-loss" : "text-ink-secondary"
+                  }`}
+                >
+                  {totalExpenseSen > 0n ? "\u2212" : ""}
+                  <MoneyValue sen={totalExpenseSen} />
+                </span>
+              </div>
+
+              <div className="pt-2.5 border-t border-surface-border flex items-baseline justify-between gap-3">
+                <span className="font-bold text-ink-secondary">{t.netProfit}</span>
+                <span
+                  className={`${amountSizeClass(
+                    formatDisplayMyr(netAfterExpenseSen),
+                    "text-base",
+                    "text-xl"
+                  )} sm:text-2xl font-bold tracking-tight ${
+                    netAfterExpenseSen >= 0n
+                      ? "text-finance-profit"
+                      : "text-finance-loss"
+                  }`}
+                >
+                  <MoneyValue sen={netAfterExpenseSen} variant="metric" />
+                </span>
+              </div>
             </div>
-          )}
+          </section>
+        )}
 
-          {/* Responsive 2-Column Layout: Ruled Ledger Summary leads on top (mobile) and left (desktop); Register follows */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Summary Column — Hero Operating Expenses + Explicit Share Bar (--finance-opex) + Ruled Gross-to-Net Ledger */}
-            {summary && netAfterExpenseSen !== null && (
-              <section
-                aria-label={t.monthSummary}
-                className="lg:col-span-5 lg:sticky lg:top-8 bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden"
-              >
-                <div className="px-3.5 py-4 sm:p-6 space-y-4">
-                  <div>
-                    <div className="text-sm font-semibold text-ink-muted">
-                      {t.expensesThisMonthLabel}
-                    </div>
-                    <div
-                      className={`mt-1.5 ${amountSizeClass(
-                        formatDisplayMyr(totalExpenseSen),
-                        "text-2xl",
-                        "text-3xl"
-                      )} sm:text-4xl font-bold tracking-tight text-ink-primary`}
-                    >
-                      <MoneyValue sen={totalExpenseSen} variant="hero" />
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* Ruled Gross-to-Net Ledger Breakdown (matching Month Close Book Summary) */}
-                <div className="px-3.5 py-4 sm:px-6 sm:py-5 border-t border-surface-border bg-surface-subtle/40 space-y-2.5 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-ink-secondary">{t.monthGrossProfit}</span>
-                    <span
-                      className={`${amountSizeClass(
-                        formatDisplayMyr(BigInt(summary.grossSen)),
-                        "text-xs",
-                        "text-base"
-                      )} sm:text-base font-bold ${
-                        summary.grossSen < 0 ? "text-finance-loss" : "text-ink-primary"
-                      }`}
-                    >
-                      <MoneyValue sen={BigInt(summary.grossSen)} />
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-ink-muted">{t.operatingExpenses}</span>
-                    <span
-                      className={`${amountSizeClass(
-                        formatDisplayMyr(totalExpenseSen),
-                        "text-xs",
-                        "text-base"
-                      )} sm:text-base font-semibold num-tabular ${
-                        totalExpenseSen > 0n ? "text-finance-loss" : "text-ink-secondary"
-                      }`}
-                    >
-                      {totalExpenseSen > 0n ? "\u2212" : ""}
-                      <MoneyValue sen={totalExpenseSen} />
-                    </span>
-                  </div>
-
-                  <div className="pt-2.5 border-t border-surface-border flex items-baseline justify-between gap-3">
-                    <span className="font-bold text-ink-secondary">{t.netProfit}</span>
-                    <span
-                      className={`${amountSizeClass(
-                        formatDisplayMyr(netAfterExpenseSen),
-                        "text-base",
-                        "text-xl"
-                      )} sm:text-2xl font-bold tracking-tight ${
-                        netAfterExpenseSen >= 0n
-                          ? "text-finance-profit"
-                          : "text-finance-loss"
-                      }`}
-                    >
-                      <MoneyValue sen={netAfterExpenseSen} variant="metric" />
-                    </span>
-                  </div>
-                </div>
-              </section>
-            )}
-
-            {/* Operating Expenses Register & Add Form Column */}
-            <section
-              aria-label={t.expensesTitle}
-              className={`${summary ? "lg:col-span-7" : "lg:col-span-12"} space-y-4`}
-            >
-              <div className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
-                <div className="px-3.5 py-3.5 sm:px-6 sm:py-4 border-b border-surface-border flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h2 className="text-base font-bold text-ink-primary">
-                      {t.expensesListTitle}
-                    </h2>
-                    {mergedExpenses.length > 0 && (
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border num-tabular shrink-0">
-                        {mergedExpenses.length}{" "}
-                        {mergedExpenses.length === 1 ? t.itemUnitSingular : t.itemsUnit}
-                      </span>
-                    )}
-                  </div>
-                  {!summary && (
-                    <MoneyValue
-                      sen={totalExpenseSen}
-                      className="text-sm font-bold text-ink-secondary"
-                    />
-                  )}
-                </div>
-
-                {mergedExpenses.length > 0 ? (
-                  <div className="divide-y divide-surface-border">
-                    {mergedExpenses.map((item) => (
-                      <div
-                        key={item.key}
-                        className="pl-3.5 pr-1 sm:pl-6 sm:pr-2 py-3 flex items-center justify-between gap-2 sm:gap-3 hover:bg-surface-subtle/40 transition-colors"
-                      >
-                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                          <ExpenseCategoryIcon type={item.type} />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="text-sm font-semibold text-ink-primary truncate">
-                                {getCategoryLabel(item.type)}
-                              </span>
-                              {item.ids.length > 1 && (
-                                <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border num-tabular shrink-0">
-                                  ×{item.ids.length}
-                                </span>
-                              )}
-                            </div>
-                            {item.note && (
-                              <div className="text-xs text-ink-muted break-words whitespace-normal leading-snug mt-0.5">
-                                {item.note}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                          <span
-                            className={`${amountSizeClass(
-                              formatDisplayMyr(BigInt(item.amountSen)),
-                              "text-xs",
-                              "text-sm sm:text-base"
-                            )} font-bold text-ink-primary whitespace-nowrap`}
-                          >
-                            <MoneyValue sen={BigInt(item.amountSen)} />
-                          </span>
-
-                          {!isClosed && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                deleteExpenseTriggerRef.current = e.currentTarget;
-                                setDeleteExpenseError(null);
-                                setPendingDeleteExpense(item);
-                              }}
-                              aria-label={(() => {
-                                const trimmedNote = item.note?.trim() ?? "";
-                                const shortNote =
-                                  trimmedNote.length > 40 ? `${trimmedNote.slice(0, 40)}…` : trimmedNote;
-                                return `${t.delete} ${getCategoryLabel(item.type)} ${formatDisplayMyr(BigInt(item.amountSen))}${shortNote ? ` (${shortNote})` : ""}`;
-                              })()}
-                              title={t.delete}
-                              className="w-12 h-12 rounded-xl hover:bg-finance-loss-light text-ink-muted hover:text-finance-loss flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 cursor-pointer"
-                            >
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                              </svg>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  !isDraftOpen && (
-                    <div className="p-8 text-center text-sm text-ink-muted">
-                      {t.noExpensesRecorded}
-                    </div>
-                  )
+        {/* Operating Expenses Register & Add Form Column */}
+        <section
+          aria-label={t.expensesTitle}
+          className={`${summary ? "lg:col-span-7" : "lg:col-span-12"} space-y-4`}
+        >
+          <div className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
+            <div className="px-3.5 py-3.5 sm:px-6 sm:py-4 border-b border-surface-border flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-base font-bold text-ink-primary">
+                  {t.expensesListTitle}
+                </h2>
+                {mergedExpenses.length > 0 && (
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border num-tabular shrink-0">
+                    {mergedExpenses.length}{" "}
+                    {mergedExpenses.length === 1 ? t.itemUnitSingular : t.itemsUnit}
+                  </span>
                 )}
+              </div>
+              {!summary && (
+                <MoneyValue
+                  sen={totalExpenseSen}
+                  className="text-sm font-bold text-ink-secondary"
+                />
+              )}
+            </div>
 
-                {/* Inline Add Expense Form */}
-                {isDraftOpen && !isClosed && (
-                  <div className="border-t border-brand-broccoli/30 bg-surface-subtle/35">
-                    <form ref={expenseFormRef} onSubmit={handleAddExpense} className="px-3.5 py-4 sm:p-6 space-y-4">
-                      <div>
-                        <span id="expense-category-label" className="block text-xs font-semibold text-ink-muted mb-2">
-                          {t.expenseCategory}
-                        </span>
-                        <div
-                          role="group"
-                          aria-labelledby="expense-category-label"
-                          className="flex flex-wrap gap-2"
-                        >
-                          {categories.map((cat) => {
-                            const isSelected = newType === cat.key;
-                            return (
-                              <button
-                                key={cat.key}
-                                type="button"
-                                aria-pressed={isSelected}
-                                disabled={adding}
-                                onClick={() => {
-                                  setNewType(cat.key);
-                                  if (cat.key !== "other" && noteError) setNoteError(false);
-                                  if (inlineError) setInlineError(null);
-                                }}
-                                className={`min-h-[48px] lg:min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold border btn-tactile select-none flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer ${
-                                  isSelected
-                                    ? "bg-brand-cta text-brand-cta-ink border-brand-cta shadow-card"
-                                    : "bg-surface border-surface-border text-ink-secondary hover:border-surface-border-strong hover:text-ink-primary"
-                                }`}
-                              >
-                                {cat.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label htmlFor="expense-amount-input" className="block text-xs font-semibold text-ink-secondary mb-1.5">
-                            {t.amount} <span className="text-finance-loss">*</span>
-                          </label>
-                          <div className="relative flex items-center">
-                            <span className="absolute left-3.5 text-sm font-bold text-ink-muted select-none">
-                              RM
+            {mergedExpenses.length > 0 ? (
+              <div className="divide-y divide-surface-border">
+                {mergedExpenses.map((item) => (
+                  <div
+                    key={item.key}
+                    className="pl-3.5 pr-1 sm:pl-6 sm:pr-2 py-3 flex items-center justify-between gap-2 sm:gap-3 hover:bg-surface-subtle/40 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                      <ExpenseCategoryIcon type={item.type} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-sm font-semibold text-ink-primary truncate">
+                            {getCategoryLabel(item.type)}
+                          </span>
+                          {item.ids.length > 1 && (
+                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border num-tabular shrink-0">
+                              ×{item.ids.length}
                             </span>
-                            <input
-                              id="expense-amount-input"
-                              ref={amountInputRef}
-                              type="text"
-                              inputMode="decimal"
-                              disabled={adding}
-                              value={amountInput}
-                              aria-invalid={amountError || undefined}
-                              aria-describedby={amountError ? "expense-amount-error" : undefined}
-                              onChange={(e) => {
-                                const sanitized = sanitizeMoneyInput(e.target.value);
-                                if (sanitized !== null) {
-                                  markTouchedDuringAdd("amount");
-                                  setAmountInput(sanitized);
-                                  if (amountError) setAmountError(false);
-                                  if (inlineError) setInlineError(null);
-                                }
-                              }}
-                              placeholder="0.00"
-                              className={`w-full h-12 pl-11 pr-3 rounded-xl bg-surface-input border ${
-                                amountError ? "border-finance-loss" : "border-surface-border-strong"
-                              } text-base font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
-                                amountError
-                                  ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
-                                  : "focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
-                              } focus-visible:ring-2 transition-colors`}
-                            />
+                          )}
+                        </div>
+                        {item.note && (
+                          <div className="text-xs text-ink-muted break-words whitespace-normal leading-snug mt-0.5">
+                            {item.note}
                           </div>
-                          {amountError && (
-                            <div
-                              id="expense-amount-error"
-                              role="alert"
-                              className="mt-1.5 py-1.5 px-2.5 rounded-lg bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-medium"
-                            >
-                              <span>{t.invalidAmount}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div>
-                          <label htmlFor="expense-note-input" className="block text-xs font-semibold text-ink-secondary mb-1.5">
-                            {t.note} {newType === "other" && <span className="text-finance-loss">*</span>}
-                          </label>
-                          <input
-                            id="expense-note-input"
-                            ref={noteInputRef}
-                            type="text"
-                            disabled={adding}
-                            value={noteInput}
-                            aria-required={newType === "other" || undefined}
-                            aria-invalid={noteError || undefined}
-                            aria-describedby={noteError ? "expense-note-error" : undefined}
-                            onChange={(e) => {
-                              markTouchedDuringAdd("note");
-                              setNoteInput(e.target.value);
-                              if (noteError) setNoteError(false);
-                              if (inlineError) setInlineError(null);
-                            }}
-                            placeholder={newType === "other" ? t.noteRequired : t.noteOptional}
-                            className={`w-full h-12 px-3.5 rounded-xl bg-surface-input border ${
-                              noteError ? "border-finance-loss" : "border-surface-border-strong"
-                            } text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface ${
-                              noteError
-                                ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
-                                : "focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
-                            } focus-visible:ring-2 transition-colors`}
-                          />
-                          {noteError && (
-                            <div
-                              id="expense-note-error"
-                              role="alert"
-                              className="mt-1.5 py-1.5 px-2.5 rounded-lg bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-medium"
-                            >
-                              <span>{t.otherNoteRequired}</span>
-                            </div>
-                          )}
-                        </div>
+                        )}
                       </div>
+                    </div>
 
-                      <div className="flex items-stretch gap-2.5 pt-1">
+                    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                      <span
+                        className={`${amountSizeClass(
+                          formatDisplayMyr(BigInt(item.amountSen)),
+                          "text-xs",
+                          "text-sm sm:text-base"
+                        )} font-bold text-ink-primary whitespace-nowrap`}
+                      >
+                        <MoneyValue sen={BigInt(item.amountSen)} />
+                      </span>
+
+                      {!isClosed && (
                         <button
                           type="button"
-                          disabled={adding}
-                          onClick={() => {
-                            setIsDraftOpen(false);
-                            setNewType(initialNewType);
-                            setAmountInput("");
-                            setNoteInput("");
-                            setAmountError(false);
-                            setNoteError(false);
-                            if (inlineError) setInlineError(null);
-                            requestAnimationFrame(() => addExpenseBtnRef.current?.focus());
+                          onClick={(e) => {
+                            deleteExpenseTriggerRef.current = e.currentTarget;
+                            setDeleteExpenseError(null);
+                            setPendingDeleteExpense(item);
                           }}
-                          className="flex-1 min-h-[48px] px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle text-ink-secondary font-semibold text-sm btn-tactile flex items-center justify-center cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+                          aria-label={(() => {
+                            const trimmedNote = item.note?.trim() ?? "";
+                            const shortNote =
+                              trimmedNote.length > 40 ? `${trimmedNote.slice(0, 40)}…` : trimmedNote;
+                            return `${t.delete} ${getCategoryLabel(item.type)} ${formatDisplayMyr(BigInt(item.amountSen))}${shortNote ? ` (${shortNote})` : ""}`;
+                          })()}
+                          title={t.delete}
+                          className="w-12 h-12 rounded-xl hover:bg-finance-loss-light text-ink-muted hover:text-finance-loss flex items-center justify-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 cursor-pointer"
                         >
-                          {t.cancel}
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={adding}
-                          className="flex-1 min-h-[48px] px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm shadow-card cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli"
-                        >
-                          {adding ? t.saving : t.addExpense}
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                )}
-
-                {/* Add Expense Footer Action */}
-                {!isClosed && !isDraftOpen && (
-                  <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-t border-surface-border bg-surface-subtle/30">
-                    <button
-                      ref={addExpenseBtnRef}
-                      type="button"
-                      onClick={() => {
-                        setIsDraftOpen(true);
-                        requestAnimationFrame(() => {
-                          const form = expenseFormRef.current;
-                          form?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
-                          const firstTarget = form?.querySelector<HTMLElement>(
-                            'button[aria-pressed="true"], input:not([disabled])'
-                          );
-                          firstTarget?.focus({ preventScroll: true });
-                        });
-                      }}
-                      className="w-full min-h-[48px] px-4 rounded-xl bg-brand-broccoli-light hover:bg-[#dff4e7] hover:text-brand-broccoli-dark dark:hover:bg-brand-broccoli/20 dark:hover:text-brand-broccoli border border-brand-broccoli/25 hover:border-brand-broccoli/45 shadow-control text-brand-broccoli font-semibold text-sm btn-tactile flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli transition-colors"
-                    >
-                      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                      </svg>
-                      <span>{t.addExpense}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </section>
-          </div>
-
-          {/* Delete Item Confirmation Dialog (viewport-bounded with scrollable long notes so actions stay reachable) */}
-          {pendingDeleteExpense && (
-            <div
-              ref={deleteExpenseModalRef}
-              tabIndex={-1}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="confirm-delete-expense-title"
-              aria-describedby="confirm-delete-expense-desc"
-              className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down focus:outline-none"
-              onClick={(e) => {
-                if (e.target === e.currentTarget && deletingKey === null) {
-                  setDeleteExpenseError(null);
-                  setPendingDeleteExpense(null);
-                }
-              }}
-            >
-              {/* Persistent non-inert status region outside inner aria-busy card */}
-              <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-                {deletingKey !== null ? t.deleting : ""}
-              </span>
-              <div
-                aria-busy={deletingKey !== null}
-                className="w-full max-w-sm max-h-[calc(100dvh-2rem)] flex flex-col bg-surface rounded-2xl p-6 shadow-popover border border-surface-border gap-5 overflow-hidden"
-              >
-                <div className="flex items-center gap-3.5 shrink-0">
-                  <div className="w-11 h-11 rounded-xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </div>
-                  <div className="min-w-0">
-                    <h3 id="confirm-delete-expense-title" className="text-base font-bold text-ink-primary">
-                      {t.confirmDeleteItemTitle}
-                    </h3>
-                    <p id="confirm-delete-expense-desc" className="text-xs text-ink-muted mt-0.5">
-                      {formatDeleteModalRecordCount(pendingDeleteExpense.ids.length, t)} · {t.confirmDeleteItemDesc}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-surface-subtle border border-surface-border flex flex-col gap-2 min-h-0 flex-1 overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 shrink-0">
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-surface border border-surface-border text-ink-secondary whitespace-nowrap">
-                      {getCategoryLabel(pendingDeleteExpense.type)}
-                    </span>
-                    <span
-                      className={`${amountSizeClass(
-                        formatDisplayMyr(BigInt(pendingDeleteExpense.amountSen)),
-                        "text-xs",
-                        "text-base"
-                      )} font-bold text-finance-loss whitespace-nowrap`}
-                    >
-                      <MoneyValue sen={BigInt(pendingDeleteExpense.amountSen)} />
-                    </span>
-                  </div>
-                  {pendingDeleteExpense.note && (
-                    <div className="relative min-h-0 flex-1 flex flex-col">
-                      <div
-                        ref={deleteExpenseNoteRef}
-                        role="region"
-                        tabIndex={deleteExpenseNoteOverflows ? 0 : undefined}
-                        aria-label={t.note}
-                        onScroll={(e) => {
-                          const el = e.currentTarget;
-                          setDeleteExpenseNoteCanScrollDown(
-                            el.scrollTop + el.clientHeight < el.scrollHeight - 2
-                          );
-                        }}
-                        className={`min-h-0 flex-1 max-h-36 overflow-y-auto px-2.5 py-2 rounded-lg bg-surface/75 border border-surface-border/80 text-xs text-ink-secondary break-words whitespace-normal leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
-                          deleteExpenseNoteOverflows ? "pb-5" : ""
-                        }`}
-                      >
-                        {pendingDeleteExpense.note}
-                      </div>
-                      {deleteExpenseNoteCanScrollDown && (
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-px bottom-px h-7 rounded-b-lg bg-gradient-to-t from-surface from-45% via-surface/95 to-transparent flex items-end justify-center pb-0.5"
-                        >
-                          <svg className="w-3 h-3 text-ink-muted/80" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                           </svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              !isDraftOpen && (
+                <div className="p-8 text-center text-sm text-ink-muted">
+                  {t.noExpensesRecorded}
+                </div>
+              )
+            )}
+
+            {/* Inline Add Expense Form */}
+            {isDraftOpen && !isClosed && (
+              <div className="border-t border-brand-broccoli/30 bg-surface-subtle/35">
+                <form ref={expenseFormRef} onSubmit={handleAddExpense} className="px-3.5 py-4 sm:p-6 space-y-4">
+                  <div>
+                    <span id="expense-category-label" className="block text-xs font-semibold text-ink-muted mb-2">
+                      {t.expenseCategory}
+                    </span>
+                    <div
+                      role="group"
+                      aria-labelledby="expense-category-label"
+                      className="flex flex-wrap gap-2"
+                    >
+                      {categories.map((cat) => {
+                        const isSelected = newType === cat.key;
+                        return (
+                          <button
+                            key={cat.key}
+                            type="button"
+                            aria-pressed={isSelected}
+                            disabled={adding}
+                            onClick={() => {
+                              setNewType(cat.key);
+                              if (cat.key !== "other" && noteError) setNoteError(false);
+                              if (inlineError) setInlineError(null);
+                            }}
+                            className={`min-h-[48px] lg:min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold border btn-tactile select-none flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer ${
+                              isSelected
+                                ? "bg-brand-cta text-brand-cta-ink border-brand-cta shadow-card"
+                                : "bg-surface border-surface-border text-ink-secondary hover:border-surface-border-strong hover:text-ink-primary"
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="expense-amount-input" className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                        {t.amount} <span className="text-finance-loss">*</span>
+                      </label>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3.5 text-sm font-bold text-ink-muted select-none">
+                          RM
+                        </span>
+                        <input
+                          id="expense-amount-input"
+                          ref={amountInputRef}
+                          type="text"
+                          inputMode="decimal"
+                          disabled={adding}
+                          value={amountInput}
+                          aria-invalid={amountError || undefined}
+                          aria-describedby={amountError ? "expense-amount-error" : undefined}
+                          onChange={(e) => {
+                            const sanitized = sanitizeMoneyInput(e.target.value);
+                            if (sanitized !== null) {
+                              markTouchedDuringAdd("amount");
+                              setAmountInput(sanitized);
+                              if (amountError) setAmountError(false);
+                              if (inlineError) setInlineError(null);
+                            }
+                          }}
+                          placeholder="0.00"
+                          className={`w-full h-12 pl-11 pr-3 rounded-xl bg-surface-input border ${
+                            amountError ? "border-finance-loss" : "border-surface-border-strong"
+                          } text-base font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
+                            amountError
+                              ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
+                              : "focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
+                          } focus-visible:ring-2 transition-colors`}
+                        />
+                      </div>
+                      {amountError && (
+                        <div
+                          id="expense-amount-error"
+                          role="alert"
+                          className="mt-1.5 py-1.5 px-2.5 rounded-lg bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-medium"
+                        >
+                          <span>{t.invalidAmount}</span>
                         </div>
                       )}
                     </div>
+
+                    <div>
+                      <label htmlFor="expense-note-input" className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                        {t.note} {newType === "other" && <span className="text-finance-loss">*</span>}
+                      </label>
+                      <input
+                        id="expense-note-input"
+                        ref={noteInputRef}
+                        type="text"
+                        disabled={adding}
+                        value={noteInput}
+                        aria-required={newType === "other" || undefined}
+                        aria-invalid={noteError || undefined}
+                        aria-describedby={noteError ? "expense-note-error" : undefined}
+                        onChange={(e) => {
+                          markTouchedDuringAdd("note");
+                          setNoteInput(e.target.value);
+                          if (noteError) setNoteError(false);
+                          if (inlineError) setInlineError(null);
+                        }}
+                        placeholder={newType === "other" ? t.noteRequired : t.noteOptional}
+                        className={`w-full h-12 px-3.5 rounded-xl bg-surface-input border ${
+                          noteError ? "border-finance-loss" : "border-surface-border-strong"
+                        } text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface ${
+                          noteError
+                            ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
+                            : "focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
+                        } focus-visible:ring-2 transition-colors`}
+                      />
+                      {noteError && (
+                        <div
+                          id="expense-note-error"
+                          role="alert"
+                          className="mt-1.5 py-1.5 px-2.5 rounded-lg bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-medium"
+                        >
+                          <span>{t.otherNoteRequired}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-stretch gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={adding}
+                      onClick={() => {
+                        setIsDraftOpen(false);
+                        setNewType(initialNewType);
+                        setAmountInput("");
+                        setNoteInput("");
+                        setAmountError(false);
+                        setNoteError(false);
+                        if (inlineError) setInlineError(null);
+                        requestAnimationFrame(() => addExpenseBtnRef.current?.focus());
+                      }}
+                      className="flex-1 min-h-[48px] px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle text-ink-secondary font-semibold text-sm btn-tactile flex items-center justify-center cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+                    >
+                      {t.cancel}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={adding}
+                      className="flex-1 min-h-[48px] px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm shadow-card cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli"
+                    >
+                      {adding ? t.saving : t.addExpense}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* Add Expense Footer Action */}
+            {!isClosed && !isDraftOpen && (
+              <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-t border-surface-border bg-surface-subtle/30">
+                <button
+                  ref={addExpenseBtnRef}
+                  type="button"
+                  onClick={() => {
+                    setIsDraftOpen(true);
+                    requestAnimationFrame(() => {
+                      const form = expenseFormRef.current;
+                      form?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+                      const firstTarget = form?.querySelector<HTMLElement>(
+                        'button[aria-pressed="true"], input:not([disabled])'
+                      );
+                      firstTarget?.focus({ preventScroll: true });
+                    });
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-brand-broccoli-light hover:bg-[#dff4e7] hover:text-brand-broccoli-dark dark:hover:bg-brand-broccoli/20 dark:hover:text-brand-broccoli border border-brand-broccoli/25 hover:border-brand-broccoli/45 shadow-control text-brand-broccoli font-semibold text-sm btn-tactile flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli transition-colors"
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                  <span>{t.addExpense}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Delete Item Confirmation Dialog (viewport-bounded with scrollable long notes so actions stay reachable) */}
+      {pendingDeleteExpense && (
+        <div
+          ref={deleteExpenseModalRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-expense-title"
+          aria-describedby="confirm-delete-expense-desc"
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down focus:outline-none"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && deletingKey === null) {
+              setDeleteExpenseError(null);
+              setPendingDeleteExpense(null);
+            }
+          }}
+        >
+          {/* Persistent non-inert status region outside inner aria-busy card */}
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {deletingKey !== null ? t.deleting : ""}
+          </span>
+          <div
+            aria-busy={deletingKey !== null}
+            className="w-full max-w-sm max-h-[calc(100dvh-2rem)] flex flex-col bg-surface rounded-2xl p-6 shadow-popover border border-surface-border gap-5 overflow-hidden"
+          >
+            <div className="flex items-center gap-3.5 shrink-0">
+              <div className="w-11 h-11 rounded-xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3 id="confirm-delete-expense-title" className="text-base font-bold text-ink-primary">
+                  {t.confirmDeleteItemTitle}
+                </h3>
+                <p id="confirm-delete-expense-desc" className="text-xs text-ink-muted mt-0.5">
+                  {formatDeleteModalRecordCount(pendingDeleteExpense.ids.length, t)} · {t.confirmDeleteItemDesc}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-surface-subtle border border-surface-border flex flex-col gap-2 min-h-0 flex-1 overflow-hidden">
+              <div className="flex items-center justify-between gap-2 shrink-0">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-surface border border-surface-border text-ink-secondary whitespace-nowrap">
+                  {getCategoryLabel(pendingDeleteExpense.type)}
+                </span>
+                <span
+                  className={`${amountSizeClass(
+                    formatDisplayMyr(BigInt(pendingDeleteExpense.amountSen)),
+                    "text-xs",
+                    "text-base"
+                  )} font-bold text-finance-loss whitespace-nowrap`}
+                >
+                  <MoneyValue sen={BigInt(pendingDeleteExpense.amountSen)} />
+                </span>
+              </div>
+              {pendingDeleteExpense.note && (
+                <div className="relative min-h-0 flex-1 flex flex-col">
+                  <div
+                    ref={deleteExpenseNoteRef}
+                    role="region"
+                    tabIndex={deleteExpenseNoteOverflows ? 0 : undefined}
+                    aria-label={t.note}
+                    onScroll={(e) => {
+                      const el = e.currentTarget;
+                      setDeleteExpenseNoteCanScrollDown(
+                        el.scrollTop + el.clientHeight < el.scrollHeight - 2
+                      );
+                    }}
+                    className={`min-h-0 flex-1 max-h-36 overflow-y-auto px-2.5 py-2 rounded-lg bg-surface/75 border border-surface-border/80 text-xs text-ink-secondary break-words whitespace-normal leading-relaxed focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
+                      deleteExpenseNoteOverflows ? "pb-5" : ""
+                    }`}
+                  >
+                    {pendingDeleteExpense.note}
+                  </div>
+                  {deleteExpenseNoteCanScrollDown && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-px bottom-px h-7 rounded-b-lg bg-gradient-to-t from-surface from-45% via-surface/95 to-transparent flex items-end justify-center pb-0.5"
+                    >
+                      <svg className="w-3 h-3 text-ink-muted/80" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </div>
                   )}
                 </div>
-
-                {deleteExpenseError && (
-                  <p role="alert" className="text-sm font-semibold text-finance-loss text-center break-words whitespace-normal shrink-0">
-                    {deleteExpenseError}
-                  </p>
-                )}
-
-                <div className="flex items-stretch gap-2.5 pt-1 shrink-0">
-                  <button
-                    type="button"
-                    autoFocus
-                    disabled={deletingKey !== null}
-                    onClick={() => {
-                      setDeleteExpenseError(null);
-                      setPendingDeleteExpense(null);
-                    }}
-                    className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer"
-                  >
-                    {t.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deletingKey !== null}
-                    onClick={async () => {
-                      const ok = await handleDeleteExpense(
-                        pendingDeleteExpense.key,
-                        pendingDeleteExpense.ids
-                      );
-                      if (ok) {
-                        setDeleteExpenseError(null);
-                        setPendingDeleteExpense(null);
-                      }
-                    }}
-                    className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    {deletingKey !== null ? t.deleting : t.confirmDeleteBtn}
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
-          )}
 
-          {/* Unsaved Operating Expense Draft Guard Modal */}
-          {pendingNavigation !== null && (
-            <div
-              ref={discardModalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="discard-expense-title"
-              aria-describedby="discard-expense-desc"
-              className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setPendingNavigation(null);
-              }}
-            >
-              <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
-                <div className="space-y-1.5">
-                  <h3 id="discard-expense-title" className="text-lg font-bold text-ink-primary">
-                    {t.discardUnsavedTitle}
-                  </h3>
-                  <p id="discard-expense-desc" className="text-[13px] text-ink-muted leading-relaxed">
-                    {pendingNavigation.isMonthSwitch
-                      ? t.discardUnsavedExpenseMonthDesc
-                      : t.discardUnsavedExpenseDesc}
-                  </p>
-                </div>
+            {deleteExpenseError && (
+              <p role="alert" className="text-sm font-semibold text-finance-loss text-center break-words whitespace-normal shrink-0">
+                {deleteExpenseError}
+              </p>
+            )}
 
-                <div className="flex items-stretch gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    autoFocus
-                    onClick={() => setPendingNavigation(null)}
-                    className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
-                  >
-                    {t.keepEditingBtn}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = pendingNavigation;
-                      setPendingNavigation(null);
-                      setIsDraftOpen(false);
-                      setNewType(initialNewType);
-                      setAmountInput("");
-                      setNoteInput("");
-                      setAmountError(false);
-                      setNoteError(false);
-                      if (typeof target.historyDelta === "number") {
-                        proceedHistoryNavigation(target.historyDelta);
-                      } else {
-                        router.push(target.href);
-                      }
-                    }}
-                    className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
-                  >
-                    {pendingNavigation.isMonthSwitch
-                      ? t.discardAndSwitchMonthBtn
-                      : t.discardAndSwitchBtn}
-                  </button>
-                </div>
-              </div>
+            <div className="flex items-stretch gap-2.5 pt-1 shrink-0">
+              <button
+                type="button"
+                autoFocus
+                disabled={deletingKey !== null}
+                onClick={() => {
+                  setDeleteExpenseError(null);
+                  setPendingDeleteExpense(null);
+                }}
+                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={deletingKey !== null}
+                onClick={async () => {
+                  const ok = await handleDeleteExpense(
+                    pendingDeleteExpense.key,
+                    pendingDeleteExpense.ids
+                  );
+                  if (ok) {
+                    setDeleteExpenseError(null);
+                    setPendingDeleteExpense(null);
+                  }
+                }}
+                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {deletingKey !== null ? t.deleting : t.confirmDeleteBtn}
+              </button>
             </div>
-          )}
-        </>
+          </div>
+        </div>
+      )}
+
+      {/* Unsaved Operating Expense Draft Guard Modal */}
+      {pendingNavigation !== null && (
+        <div
+          ref={discardModalRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="discard-expense-title"
+          aria-describedby="discard-expense-desc"
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPendingNavigation(null);
+          }}
+        >
+          <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
+            <div className="space-y-1.5">
+              <h3 id="discard-expense-title" className="text-lg font-bold text-ink-primary">
+                {t.discardUnsavedTitle}
+              </h3>
+              <p id="discard-expense-desc" className="text-[13px] text-ink-muted leading-relaxed">
+                {pendingNavigation.isMonthSwitch
+                  ? t.discardUnsavedExpenseMonthDesc
+                  : t.discardUnsavedExpenseDesc}
+              </p>
+            </div>
+
+            <div className="flex items-stretch gap-2.5 pt-1">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setPendingNavigation(null)}
+                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+              >
+                {t.keepEditingBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingNavigation;
+                  setPendingNavigation(null);
+                  setIsDraftOpen(false);
+                  setNewType(initialNewType);
+                  setAmountInput("");
+                  setNoteInput("");
+                  setAmountError(false);
+                  setNoteError(false);
+                  if (typeof target.historyDelta === "number") {
+                    proceedHistoryNavigation(target.historyDelta);
+                  } else {
+                    router.push(target.href);
+                  }
+                }}
+                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+              >
+                {pendingNavigation.isMonthSwitch
+                  ? t.discardAndSwitchMonthBtn
+                  : t.discardAndSwitchBtn}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       </div>
     </>

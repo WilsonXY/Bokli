@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveActiveMonthView } from "./months";
-import type { MonthStatus, MonthTile } from "@/services/dashboard";
+import type { MonthStatus, MonthTile } from "@/lib/cloud-contract";
 
 function tile(month: string, status: MonthStatus = "open"): MonthTile {
   return {

@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import React, { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
-import { apiFetch } from "@/lib/cloud-client";
+import { save } from "@/lib/cloud-client";
 import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
 import { useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
@@ -15,30 +15,29 @@ import {
   CostCategoryIcon,
   TngIcon,
 } from "@/components/BokliIcons";
-import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
+import type { CostCategory } from "@/lib/vocab";
 import {
-  CostLineAmountOverflowError,
-  costLineIdentityKey,
-  groupCostLines,
-  type CostLineGroup,
-} from "@/lib/cost-line-group";
+  consolidateCostLinesForSave,
+  createNewCostLine,
+  draftReducer,
+  findMissingOtherNoteIndex,
+  findZeroCostLineIndex,
+  getCostLineKey,
+  isDraftModified,
+  loadKeepsDraft,
+  mergeCostLines,
+  newDraft,
+  senToDecimalStr,
+  toggleCostLineExpansion,
+  type CostLineItem,
+} from "@/components/daily-sheet-draft";
 import type { CostLine } from "@/db/schema";
 import { formatWeekday } from "@/lib/datetime";
 import { scrollBehavior } from "@/lib/motion";
 
-export interface CostLineItem {
-  id?: number;
-  ids?: number[];
-  category: CostCategory;
-  amountSen: number;
-  note?: string | null;
-  clientId?: string;
-  amountInput?: string;
-}
-
 export interface DailySheetFormProps {
-  /** Cloud build: re-fetch the page data; router.refresh() only re-renders a static page. */
-  onRefresh?: () => void;
+  /** Re-fetches the page data (the page is static, so router.refresh() would not). */
+  onRefresh: () => void;
   date: string;
   initialCashSen: number;
   initialTngSen: number;
@@ -58,377 +57,6 @@ export interface DailySheetFormProps {
 
 // How long the save-success banner stays visible before it auto-dismisses.
 const SUCCESS_BANNER_MS = 3500;
-
-export function normalizeNote(note?: unknown): string {
-  if (typeof note !== "string") {
-    return "";
-  }
-  return note.trim();
-}
-
-// Save-gate helper: index of the first "other"-category line missing its
-// required note, or -1. Used by handleSave to block the request client-side.
-export function findMissingOtherNoteIndex(
-  lines: Pick<CostLineItem, "category" | "note">[]
-): number {
-  return lines.findIndex((line) => isOtherNoteMissing(line.category, line.note));
-}
-
-// Save-gate helper: index of the first cost line with zero or non-positive amount,
-// or -1. Used to block save and display inline invalid-amount error under that row.
-export function findZeroCostLineIndex(
-  lines: Pick<CostLineItem, "amountSen">[]
-): number {
-  return lines.findIndex((line) => line.amountSen <= 0);
-}
-
-export function areIdsEqual(a?: number[], b?: number[]): boolean {
-  const listA = a ?? [];
-  const listB = b ?? [];
-  if (listA.length !== listB.length) return false;
-  const sortedA = [...listA].sort((x, y) => x - y);
-  const sortedB = [...listB].sort((x, y) => x - y);
-  return sortedA.every((val, idx) => val === sortedB[idx]);
-}
-
-export function getCostLineKey(line: CostLineItem, fallbackIndex?: number): string {
-  if (line.id !== undefined) return `cost-line-${line.id}`;
-  if (line.ids && line.ids.length > 0) return `cost-line-${line.ids.slice().sort((a, b) => a - b).join("-")}`;
-  if (line.clientId) return `cost-line-${line.clientId}`;
-  const norm = normalizeNote(line.note);
-  if (norm) return `cost-line-${line.category}-${norm}`;
-  return `cost-line-${line.category}-${fallbackIndex ?? "new"}`;
-}
-
-function senToDecimalStr(sen: number): string {
-  if (!sen) return "";
-  const ringgit = Math.floor(sen / 100);
-  const cents = (sen % 100).toString().padStart(2, "0");
-  return cents === "00" ? `${ringgit}` : `${ringgit}.${cents}`;
-}
-
-function extractCostLineIds(line: CostLineItem): number[] {
-  return [
-    ...(line.ids ?? []),
-    ...(line.id !== undefined && (!line.ids || !line.ids.includes(line.id)) ? [line.id] : []),
-  ];
-}
-
-// Folds a merged group back into one form row: first-seen category/note/position,
-// exact summed amount, every underlying id once (so deleting the row drops the
-// whole group), and the first clientId that exists.
-function toMergedCostLine(group: CostLineGroup<CostLineItem>): CostLineItem {
-  const first = group.members[0];
-  const ids: number[] = [];
-  for (const member of group.members) {
-    for (const id of extractCostLineIds(member)) {
-      if (!ids.includes(id)) ids.push(id);
-    }
-  }
-  return {
-    category: first.category,
-    note: first.note,
-    amountSen: group.amountSen,
-    amountInput: senToDecimalStr(group.amountSen),
-    ids,
-    clientId: group.members.find((m) => m.clientId !== undefined)?.clientId,
-  };
-}
-
-// Merges the draft by the shared Cost Line identity (groupCostLines). Rows with
-// amount <= 0 are unsaved drafts: they are never merged and keep their position,
-// so the save gate can flag them. A row that is not merged is returned as the
-// same object, so its in-progress input is untouched. Throws
-// CostLineAmountOverflowError (index into `lines`) instead of clamping.
-export function consolidateCostLines(lines: CostLineItem[]): CostLineItem[] {
-  const positiveIdx: number[] = [];
-  lines.forEach((line, i) => {
-    if (line.amountSen > 0) positiveIdx.push(i);
-  });
-
-  let groups: CostLineGroup<CostLineItem>[];
-  try {
-    groups = groupCostLines(positiveIdx.map((i) => lines[i]));
-  } catch (err) {
-    if (err instanceof CostLineAmountOverflowError) {
-      throw new CostLineAmountOverflowError(positiveIdx[err.index], err.message);
-    }
-    throw err;
-  }
-
-  const groupAt = new Map<number, CostLineGroup<CostLineItem>>();
-  for (const group of groups) groupAt.set(positiveIdx[group.indexes[0]], group);
-
-  const result: CostLineItem[] = [];
-  lines.forEach((line, i) => {
-    if (line.amountSen <= 0) {
-      result.push(line);
-      return;
-    }
-    const group = groupAt.get(i);
-    if (!group) return;
-    result.push(group.members.length === 1 ? line : toMergedCostLine(group));
-  });
-  return result;
-}
-
-function normalizeLoadedCostLine(line: CostLineItem): CostLineItem {
-  return {
-    category: line.category,
-    note: normalizeNote(line.note) || null,
-    amountSen: line.amountSen,
-    amountInput: line.amountInput ?? senToDecimalStr(line.amountSen),
-    ids: extractCostLineIds(line),
-    clientId: line.clientId,
-  };
-}
-
-// Load path (server props / save response): normalizes each row (trimmed note,
-// id folded into ids, amountInput derived) and then applies the same merge.
-export function mergeCostLines(lines: CostLineItem[]): CostLineItem[] {
-  return consolidateCostLines(lines.map(normalizeLoadedCostLine));
-}
-
-// Non-throwing consolidate for draft paths (add, expand, save): on overflow
-// the draft is kept exactly as-is (never merged, never clamped) and the index of
-// the row that could not be merged is reported; the save gate then blocks it.
-export function tryConsolidateCostLines(lines: CostLineItem[]): {
-  lines: CostLineItem[];
-  overflowIndex: number | null;
-} {
-  try {
-    return { lines: consolidateCostLines(lines), overflowIndex: null };
-  } catch (err) {
-    if (err instanceof CostLineAmountOverflowError) {
-      return { lines, overflowIndex: err.index };
-    }
-    throw err;
-  }
-}
-
-// Save-gate helper: consolidates the draft and returns the index of the first
-// row that blocks saving on its amount (a merge that would overflow, or an
-// unsaved <= 0 draft), or null.
-export function consolidateCostLinesForSave(lines: CostLineItem[]): {
-  lines: CostLineItem[];
-  amountErrorIndex: number | null;
-} {
-  const result = tryConsolidateCostLines(lines);
-  if (result.overflowIndex !== null) {
-    return { lines: result.lines, amountErrorIndex: result.overflowIndex };
-  }
-  const zeroIdx = findZeroCostLineIndex(result.lines);
-  return { lines: result.lines, amountErrorIndex: zeroIdx === -1 ? null : zeroIdx };
-}
-
-function isUntouchedCostLinePlaceholder(line: CostLineItem): boolean {
-  return (
-    line.amountSen <= 0 &&
-    (line.amountInput ?? "").trim() === "" &&
-    (line.note ?? "").trim() === "" &&
-    line.category === "restock"
-  );
-}
-
-export function createNewCostLine(
-  costLines: CostLineItem[],
-  newLineFactory?: () => CostLineItem
-): { lines: CostLineItem[]; expandedIndex: number; reopenedPartial?: boolean } {
-  // (1) consolidate existing lines (kept unmerged if a merge would overflow)
-  const consolidated = tryConsolidateCostLines(costLines).lines;
-  // Preserve filled lines AND any partially entered zero-amount line (chosen category, note, or typed amount)
-  const kept = consolidated.filter((line) => !isUntouchedCostLinePlaceholder(line));
-  const partialIdx = kept.findIndex((line) => line.amountSen <= 0);
-  if (partialIdx !== -1) {
-    return {
-      lines: kept,
-      expandedIndex: partialIdx,
-      reopenedPartial: true,
-    };
-  }
-  // (3) append one fresh empty row and expand it
-  const newLine: CostLineItem = newLineFactory
-    ? newLineFactory()
-    : {
-        clientId: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        category: "restock",
-        amountSen: 0,
-        amountInput: "",
-        note: "",
-        ids: [],
-      };
-  return {
-    lines: [...kept, newLine],
-    expandedIndex: kept.length,
-    reopenedPartial: false,
-  };
-}
-
-export function findConsolidatedLineIndex(
-  targetLine: CostLineItem,
-  consolidated: CostLineItem[]
-): number {
-  if (targetLine.clientId) {
-    const idx = consolidated.findIndex((l) => l.clientId === targetLine.clientId);
-    if (idx !== -1) return idx;
-  }
-
-  const refIdx = consolidated.indexOf(targetLine);
-  if (refIdx !== -1) return refIdx;
-
-  if (targetLine.id !== undefined) {
-    const idIdx = consolidated.findIndex((l) => l.id === targetLine.id);
-    if (idIdx !== -1) return idIdx;
-  }
-
-  if (targetLine.amountSen > 0) {
-    if (targetLine.id !== undefined) {
-      const mergedWithIdIdx = consolidated.findIndex(
-        (l) => l.ids && l.ids.includes(targetLine.id!)
-      );
-      if (mergedWithIdIdx !== -1) return mergedWithIdIdx;
-    }
-    if (targetLine.ids && targetLine.ids.length > 0) {
-      const mergedWithIdsIdx = consolidated.findIndex(
-        (l) => l.ids && l.ids.some((id) => targetLine.ids!.includes(id))
-      );
-      if (mergedWithIdsIdx !== -1) return mergedWithIdsIdx;
-    }
-
-    const targetKey = costLineIdentityKey(targetLine.category, targetLine.note);
-    const keyIdx = consolidated.findIndex(
-      (l) => l.amountSen > 0 && costLineIdentityKey(l.category, l.note) === targetKey
-    );
-    if (keyIdx !== -1) return keyIdx;
-  }
-
-  return consolidated.findIndex(
-    (l) =>
-      l.category === targetLine.category &&
-      l.amountSen === targetLine.amountSen &&
-      normalizeNote(l.note) === normalizeNote(targetLine.note)
-  );
-}
-
-export function toggleCostLineExpansion(
-  lines: CostLineItem[],
-  clickedIndex: number,
-  currentExpandedIndex: number | null,
-  options?: {
-    noteErrorIndex?: number | null;
-    costAmountErrorIndex?: number | null;
-  }
-): {
-  lines: CostLineItem[];
-  expandedIndex: number | null;
-  noteErrorIndex: number | null;
-  costAmountErrorIndex: number | null;
-} {
-  const clickedLine = lines[clickedIndex];
-  if (!clickedLine) {
-    return {
-      lines,
-      expandedIndex: currentExpandedIndex,
-      noteErrorIndex: options?.noteErrorIndex ?? null,
-      costAmountErrorIndex: options?.costAmountErrorIndex ?? null,
-    };
-  }
-
-  const { lines: consolidated, overflowIndex } = tryConsolidateCostLines(lines);
-  if (overflowIndex !== null) {
-    return {
-      lines,
-      expandedIndex: currentExpandedIndex === clickedIndex ? null : clickedIndex,
-      noteErrorIndex: options?.noteErrorIndex ?? null,
-      costAmountErrorIndex: options?.costAmountErrorIndex ?? null,
-    };
-  }
-
-  let noteErrorIndex: number | null = null;
-  if (options?.noteErrorIndex !== undefined && options.noteErrorIndex !== null) {
-    const errLine = lines[options.noteErrorIndex];
-    if (errLine) {
-      const newIdx = findConsolidatedLineIndex(errLine, consolidated);
-      if (
-        newIdx !== -1 &&
-        isOtherNoteMissing(consolidated[newIdx].category, consolidated[newIdx].note)
-      ) {
-        noteErrorIndex = newIdx;
-      }
-    }
-  }
-
-  let costAmountErrorIndex: number | null = null;
-  if (options?.costAmountErrorIndex !== undefined && options.costAmountErrorIndex !== null) {
-    const errLine = lines[options.costAmountErrorIndex];
-    if (errLine) {
-      const newIdx = findConsolidatedLineIndex(errLine, consolidated);
-      if (newIdx !== -1 && consolidated[newIdx].amountSen <= 0) {
-        costAmountErrorIndex = newIdx;
-      }
-    }
-  }
-
-  const clickedKey = costLineIdentityKey(clickedLine.category, clickedLine.note);
-  const wasMergedAway =
-    clickedLine.amountSen > 0 &&
-    lines.slice(0, clickedIndex).some(
-      (l) => l.amountSen > 0 && costLineIdentityKey(l.category, l.note) === clickedKey
-    );
-
-  const targetIdx = findConsolidatedLineIndex(clickedLine, consolidated);
-
-  let nextExpandedIndex: number | null;
-  if (wasMergedAway) {
-    nextExpandedIndex = targetIdx !== -1 ? targetIdx : null;
-  } else {
-    const wasExpanded = currentExpandedIndex === clickedIndex;
-    nextExpandedIndex = wasExpanded ? null : (targetIdx !== -1 ? targetIdx : null);
-  }
-
-  return {
-    lines: consolidated,
-    expandedIndex: nextExpandedIndex,
-    noteErrorIndex,
-    costAmountErrorIndex,
-  };
-}
-
-// Fields of the visible draft that the in-flight rebase tracks independently.
-export type DraftField = "cash" | "tng" | "costLines";
-
-// Rebase helper (local-first draft + authoritative baseline). After a save
-// returns, the server snapshot is authoritative for the *baseline*, but it must
-// never overwrite cost lines the Operator edited while the request was still in
-// flight — mom's typing wins. An untouched draft takes the saved rows verbatim;
-// a touched draft keeps every local row exactly as typed and only adopts the
-// saved row ids where the content still matches, so the baseline diff flags
-// precisely the rows she changed mid-flight and the next save re-sends the
-// merged draft.
-export function rebaseCostLinesAfterSave(
-  localLines: CostLineItem[],
-  savedLines: CostLineItem[],
-  touchedDuringSave: boolean
-): CostLineItem[] {
-  if (!touchedDuringSave) return savedLines;
-
-  const claimed = new Set<number>();
-  return localLines.map((line) => {
-    const matchIdx = savedLines.findIndex(
-      (saved, i) =>
-        !claimed.has(i) &&
-        saved.category === line.category &&
-        saved.amountSen === line.amountSen &&
-        normalizeNote(saved.note) === normalizeNote(line.note)
-    );
-    if (matchIdx === -1) {
-      // Edited during the flight: keep her value, untouched by the snapshot.
-      return line;
-    }
-    claimed.add(matchIdx);
-    return { ...line, id: savedLines[matchIdx].id, ids: savedLines[matchIdx].ids };
-  });
-}
 
 // The delete-sheet modal may only open while no other confirmation is open:
 // the save and Cost Line delete confirmations render later at the same z-50,
@@ -458,7 +86,7 @@ export function DailySheetForm({
   initialExpandedIndex,
 }: DailySheetFormProps) {
   const router = useRouter();
-  const refresh = onRefresh ?? (() => router.refresh());
+  const refresh = onRefresh;
   const { t, lang } = useI18n();
   const [, startTransition] = useTransition();
 
@@ -480,13 +108,11 @@ export function DailySheetForm({
 
   const initCashStr = initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen);
   const initTngStr = initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen);
-  const [cashInput, setCashInput] = useState(initCashStr);
-  const [tngInput, setTngInput] = useState(initTngStr);
-
-  // Cost lines state - merged on frontend if same category and same note
-  const [costLines, setCostLines] = useState<CostLineItem[]>(() =>
-    mergeCostLines(initialCostLines)
+  const [draft, dispatch] = useReducer(draftReducer, null, () =>
+    newDraft(date, { cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) })
   );
+  const { cashInput, tngInput, costLines, baseline } = draft;
+  const isModified = isDraftModified(draft);
 
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [saveModalError, setSaveModalError] = useState<string | null>(null);
@@ -495,7 +121,7 @@ export function DailySheetForm({
   const [showDiscardDraftModal, setShowDiscardDraftModal] = useState(false);
   const [deletingSheet, setDeletingSheet] = useState(false);
   // The delete-sheet modal's own error, apart from the shared errorMessage: the
-  // router.refresh() after a refused (409) delete takes the prop-sync full-reset
+  // refresh after a refused (409) delete takes the prop-sync full-reset
   // branch, which clears errorMessage, and the Operator would lose the only sign
   // that nothing was deleted. Cleared only when she reopens or retries.
   const [deleteSheetError, setDeleteSheetError] = useState<string | null>(null);
@@ -697,59 +323,17 @@ export function DailySheetForm({
     }
   }, [costAmountErrorIndex]);
 
-  // Draft fields the Operator touched after the save request left the browser.
-  // Inputs are disabled while `saving`, but a keystroke can still land in the
-  // same tick (queued event, IME commit, paste) and the confirm/delete handlers
-  // stay live, so this set — not the disabled attribute — is what guarantees no
-  // keystroke is lost. Non-null only while a save is in flight.
-  const touchedDuringSaveRef = useRef<Set<DraftField> | null>(null);
-  // Sticky "she touched the draft at some point" flag for the prop-sync gate
-  // below: isModified alone misses a mid-flight keystroke that lands the draft
-  // back on the baseline (e.g. retyped "12.50" over "12.5" — same sen, so
-  // isModified is false), and the full-reset branch would then wipe the
-  // retyped formatting. Cleared only by explicit date navigation.
-  const draftEverTouchedRef = useRef(false);
-
-  function markTouchedDuringSave(field: DraftField) {
-    touchedDuringSaveRef.current?.add(field);
-    draftEverTouchedRef.current = true;
-  }
-
-  // Baseline state representing the saved/initial state for the selected date
-  const [baseline, setBaseline] = useState(() => ({
-    cashInput: initCashStr,
-    tngInput: initTngStr,
-    costLines: mergeCostLines(initialCostLines),
-  }));
-
-  // Check if current form inputs differ from baseline
-  const isModified = useMemo(() => {
-    if (cashInput.trim() !== baseline.cashInput.trim()) return true;
-    if (tngInput.trim() !== baseline.tngInput.trim()) return true;
-    if (costLines.length !== baseline.costLines.length) return true;
-
-    for (let i = 0; i < costLines.length; i++) {
-      const curr = costLines[i];
-      const base = baseline.costLines[i];
-      if (
-        !base ||
-        curr.category !== base.category ||
-        curr.amountSen !== base.amountSen ||
-        normalizeNote(curr.note) !== normalizeNote(base.note) ||
-        !areIdsEqual(curr.ids, base.ids)
-      ) {
-        return true;
-      }
-    }
-    return false;
-  }, [cashInput, tngInput, costLines, baseline]);
-
-  // Mirror the dirty flag into a ref so the prop-sync effect can consult it
-  // without re-running (and resetting the form) on every keystroke.
-  const isModifiedRef = useRef(isModified);
+  // The prop-sync effect and the unsaved-changes guard read the draft through a
+  // ref, so they do not re-run (and reset the form) on every keystroke. Keep this
+  // effect above the prop-sync one: effects run in order, so the ref is current
+  // when new page data arrives.
+  const draftRef = useRef(draft);
   useEffect(() => {
-    isModifiedRef.current = isModified;
-  }, [isModified]);
+    draftRef.current = draft;
+  }, [draft]);
+  // The date this form shows now: a save or delete that returns after she moved
+  // to another date shows no banner for it.
+  const dateRef = useRef(date);
 
   useEffect(() => {
     const updateDockStuck = () => {
@@ -776,49 +360,27 @@ export function DailySheetForm({
     };
   }, []);
 
-  const prevDateRef = useRef(date);
-
+  // New page data (first load, refresh after a save, date change). A refresh may
+  // not overwrite a draft she has touched; see draftReducer "loaded".
   useEffect(() => {
-    const cashStr = initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen);
-    const tngStr = initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen);
-    const mergedInitial = mergeCostLines(initialCostLines);
-    const dateChanged = prevDateRef.current !== date;
-    prevDateRef.current = date;
-
-    // Same rebase invariant as handleSave: the router.refresh() fired after a
-    // save re-delivers the server props, and that snapshot may not overwrite a
-    // draft the Operator has already touched. Take it as the authoritative
-    // baseline only. Switching date is explicit navigation, so it still reloads.
-    if (!dateChanged && (isModifiedRef.current || draftEverTouchedRef.current)) {
-      setBaseline({
-        cashInput: cashStr,
-        tngInput: tngStr,
-        costLines: mergedInitial,
-      });
-      return;
+    const snapshot = {
+      cashInput: initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen),
+      tngInput: initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen),
+      costLines: mergeCostLines(initialCostLines),
+    };
+    dateRef.current = date;
+    if (!loadKeepsDraft(draftRef.current, date)) {
+      const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
+      setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
+      setShowDiscardDraftModal(false);
+      setErrorMessage(null);
     }
-
-    draftEverTouchedRef.current = false;
-    setCashInput(cashStr);
-    setTngInput(tngStr);
-    setCostLines(mergedInitial);
-    setBaseline({
-      cashInput: cashStr,
-      tngInput: tngStr,
-      costLines: mergedInitial,
-    });
-    const zeroIdx = mergedInitial.findIndex((l) => l.amountSen === 0);
-    setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (mergedInitial.length === 1 ? 0 : null));
-    setShowDiscardDraftModal(false);
-    setErrorMessage(null);
+    dispatch({ type: "loaded", date, snapshot });
   }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines]);
 
   // Revert modifications back to baseline
   function handleRevert() {
-    draftEverTouchedRef.current = false;
-    setCashInput(baseline.cashInput);
-    setTngInput(baseline.tngInput);
-    setCostLines(baseline.costLines);
+    dispatch({ type: "reverted" });
     setExpandedIndex((prev) =>
       prev !== null && prev < baseline.costLines.length ? prev : null
     );
@@ -859,11 +421,10 @@ export function DailySheetForm({
   // Create and expand a new empty cost line with stable clientId
   function handleCreateNewCostLine() {
     if (isClosed) return;
-    markTouchedDuringSave("costLines");
     setNoteErrorIndex(null);
     setCostAmountErrorIndex(null);
     const result = createNewCostLine(costLines);
-    setCostLines(result.lines);
+    dispatch({ type: "edited", field: "costLines", lines: result.lines });
     setExpandedIndex(result.expandedIndex);
     requestAnimationFrame(() => {
       const editor = expandedEditorRef.current;
@@ -881,7 +442,6 @@ export function DailySheetForm({
   }
 
   function handleUpdateCostLine(index: number, patch: Partial<CostLineItem>) {
-    markTouchedDuringSave("costLines");
     if (
       (patch.note !== undefined && index === noteErrorIndex) ||
       (patch.category !== undefined && patch.category !== "other" && index === noteErrorIndex)
@@ -896,17 +456,18 @@ export function DailySheetForm({
     }
     if (successMessage) dismissSuccessMessage();
     setExpandedIndex(index);
-    setCostLines((prev) =>
-      prev.map((line, i) => (i === index ? { ...line, ...patch } : line))
-    );
+    dispatch({
+      type: "edited",
+      field: "costLines",
+      lines: (prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)),
+    });
   }
 
   function handleRemoveCostLine(index: number) {
     if (isClosed) return;
-    markTouchedDuringSave("costLines");
     setNoteErrorIndex(null);
     setCostAmountErrorIndex(null);
-    setCostLines((prev) => prev.filter((_, i) => i !== index));
+    dispatch({ type: "edited", field: "costLines", lines: (prev) => prev.filter((_, i) => i !== index) });
     setExpandedIndex((prev) => {
       if (prev === null) return null;
       if (prev === index) return null;
@@ -917,12 +478,11 @@ export function DailySheetForm({
 
   function handleToggleCostLine(index: number) {
     if (isClosed) return;
-    markTouchedDuringSave("costLines");
     const result = toggleCostLineExpansion(costLines, index, expandedIndex, {
       noteErrorIndex,
       costAmountErrorIndex,
     });
-    setCostLines(result.lines);
+    dispatch({ type: "edited", field: "costLines", lines: result.lines });
     setExpandedIndex(result.expandedIndex);
     setNoteErrorIndex(result.noteErrorIndex);
     setCostAmountErrorIndex(result.costAmountErrorIndex);
@@ -937,7 +497,7 @@ export function DailySheetForm({
       return false;
     }
     const { lines: consolidated, amountErrorIndex } = consolidateCostLinesForSave(costLines);
-    setCostLines(consolidated);
+    dispatch({ type: "tidied", costLines: consolidated });
 
     if (amountErrorIndex !== null) {
       // The field error sits behind the confirm dialog: close it so focus can land.
@@ -971,36 +531,43 @@ export function DailySheetForm({
     setSaveModalError(null);
     dismissSuccessMessage();
 
-    // Open the touched-fields window for the duration of the flight.
-    touchedDuringSaveRef.current = new Set<DraftField>();
+    // Open the touched-fields window for the duration of the flight: inputs are
+    // disabled while saving, but a keystroke can still land in the same tick
+    // (queued event, IME commit, paste), and none may be lost.
+    dispatch({ type: "saveStarted" });
     mutationInFlightRef.current = "save";
     setSaving(true);
     const savedDate = date;
-    let navigatedAway = false;
     let succeeded = false;
+    const showSaveError = (msg: string) => {
+      if (showConfirmModalRef.current) {
+        setSaveModalError(msg);
+        requestAnimationFrame(() => {
+          confirmSaveModalRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+        });
+      } else {
+        setErrorMessage(msg);
+      }
+    };
 
     try {
-      const res = await apiFetch("/api/sheets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date,
-          cashSen: Number(cashSen),
-          tngSen: Number(tngSen),
-          costLines: consolidated
-            .filter((l) => l.amountSen > 0)
-            .map((l) => ({
-              category: l.category,
-              amountSen: l.amountSen,
-              note: (l.note || "").trim() || undefined,
-            })),
-        }),
+      const reply = await save("sheet.save", {
+        date,
+        cashSen: Number(cashSen),
+        tngSen: Number(tngSen),
+        costLines: consolidated
+          .filter((l) => l.amountSen > 0)
+          .map((l) => ({
+            category: l.category,
+            amountSen: l.amountSen,
+            note: (l.note || "").trim() || undefined,
+          })),
       });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw Object.assign(new Error(data.error ?? ""), { code: data.code });
+      if (!reply.saved) {
+        showSaveError(translateApiError(reply.error, t));
+        return false;
       }
+      const data = reply.result;
 
       if (data.sheet && Array.isArray(data.costLines)) {
         const savedCostLines: CostLineItem[] = mergeCostLines(
@@ -1014,30 +581,15 @@ export function DailySheetForm({
         const savedCash = senToDecimalStr(Number(data.sheet.cashSen));
         const savedTng = senToDecimalStr(Number(data.sheet.tngSen));
 
-        const navigatedAwayNow = prevDateRef.current !== savedDate;
-        navigatedAway = navigatedAwayNow;
-
-        const touched = touchedDuringSaveRef.current ?? new Set<DraftField>();
-
-        // The baseline always takes the server snapshot: it stays the
-        // authoritative reference for conflict detection and the
-        // unsaved-changes affordance.
-        if (!navigatedAway) setBaseline({
-          cashInput: savedCash,
-          tngInput: savedTng,
-          costLines: savedCostLines,
+        dispatch({
+          type: "saved",
+          date: savedDate,
+          snapshot: { cashInput: savedCash, tngInput: savedTng, costLines: savedCostLines },
         });
-
-        if (!navigatedAway) {
-          if (!touched.has("cash")) setCashInput(savedCash);
-          if (!touched.has("tng")) setTngInput(savedTng);
-          setCostLines((prev) =>
-            rebaseCostLinesAfterSave(prev, savedCostLines, touched.has("costLines"))
-          );
-        }
       }
 
-      if (!navigatedAway) {
+      // Moved to another date during the flight: that page has its own banner.
+      if (dateRef.current === savedDate) {
         if (data.sheet) {
           setSavedSheet({ id: data.sheet.id, updatedAt: data.sheet.updatedAt });
         }
@@ -1047,18 +599,10 @@ export function DailySheetForm({
       startTransition(() => {
         refresh();
       });
-    } catch (err) {
-      const msg = translateApiError(apiErrorPayloadFrom(err), t);
-      if (showConfirmModalRef.current) {
-        setSaveModalError(msg);
-        requestAnimationFrame(() => {
-          confirmSaveModalRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-        });
-      } else {
-        setErrorMessage(msg);
-      }
+    } catch (err) { // save() never throws; this is a local failure after the reply
+      showSaveError(translateApiError(apiErrorPayloadFrom(err), t));
     } finally {
-      touchedDuringSaveRef.current = null;
+      dispatch({ type: "saveEnded" });
       mutationInFlightRef.current = null;
       setSaving(false);
     }
@@ -1075,33 +619,33 @@ export function DailySheetForm({
     setDeleteSheetError(null);
     dismissSuccessMessage();
     const savedDate = date;
-    let navigatedAway = false;
 
     try {
       // The confirmed record's identity: the server refuses (409 sheetChanged)
       // if the stored sheet was changed or replaced since this snapshot loaded.
-      const params = new URLSearchParams({
+      const reply = await save("sheet.delete", {
         date,
-        id: String(savedSheet.id),
+        id: savedSheet.id,
         updatedAt: savedSheet.updatedAt,
       });
-      const res = await apiFetch(`/api/sheets?${params.toString()}`, {
-        method: "DELETE",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw Object.assign(new Error(data.error ?? ""), { code: data.code });
+      if (!reply.saved) {
+        // Failure keeps the modal open with the error shown, so she can retry or
+        // cancel. On a conflict, reload so the modal shows the current figures.
+        setDeleteSheetError(translateApiError(reply.error, t));
+        if (reply.error.code === "sheetChanged") {
+          startTransition(() => {
+            refresh();
+          });
+        }
+        requestAnimationFrame(() => {
+          deleteSheetModalRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+        });
+        return;
       }
 
-      const navigatedAwayNow = prevDateRef.current !== savedDate;
-      navigatedAway = navigatedAwayNow;
-
-      if (!navigatedAway) {
-        draftEverTouchedRef.current = false;
-        setCashInput("");
-        setTngInput("");
-        setCostLines([]);
-        setBaseline({ cashInput: "", tngInput: "", costLines: [] });
+      // Moved to another date during the flight: the form holds that date now.
+      dispatch({ type: "deleted", date: savedDate });
+      if (dateRef.current === savedDate) {
         setExpandedIndex(null);
         setNoteErrorIndex(null);
         setCostAmountErrorIndex(null);
@@ -1111,18 +655,6 @@ export function DailySheetForm({
       setShowDeleteSheetModal(false);
       startTransition(() => {
         refresh();
-      });
-    } catch (err) {
-      // Failure keeps the modal open with the error shown, so she can retry or
-      // cancel. On a conflict, reload so the modal shows the current figures.
-      setDeleteSheetError(translateApiError(apiErrorPayloadFrom(err), t));
-      if ((err as { code?: string }).code === "sheetChanged") {
-        startTransition(() => {
-          refresh();
-        });
-      }
-      requestAnimationFrame(() => {
-        deleteSheetModalRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
       });
     } finally {
       mutationInFlightRef.current = null;
@@ -1142,7 +674,7 @@ export function DailySheetForm({
       // Tapping the active Daily Sheet tab (`/`) while already viewing today (whether `/` or `/?date=<today>`) is a true no-op
       isSamePage: (targetHref) => targetHref === "/" && isTodayRef.current,
       isDirty: () =>
-        isModifiedRef.current || mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current,
+        isDraftModified(draftRef.current) || mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current,
       onRequestLeave: ({ href, historyDelta, triggerEl }) => {
         // Never stack Discard over an in-flight Save or Delete request: keep the active
         // mutation dialog as the sole modal & inert owner until the request settles.
@@ -1252,7 +784,7 @@ export function DailySheetForm({
     // so the error never lands behind the dialog.
     const { lines: consolidated, amountErrorIndex } = consolidateCostLinesForSave(costLines);
     if (amountErrorIndex !== null) {
-      setCostLines(consolidated);
+      dispatch({ type: "tidied", costLines: consolidated });
       setExpandedIndex(amountErrorIndex);
       setCostAmountErrorIndex(amountErrorIndex);
       setNoteErrorIndex(null);
@@ -1511,8 +1043,7 @@ export function DailySheetForm({
                     onChange={(e) => {
                       const sanitized = sanitizeMoneyInput(e.target.value);
                       if (sanitized !== null) {
-                        markTouchedDuringSave("cash");
-                        setCashInput(sanitized);
+                        dispatch({ type: "edited", field: "cash", value: sanitized });
                         if (errorMessage) setErrorMessage(null);
                         if (successMessage) dismissSuccessMessage();
                       }
@@ -1564,8 +1095,7 @@ export function DailySheetForm({
                     onChange={(e) => {
                       const sanitized = sanitizeMoneyInput(e.target.value);
                       if (sanitized !== null) {
-                        markTouchedDuringSave("tng");
-                        setTngInput(sanitized);
+                        dispatch({ type: "edited", field: "tng", value: sanitized });
                         if (errorMessage) setErrorMessage(null);
                         if (successMessage) dismissSuccessMessage();
                       }

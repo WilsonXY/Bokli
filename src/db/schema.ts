@@ -19,7 +19,7 @@ import {
 /**
  * SQL predicate: column holds a note that is not NULL, empty or whitespace-only.
  * Trims space, tab, LF, VT, FF and CR; every one of those is also stripped by the
- * services' String.prototype.trim(), so the DB never rejects a note they accept.
+ * Worker's String.prototype.trim(), so the DB never rejects a note it accepts.
  */
 function notBlank(column: AnySQLiteColumn): SQL {
   return sql`(${column} IS NOT NULL AND trim(${column}, char(32, 9, 10, 11, 12, 13)) <> '')`;
@@ -33,7 +33,7 @@ export const users = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     username: text("username").notNull(),
     passwordHash: text("password_hash").notNull(),
-    /** Operator | Admin per CONTEXT.md */
+    /** Operator | Admin per GLOSSARY.md */
     role: text("role").$type<UserRole>().notNull(),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
     updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -94,6 +94,16 @@ export const costLines = sqliteTable(
   },
   (t) => [
     index("ix_cost_lines_sheet").on(t.dailySheetId),
+    // Cost Line identity = (Daily Sheet, category, note), the merge key of
+    // src/lib/cost-line-group.ts. The index compares the note as stored; the
+    // Worker stores it trimmed, blank as NULL, so for every row it writes the
+    // two agree. As for Operating Expenses, a NULL note gets its own partial index.
+    uniqueIndex("uq_cost_lines_sheet_category_note")
+      .on(t.dailySheetId, t.category, t.note)
+      .where(sql`${t.note} IS NOT NULL`),
+    uniqueIndex("uq_cost_lines_sheet_category_null_note")
+      .on(t.dailySheetId, t.category)
+      .where(sql`${t.note} IS NULL`),
     check(
       "chk_cost_lines_category",
       sql`${t.category} IN ('restock','gas','transport','wages-daily','maintenance','other')`,
