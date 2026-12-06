@@ -1,4 +1,3 @@
-// functions and one reducer, so they are tested with events and no DOM.
 import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
 import {
   CostLineAmountOverflowError,

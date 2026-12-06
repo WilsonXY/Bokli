@@ -48,11 +48,11 @@ The body says what is hacky, why it matters and a suggested fix. It ends with a 
 
 ## 4. Delete
 
-- TypeScript and JavaScript: list the comments that stay as `"file:line"` strings (the first line of each comment) in a JSON array, then run
+- TypeScript and JavaScript: from the repo root, list the comments that stay as `"file:line"` strings (the first line of each comment) in a JSON array, then run
   ```bash
   node .claude/skills/delete-comment/strip-comments.mjs "$TMPDIR/keep.json" <files...>   # "-" keeps nothing
   ```
-  It deletes every other `local/no-comments` hit in those files and tidies the blank lines it leaves.
+  It deletes every other `local/no-comments` hit in those files and tidies the blank lines it leaves. Keep or delete a multi-line `//` block as a whole; keeping only some of its lines leaves a fragment.
 - Other files: delete by hand, then `bash -n` the shell scripts and parse the YAML.
 - Shrink the baseline and confirm it holds:
   ```bash

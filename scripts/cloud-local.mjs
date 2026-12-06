@@ -74,7 +74,7 @@ export async function startCloudLocal({ port = 8787, testIdentity = false, build
     };
   } else {
     const devVars = path.join(root, "workers/.dev.vars");
-    if (!fs.existsSync(devVars)) throw new Error("workers/.dev.vars is missing (see the header of scripts/cloud-local.mjs), or pass --test-identity.");
+    if (!fs.existsSync(devVars)) throw new Error("workers/.dev.vars is missing (see docs/scripts.md), or pass --test-identity.");
     fs.copyFileSync(devVars, path.join(dir, ".dev.vars"));
     main = path.join(root, "workers/index.ts");
     const devEnv = parseDevVars(devVars);
