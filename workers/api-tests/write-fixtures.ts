@@ -80,7 +80,6 @@ export function instrument(binding:D1Database, beforeBatch?:(statements:D1Prepar
 }
 
 export { momActor, adminActor };
-/** Fresh local D1 with the two synthetic logins; `run` calls an Operation directly with a new key each time. */
 export async function operationFixture() {
   await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS); await seedIdentity();
   let n = 0;

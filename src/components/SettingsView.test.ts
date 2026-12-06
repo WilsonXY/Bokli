@@ -10,7 +10,6 @@ describe("SettingsView", () => {
       React.createElement(SettingsView, { initialRole: "Operator" })
     );
 
-    // Bright mode native radio is checked by default, Dark mode is unchecked (title-only aria-labelledby + desc aria-describedby)
     const lightInput = html.match(/<input[^>]*name="bokli-theme"[^>]*value="light"[^>]*>/)?.[0];
     const darkInput = html.match(/<input[^>]*name="bokli-theme"[^>]*value="dark"[^>]*>/)?.[0];
     expect(lightInput).toBeDefined();
@@ -28,7 +27,6 @@ describe("SettingsView", () => {
     expect(html).toContain(DICTIONARY.zh.themeLight);
     expect(html).toContain(DICTIONARY.zh.themeDark);
 
-    // Language native radios use visible title via aria-labelledby + description via aria-describedby (excluding decorative badge)
     const zhInput = html.match(/<input[^>]*name="bokli-language"[^>]*value="zh"[^>]*>/)?.[0];
     const enInput = html.match(/<input[^>]*name="bokli-language"[^>]*value="en"[^>]*>/)?.[0];
     expect(zhInput).toBeDefined();
@@ -44,7 +42,6 @@ describe("SettingsView", () => {
     expect(html).toContain(DICTIONARY.zh.langZh);
     expect(html).toContain(DICTIONARY.zh.langEn);
 
-    // Chinese labels present by default
     expect(html).toContain(DICTIONARY.zh.appearanceTitle);
     expect(html).toContain(DICTIONARY.zh.languageTitle);
     expect(html).toContain(DICTIONARY.zh.roleOperator);

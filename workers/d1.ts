@@ -4,7 +4,6 @@ import { type SQL } from "drizzle-orm";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import * as schema from "../src/db/schema";
 
-/** Additive async boundary; never opens a SQLite file or guesses a binding. */
 export function createD1Adapter(binding: D1Database | D1DatabaseSession | undefined) {
   if (!binding) throw new Error("D1 binding is required");
   return drizzle(binding, { schema });

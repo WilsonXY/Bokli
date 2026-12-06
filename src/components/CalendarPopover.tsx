@@ -6,14 +6,12 @@ import { acquireDocumentScrollLock } from "@/lib/use-modal-focus-trap";
 import { useSheetDates } from "@/lib/sheet-dates";
 
 interface CalendarPopoverProps {
-  date: string; // YYYY-MM-DD
-  todayKl: string; // YYYY-MM-DD
+  date: string;
+  todayKl: string;
   isOpen: boolean;
   onClose: () => void;
-  /** Return `false` if the parent opened another modal (e.g. unsaved guard) so focus is not pulled back to the trigger. */
   onSelectDate: (date: string) => boolean | void;
   triggerRef?: React.RefObject<HTMLElement | null>;
-  /** When true, skip returning focus to trigger on close (e.g., parent handed focus to Discard modal on popstate). */
   suppressFocusRestore?: boolean;
 }
 
@@ -80,7 +78,6 @@ export function CalendarPopover({
     };
   }, [isOpen]);
 
-  // Make background inert & lock document scroll while modal dialog is open, move focus in, and restore on close
   useEffect(() => {
     if (!isOpen) return;
 
@@ -122,13 +119,11 @@ export function CalendarPopover({
         const maxScroll = Math.max(0, grid.scrollHeight - grid.clientHeight);
         let nextScrollTop = Math.max(0, relTop - (grid.clientHeight - targetRect.height) / 2);
 
-        // Snap to whole week rows so the top visible row isn't sliced in half
         if (rowStride > 0) {
           let snapped = Math.round(nextScrollTop / rowStride) * rowStride;
           if (snapped > maxScroll) {
             snapped = Math.floor(maxScroll / rowStride) * rowStride;
           }
-          // Ensure the target cell remains completely visible after row snapping
           if (relTop < snapped) {
             snapped = Math.floor(relTop / rowStride) * rowStride;
           } else if (relTop + targetRect.height > snapped + grid.clientHeight) {
@@ -196,7 +191,6 @@ export function CalendarPopover({
     };
   }, [isOpen, date, triggerRef]);
 
-  // Re-sync scroll overflow cues whenever paging between 5-row and 6-row months
   useEffect(() => {
     if (!isOpen) return;
     const raf = requestAnimationFrame(() => {
@@ -275,7 +269,6 @@ export function CalendarPopover({
     setViewYear(nextY);
     setViewMonth(nextM);
     setActiveDay(clampedDay);
-    // When Next Month becomes disabled upon reaching the current month, move focus to the active date instead of dropping to <body>
     if (reachedCurrentMonth) {
       requestAnimationFrame(() => {
         dayRefs.current[clampedDay - 1]?.focus();
@@ -334,7 +327,6 @@ export function CalendarPopover({
         className="fixed inset-0 z-[45] bg-black/30 sm:bg-transparent touch-none"
       />
 
-      {/* Static positioning wrapper: full-bottom native sheet on phones (<sm) and short landscape viewports (<=500px tall), right-flush floating popover on tall sm+ */}
       <div className="fixed inset-x-0 bottom-0 sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:mt-2.5 sm:right-0 sm:left-auto [@media(max-height:500px)]:fixed [@media(max-height:500px)]:inset-x-0 [@media(max-height:500px)]:bottom-0 [@media(max-height:500px)]:top-auto [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:w-full [@media(max-height:500px)]:max-w-none z-50 w-full sm:w-[414px] sm:max-w-[calc(100vw-2rem)]">
         <div
           ref={popoverRef}
@@ -344,7 +336,6 @@ export function CalendarPopover({
           aria-label={t.datePickerLabel}
         >
           <span id={savedHintId} hidden>{t.calendarSavedSheet}</span>
-          {/* Portrait mobile sheet header with explicit 48px Close control (merged into month row on short landscape <=500px tall) */}
           <div className="sm:hidden [@media(max-height:500px)]:hidden shrink-0 flex items-center justify-between pl-2.5 pr-1 pb-2 mb-1.5 border-b border-surface-border/70">
             <span className="text-sm font-bold text-ink-primary">
               {t.datePickerLabel}
@@ -360,7 +351,6 @@ export function CalendarPopover({
               </svg>
             </button>
           </div>
-          {/* Month & Year Navigation Header (grid keeps month title optically centered even with compact Close in short landscape) */}
           <div className="shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-1 mb-1.5">
             <button
               type="button"
@@ -406,7 +396,6 @@ export function CalendarPopover({
             </div>
           </div>
 
-          {/* Sticky Weekday Headers above Scrollable Day Grid */}
           <div className="shrink-0 grid grid-cols-7 min-[375px]:gap-x-1 min-[390px]:gap-x-2 text-center mb-1">
             {weekHeaders.map((w) => (
               <span
@@ -418,7 +407,6 @@ export function CalendarPopover({
             ))}
           </div>
 
-          {/* Scrollable Day Grid Wrapper with visible top & bottom overflow shadow cues */}
           <div className="relative min-h-0 flex-1 flex flex-col">
             {canScrollUp && (
               <div
@@ -435,7 +423,6 @@ export function CalendarPopover({
               }}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
             >
-              {/* Calendar Grid — Single Tab stop via roving tabIndex + Arrow-key grid navigation */}
               <div className="grid grid-cols-7 gap-y-2 min-[375px]:gap-x-1 min-[390px]:gap-x-2 text-center [@media(max-height:500px)]:pb-2">
               {Array.from({ length: startDayOffset }).map((_, i) => (
                 <div key={`empty-${i}`} className="h-12 [@media(max-height:500px)]:h-11" />

@@ -19,7 +19,6 @@ interface ReferenceCase {name:string;sql:string[];reads:{path:string;expected:un
 const cases = JSON.parse(env.TEST_READ_CASES) as ReferenceCase[];
 for (const fixture of cases) {
   it(`matches the frozen SQLite reference: ${fixture.name}`,async()=>{
-    // Pin the clock to the one the reference was captured with: defaults depend on today's month.
     vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date(cases[0].referenceNow!));
     for (const statement of fixture.sql) await env.BOKLI_DB.prepare(statement).run();
     const jwt=await token(key);
@@ -32,7 +31,6 @@ for (const fixture of cases) {
   },60000);
 }
 it("lists the dates of a month that have a saved Daily Sheet, for Operator and Admin",async()=>{
-  // A sheet with RM 0 and no Cost Lines is still saved; other months stay out.
   await env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id,date,cash_sen,tng_sen) VALUES (1,'2026-01-31',0,0),(2,'2026-01-02',500,0),(3,'2026-02-01',100,0),(4,'2025-12-31',100,0)").run();
   await env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES (2,100,'gas'),(2,200,'restock')").run();
   for(const claims of [{},{email:"admin@example.invalid",sub:"synthetic-admin"}]){

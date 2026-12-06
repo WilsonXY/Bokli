@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -38,7 +37,6 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
     expect(tryParseSen("50")).toBe(5000n);
     expect(tryParseSen("0.5")).toBe(50n);
 
-    // Invalid inputs must return null, NOT 0n
     expect(tryParseSen("12.")).toBeNull();
     expect(tryParseSen("abc")).toBeNull();
     expect(tryParseSen("12.34.56")).toBeNull();
@@ -60,13 +58,10 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
       })
     );
 
-    // Verify inline error under cash input is rendered
     expect(html).toContain(t.invalidAmount);
 
-    // Verify error border styling is applied to the cash input
     expect(html).toContain("border-finance-loss");
 
-    // Verify revenue display shows "—" dash rather than counting unparseable input as RM 0.00
     expect(html).toContain("—");
     expect(html).not.toContain("RM100.00</span>");
   });
@@ -106,15 +101,12 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
       })
     );
 
-    // P1: 日常开销 without 明细
     expect(html).toContain("日常开销");
     expect(html).not.toContain("日常开销明细");
 
-    // P2: Unified 日常开销 without 今日开销总额 / 开销总额
     expect(html).not.toContain("今日开销总额");
     expect(html).not.toContain("开销总额");
 
-    // P3: 开销类别 instead of 支出类别
     expect(html).toContain("开销类别");
     expect(html).not.toContain("支出类别");
   });
@@ -132,13 +124,10 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
       })
     );
 
-    // P4: Date navigation button uses clean localized inline title
     expect(html).toContain('title="选择日期"');
 
-    // P5: Check that Save Sheet button uses bold compact button
     expect(html).toContain(t.saveSheet);
 
-    // P6: Page renders a semantic h1 Daily Sheet header
     expect(html).toContain(t.dailySheetTitle);
   });
 
@@ -155,13 +144,11 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
       })
     );
 
-    // Check revenue section exists with inputs
     expect(html).toContain('id="cash-input"');
     expect(html).toContain('id="tng-input"');
     expect(html).toContain(t.cashRevenue);
     expect(html).toContain(t.tngRevenue.replace("'", "&#x27;"));
 
-    // Check gross profit summary (grouped display format)
     expect(html).toContain(t.grossProfit);
     expect(html).toContain("RM 210.00");
   });
@@ -249,7 +236,6 @@ describe("mergeCostLines and getCostLineKey", () => {
     ];
     expect(() => mergeCostLines(items)).toThrow(CostLineAmountOverflowError);
 
-    // A non-string note is treated as "no note" and still groups with null
     const merged = mergeCostLines([
       { id: 1, category: "restock", amountSen: 500, note: 123 as unknown as string },
       { id: 2, category: "restock", amountSen: 1000, note: null },
@@ -275,24 +261,19 @@ describe("mergeCostLines and getCostLineKey", () => {
       })
     );
 
-    // Rice note appears exactly once in the rendered markup
     const riceMatches = html.match(/>Rice<\/span>/g) || [];
     expect(riceMatches).toHaveLength(1);
 
-    // Unmerged individual amounts (RM 20.00, RM 30.00) must NOT appear anywhere in the rendered markup
     expect(html).not.toContain("RM 20.00");
     expect(html).not.toContain("RM 30.00");
 
-    // The merged line amount RM 50.00 is rendered
     expect(html).toContain("RM 50.00");
 
-    // Exactly one delete button is rendered for the single merged row (with category + amount + note accessible name)
     const deleteButtonMatches = html.match(new RegExp(`aria-label="${t.delete} ${t.catRestock} RM 50\\.00 \\(Rice\\)"`, "g")) || [];
     expect(deleteButtonMatches).toHaveLength(1);
   });
 
   it("cost lines get keys from their record id and amount inputs from their amounts, and render", () => {
-    // 3 initial lines
     const lineA: CostLineItem = { id: 10, category: "restock", amountSen: 1000, note: "Rice" };
     const lineB: CostLineItem = { id: 20, category: "gas", amountSen: 2500, note: "Shell" };
     const lineC: CostLineItem = { id: 30, category: "maintenance", amountSen: 4000, note: "Stove" };
@@ -300,7 +281,6 @@ describe("mergeCostLines and getCostLineKey", () => {
     const initialMerged = mergeCostLines([lineA, lineB, lineC]);
     expect(initialMerged).toHaveLength(3);
 
-    // Verify stable keys
     const keyA = getCostLineKey(initialMerged[0], 0);
     const keyB = getCostLineKey(initialMerged[1], 1);
     const keyC = getCostLineKey(initialMerged[2], 2);
@@ -309,12 +289,10 @@ describe("mergeCostLines and getCostLineKey", () => {
     expect(keyB).toBe("cost-line-20");
     expect(keyC).toBe("cost-line-30");
 
-    // Controlled input values are correctly populated from mergeCostLines
     expect(initialMerged[0].amountInput).toBe("10");
     expect(initialMerged[1].amountInput).toBe("25");
     expect(initialMerged[2].amountInput).toBe("40");
 
-    // Verify rendered markup with 3 lines renders each row with stable keys and correct values
     const html3 = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
@@ -333,7 +311,6 @@ describe("mergeCostLines and getCostLineKey", () => {
     expect(html3).toContain("Stove");
     expect(html3).toContain("RM 40.00");
 
-    // When a single row is rendered or an item is expanded, its inputs are controlled
     const htmlSingle = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
@@ -348,7 +325,6 @@ describe("mergeCostLines and getCostLineKey", () => {
     expect(htmlSingle).toContain('value="10"');
     expect(htmlSingle).toContain('value="Rice"');
 
-    // Render with lineB deleted (only lineA and lineC)
     const html2 = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
@@ -367,7 +343,6 @@ describe("mergeCostLines and getCostLineKey", () => {
     expect(html2).not.toContain("Shell");
     expect(html2).not.toContain("RM 25.00");
 
-    // Reverting/reloading data refreshes the input values back to baseline
     const reloaded = mergeCostLines([lineA, lineB, lineC]);
     expect(reloaded[0].amountInput).toBe("10");
     expect(reloaded[0].note).toBe("Rice");
@@ -417,7 +392,6 @@ describe("findMissingOtherNoteIndex (save gate)", () => {
 });
 
 describe("cost line consolidation on add/save only (consolidateCostLines)", () => {
-  // (b) consolidateCostLines merges two >0 duplicates and sums
   it("consolidateCostLines merges two >0 duplicates and sums", () => {
     const lines: CostLineItem[] = [
       { clientId: "line-1", category: "restock", amountSen: 2000, amountInput: "20", note: "Rice" },
@@ -454,12 +428,10 @@ describe("cost line consolidation on add/save only (consolidateCostLines)", () =
     ];
 
     expect(() => consolidateCostLines(lines)).toThrow(CostLineAmountOverflowError);
-    // Input draft is not mutated
     expect(lines[0].amountSen).toBe(Number.MAX_SAFE_INTEGER);
     expect(lines[1].amountSen).toBe(1000);
   });
 
-  // (c) zero lines pass through untouched and keep position
   it("zero lines pass through untouched and keep position", () => {
     const lines: CostLineItem[] = [
       { clientId: "line-1", category: "restock", amountSen: 2000, note: "" },
@@ -475,7 +447,6 @@ describe("cost line consolidation on add/save only (consolidateCostLines)", () =
     expect(result[1]).toBe(lines[1]);
     expect(result[1].amountSen).toBe(0);
 
-    // Two zero-amount lines also pass through untouched without merging
     const twoZeroLines: CostLineItem[] = [
       { clientId: "line-a", category: "restock", amountSen: 0, note: "Rice" },
       { clientId: "line-b", category: "restock", amountSen: 0, note: "Rice" },
@@ -486,7 +457,6 @@ describe("cost line consolidation on add/save only (consolidateCostLines)", () =
     expect(resZero[1]).toBe(twoZeroLines[1]);
   });
 
-  // (d) ids combine, first position kept
   it("combines ids and keeps the first line position and clientId", () => {
     const lines: CostLineItem[] = [
       { id: 101, ids: [101], clientId: "c-first", category: "gas", amountSen: 2000, note: "Shell" },
@@ -555,11 +525,9 @@ describe("Cost line inline errors and boxed styling parity", () => {
       })
     );
 
-    // Verify error element exists with correct id and role
     expect(html).toContain('id="other-note-error-0"');
     expect(html).toContain('role="alert"');
 
-    // Verify boxed red-tinted styling classes
     expect(html).toContain("bg-finance-loss-light");
     expect(html).toContain("border-finance-loss-border");
     expect(html).toContain("rounded-lg");
@@ -585,50 +553,40 @@ describe("Cost line inline errors and boxed styling parity", () => {
       })
     );
 
-    // Verify inline error under amount input exists with correct id, role, and text
     expect(html).toContain('id="cost-amount-error-0"');
     expect(html).toContain('role="alert"');
     expect(html).toContain(t.invalidAmount);
 
-    // Verify boxed styling classes matching expenses page
     expect(html).toContain("bg-finance-loss-light");
     expect(html).toContain("border-finance-loss-border");
     expect(html).toContain("rounded-lg");
     expect(html).toContain("text-finance-loss");
     expect(html).toContain("font-medium");
 
-    // Verify amount input receives error border and aria-invalid
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain('aria-describedby="cost-amount-error-0"');
     expect(html).toContain("border-finance-loss");
 
-    // Verify top notification banner is NOT rendered
     expect(html).not.toContain('aria-label="关闭"');
   });
 });
 
 describe("cost line consolidation on row click/expand (toggleCostLineExpansion)", () => {
   it("(a) clicking a row after a category edit that created duplicates consolidates them (amounts summed, one row left, clicked row expanded at correct new index)", () => {
-    // 3 lines originally: line-1 (restock), line-2 (transport), line-3 (wages-daily)
-    // User edited line-2 to match line-1 (category "restock", note "Rice")
     const lines: CostLineItem[] = [
       { clientId: "line-1", category: "restock", amountSen: 2000, amountInput: "20", note: "Rice" },
       { clientId: "line-2", category: "restock", amountSen: 3000, amountInput: "30", note: "Rice" },
       { clientId: "line-3", category: "wages-daily", amountSen: 5000, amountInput: "50", note: "Chef" },
     ];
 
-    // line-2 was active/being edited (expandedIndex = 1)
-    // User now clicks line-3 (index 2 in pre-consolidation list) to expand it
     const result = toggleCostLineExpansion(lines, 2, 1);
 
-    // Duplicates consolidate: line-1 survives, amounts sum to 5000 (RM 50)
     expect(result.lines).toHaveLength(2);
     expect(result.lines[0].clientId).toBe("line-1");
     expect(result.lines[0].category).toBe("restock");
     expect(result.lines[0].amountSen).toBe(5000);
     expect(result.lines[0].amountInput).toBe("50");
 
-    // Clicked row (line-3, wages) shifts from index 2 to index 1 and is expanded
     expect(result.lines[1].clientId).toBe("line-3");
     expect(result.lines[1].category).toBe("wages-daily");
     expect(result.lines[1].amountSen).toBe(5000);
@@ -642,9 +600,6 @@ describe("cost line consolidation on row click/expand (toggleCostLineExpansion)"
       { clientId: "line-3", category: "gas", amountSen: 4000, amountInput: "40", note: "Shell" },
     ];
 
-    // User clicks line-2 (index 1), which duplicates earlier line-1 (index 0)
-    // Regardless of whether line-2 was currently expanded or collapsed,
-    // the surviving merged row (index 0) must end up expanded.
     const resultFromExpanded = toggleCostLineExpansion(lines, 1, 1);
     expect(resultFromExpanded.lines).toHaveLength(2);
     expect(resultFromExpanded.lines[0].clientId).toBe("line-1");
@@ -667,30 +622,24 @@ describe("cost line consolidation on row click/expand (toggleCostLineExpansion)"
       { clientId: "line-4", category: "gas", amountSen: 1500, amountInput: "15", note: "Shell" },
     ];
 
-    // Clicking line-4 (index 3) merges line-1 and line-2, leaving line-zero unaffected at index 1
     const result = toggleCostLineExpansion(lines, 3, null);
 
     expect(result.lines).toHaveLength(3);
     expect(result.lines[0].clientId).toBe("line-1");
     expect(result.lines[0].amountSen).toBe(5000);
 
-    // Zero-amount line preserved verbatim
     expect(result.lines[1].clientId).toBe("line-zero");
     expect(result.lines[1].amountSen).toBe(0);
 
-    // Line 4 expanded at new index 2
     expect(result.lines[2].clientId).toBe("line-4");
     expect(result.lines[2].amountSen).toBe(1500);
     expect(result.expandedIndex).toBe(2);
 
-    // Clicking directly on a zero-amount line consolidates filled duplicates and expands the zero line
     const clickZero = toggleCostLineExpansion(lines, 2, 0);
     expect(clickZero.lines).toHaveLength(3);
     expect(clickZero.lines[1].clientId).toBe("line-zero");
-    // Accordion: expanding zero line at index 1 collapses previously expanded line 0
     expect(clickZero.expandedIndex).toBe(1);
 
-    // Clicking the already expanded zero-amount line collapses it
     const collapseZero = toggleCostLineExpansion(clickZero.lines, 1, 1);
     expect(collapseZero.expandedIndex).toBeNull();
   });
@@ -700,11 +649,9 @@ describe("cost line consolidation on row click/expand (toggleCostLineExpansion)"
       { clientId: "line-new", category: "restock", amountSen: 0, amountInput: "", note: "" },
     ];
 
-    // Initially expanded (as newly added via \"+ Add Cost\")
     const closeResult = toggleCostLineExpansion(lines, 0, 0);
     expect(closeResult.expandedIndex).toBeNull();
 
-    // Clicking again re-expands it
     const reOpenResult = toggleCostLineExpansion(closeResult.lines, 0, null);
     expect(reOpenResult.expandedIndex).toBe(0);
   });
@@ -715,12 +662,9 @@ describe("cost line consolidation on row click/expand (toggleCostLineExpansion)"
       { clientId: "line-2", category: "gas", amountSen: 1500, amountInput: "15", note: "Shell" },
     ];
 
-    // Initially line-1 is expanded (index 0)
-    // Expanding line-2 (index 1) collapses line-1
     const expandSecond = toggleCostLineExpansion(lines, 1, 0);
     expect(expandSecond.expandedIndex).toBe(1);
 
-    // Expanding line-1 (index 0) collapses line-2
     const expandFirst = toggleCostLineExpansion(expandSecond.lines, 0, 1);
     expect(expandFirst.expandedIndex).toBe(0);
   });
@@ -731,7 +675,6 @@ describe("cost line consolidation on row click/expand (toggleCostLineExpansion)"
       { clientId: "line-2", category: "gas", amountSen: 1500, amountInput: "15", note: "Shell" },
     ];
 
-    // Clicking line-1 when line-1 is already expanded collapses it
     const result = toggleCostLineExpansion(lines, 0, 0);
     expect(result.lines).toHaveLength(2);
     expect(result.expandedIndex).toBeNull();
@@ -741,10 +684,9 @@ describe("cost line consolidation on row click/expand (toggleCostLineExpansion)"
     const lines: CostLineItem[] = [
       { clientId: "line-1", category: "restock", amountSen: 2000, amountInput: "20", note: "Rice" },
       { clientId: "line-2", category: "restock", amountSen: 3000, amountInput: "30", note: "Rice" },
-      { clientId: "line-3", category: "other", amountSen: 1500, amountInput: "15", note: "" }, // noteError at index 2
+      { clientId: "line-3", category: "other", amountSen: 1500, amountInput: "15", note: "" },
     ];
 
-    // User clicks line-3: duplicates (line-1 and line-2) consolidate, line-3 shifts from index 2 to index 1
     const result = toggleCostLineExpansion(lines, 2, null, {
       noteErrorIndex: 2,
       costAmountErrorIndex: null,
@@ -762,7 +704,6 @@ describe("cost line consolidation on row click/expand (toggleCostLineExpansion)"
       { clientId: "line-2", category: "gas", amountSen: 1500, amountInput: "15", note: "Shell" },
     ];
 
-    // noteErrorIndex was pointing to index 0 which is not "other"
     const result = toggleCostLineExpansion(lines, 1, null, {
       noteErrorIndex: 0,
     });
@@ -795,7 +736,6 @@ describe("add cost button always visible and unfilled row replacement (createNew
 
     const result = createNewCostLine(lines);
 
-    // Unfilled row is replaced by a single fresh empty row; no duplicate zero rows
     expect(result.lines).toHaveLength(2);
     expect(result.lines[0].clientId).toBe("c-1");
     expect(result.lines[1].amountSen).toBe(0);
@@ -834,7 +774,6 @@ describe("add cost button always visible and unfilled row replacement (createNew
       })
     );
 
-    // Button text "添加开销" is rendered despite zero-amount row
     expect(html).toContain(t.addCostLine);
   });
 
@@ -877,11 +816,9 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
 
     const costSection = html.slice(html.indexOf('aria-label="日常开销"'));
 
-    // The card is closed: aria-expanded="false" and cost input is NOT rendered
     expect(costSection).toContain('aria-expanded="false"');
     expect(costSection).not.toContain('aria-expanded="true"');
     expect(costSection).not.toContain('placeholder="0.00"');
-    // Summary row uses a native interactive <button> (not disabled)
     expect(costSection).toContain('<button type="button" aria-expanded="false"');
     expect(costSection).toContain("cursor-pointer");
     expect(costSection).not.toContain("aria-disabled");
@@ -904,7 +841,6 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
 
     const costSection = html.slice(html.indexOf('aria-label="日常开销"'));
 
-    // Rendered expanded: aria-expanded="true" and cost amount input is rendered
     expect(costSection).toContain('aria-expanded="true"');
     expect(costSection).toContain('placeholder="0.00"');
   });
@@ -915,7 +851,6 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       { clientId: "line-2", category: "gas" as const, amountSen: 1500, note: "Shell" },
     ];
 
-    // Case 1: First item is expanded
     const htmlItem0 = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
@@ -935,7 +870,6 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
     expect(trueCount0).toBe(1);
     expect(falseCount0).toBe(1);
 
-    // Case 2: Second item is expanded (expanding second collapses first)
     const htmlItem1 = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
@@ -962,7 +896,6 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       { clientId: "line-new", category: "other" as const, amountSen: 0, note: "" },
     ];
 
-    // When item 0 (Rice) is expanded, the new zero item must be collapsed
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
@@ -989,13 +922,13 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
-        initialCashSen: 100568612, // RM1005686.12 -> 12 chars
+        initialCashSen: 100568612,
         initialTngSen: 0,
         initialCostLines: [
           {
             clientId: "c-long",
             category: "restock",
-            amountSen: 120000000, // RM1200000.00 -> 12 chars
+            amountSen: 120000000,
             note: "Huge order",
           },
         ],
@@ -1005,12 +938,10 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
       })
     );
 
-    // Cost line summary amount: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs
     expect(html).toContain("RM 1,200,000.00");
     expect(html).toMatch(/class="[^"]*text-xs font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 1,200,000\.00/);
     expect(html).not.toMatch(/class="[^"]*text-base[^"]*"[^>]*><span[^>]*>RM 1,200,000\.00/);
 
-    // Sticky bottom bar gross profit: 100568612 - 120000000 = -19431388 -> −RM 194,313.88 (>11 chars) -> text-base
     expect(html).toContain("194,313");
     expect(html).toMatch(/class="[^"]*text-base lg:text-2xl font-bold mt-0\.5 lg:mt-0 text-finance-loss"/);
   });
@@ -1019,13 +950,13 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
-        initialCashSen: 500000, // RM 5,000.00 -> 11 chars
+        initialCashSen: 500000,
         initialTngSen: 0,
         initialCostLines: [
           {
             clientId: "c-normal",
             category: "restock",
-            amountSen: 500000, // RM 5,000.00 -> 11 chars
+            amountSen: 500000,
             note: "Standard order",
           },
         ],
@@ -1035,11 +966,9 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
       })
     );
 
-    // Cost line summary amount: RM 5,000.00 (11 chars) -> keeps text-base (no text-xs)
     expect(html).toMatch(/class="[^"]*text-base font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 5,000\.00/);
     expect(html).not.toMatch(/class="[^"]*text-xs[^"]*"[^>]*><span[^>]*>RM 5,000\.00/);
 
-    // Sticky bottom bar gross profit: RM 0.00 (7 chars) -> text-xl
     expect(html).toMatch(/class="[^"]*text-xl lg:text-2xl font-bold mt-0\.5 lg:mt-0 text-finance-profit"/);
   });
 });
@@ -1060,7 +989,6 @@ describe("in-flight edit rebase (rebaseCostLinesAfterSave)", () => {
   });
 
   it("keeps an amount typed during the save instead of discarding it for the snapshot", () => {
-    // Mom retyped the restock amount while the POST was still in flight.
     const local: CostLineItem[] = [
       { category: "restock", amountSen: 5000, amountInput: "50", note: "veg", ids: [] },
       { category: "gas", amountSen: 2500, amountInput: "25", note: null, ids: [] },
@@ -1069,13 +997,10 @@ describe("in-flight edit rebase (rebaseCostLinesAfterSave)", () => {
 
     const rebased = rebaseCostLinesAfterSave(local, savedLines, true);
 
-    // No keystrokes lost: the mid-flight line survives exactly as typed.
     expect(rebased).toHaveLength(3);
     expect(rebased[2]).toEqual(local[2]);
     expect(rebased[2].ids).toEqual([]);
 
-    // Rows that still match the snapshot adopt the saved ids, so the baseline
-    // diff flags only the line she actually changed.
     expect(rebased[0].ids).toEqual([11]);
     expect(rebased[1].ids).toEqual([12]);
   });
@@ -1088,13 +1013,9 @@ describe("in-flight edit rebase (rebaseCostLinesAfterSave)", () => {
 
     const rebased = rebaseCostLinesAfterSave(local, savedLines, true);
 
-    // Same amountSen as the snapshot, so the row adopts the id but keeps her
-    // in-progress input string rather than the normalised server rendering.
     expect(rebased[0].amountInput).toBe("50.");
     expect(rebased[0].ids).toEqual([11]);
 
-    // The note differs from the snapshot: her text wins and no id is adopted,
-    // so isModified stays true and the next save re-sends the merged draft.
     expect(rebased[1].note).toBe("cylinder");
     expect(rebased[1].ids).toEqual([]);
   });
@@ -1179,7 +1100,6 @@ describe("shared merge rule in the form (Phase 7)", () => {
   });
 
   it("matches the server merge output for the same submitted lines", () => {
-    // Same fixture as the service parity test in daily-sheet.test.ts
     const lines: CostLineItem[] = [
       { category: "restock", amountSen: 2000, note: " rice " },
       { category: "gas", amountSen: 700, note: null },
@@ -1316,7 +1236,6 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     );
   }
 
-  // The <button ...> element whose label is the delete-sheet text
   function deleteSheetButton(html: string): string | null {
     const idx = html.indexOf(t.deleteSheetBtn);
     if (idx === -1) return null;
@@ -1380,7 +1299,6 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     expect(card).toContain(t.revenueShort);
     expect(card).toContain(t.costsShort);
     expect(card.replace(/<[^>]+>/g, "")).toMatch(/1,145\.00/);
-    // It comes before the Revenue rows.
     expect(start).toBeLessThan(html.indexOf('id="cash-input"'));
   });
 

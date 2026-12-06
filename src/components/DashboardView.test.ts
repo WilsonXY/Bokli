@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -78,7 +77,6 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         { date: "2026-05-05", cashSen: 2500, tngSen: 3500, totalSen: 6000, costSen: 2500 },
       ]);
 
-      // Minimum 7-day calendar span starting at day 1
       expect(slots.length).toBe(7);
       expect(slots[0].date).toBe("2026-05-01");
       expect(slots[0].row?.totalSen).toBe(5000);
@@ -104,11 +102,11 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
       const lossTile: SerializedMonthTile = {
         month: "2026-08",
         status: "open",
-        revenueSen: 40000, // RM 400
-        dailyCostSen: 22000, // RM 220
+        revenueSen: 40000,
+        dailyCostSen: 22000,
         grossSen: 18000,
-        operatingSen: 35000, // RM 350 -> total outflow RM 570
-        netSen: -17000, // -RM 170 shortfall
+        operatingSen: 35000,
+        netSen: -17000,
       };
       const alloc = computeRevenueAllocation(lossTile);
       expect(alloc).not.toBeNull();
@@ -129,10 +127,10 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
       const heavyDailyLoss: SerializedMonthTile = {
         month: "2026-06",
         status: "open",
-        revenueSen: 10000, // RM 100
-        dailyCostSen: 15000, // RM 150 -> exceeds revenue by RM 50
+        revenueSen: 10000,
+        dailyCostSen: 15000,
         grossSen: -5000,
-        operatingSen: 20000, // RM 200 -> total outflow RM 350, shortfall RM 250
+        operatingSen: 20000,
         netSen: -25000,
       };
       const alloc = computeRevenueAllocation(heavyDailyLoss);
@@ -144,7 +142,6 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
       expect(alloc!.shortfallSen).toBe(25000);
       expect(alloc!.dailyBarWidth + alloc!.shortfallBarWidth).toBeCloseTo(100, 1);
 
-      // Rendered legend must qualify the capped Daily Costs amount so it never contradicts the RM 150 ledger
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(DashboardView, {
           tiles: [heavyDailyLoss],

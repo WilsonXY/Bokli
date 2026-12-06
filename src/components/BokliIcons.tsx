@@ -2,10 +2,6 @@
 
 import React from "react";
 
-/**
- * Bespoke minimalist geometric Bokli brand mark (broccolini crown + ledger spine).
- * Replaces raw system emoji with sharp vector geometry across light & dark themes.
- */
 export function BokliMark({ className = "w-5 h-5" }: { className?: string }) {
   return (
     <svg
@@ -15,11 +11,9 @@ export function BokliMark({ className = "w-5 h-5" }: { className?: string }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      {/* Canopy clusters */}
       <circle cx="14" cy="9.5" r="5" fill="currentColor" opacity="0.95" />
       <circle cx="8.75" cy="12.5" r="4" fill="currentColor" opacity="0.82" />
       <circle cx="19.25" cy="12.5" r="4" fill="currentColor" opacity="0.82" />
-      {/* Ledger-inspired stem with crisp center cut */}
       <path
         d="M11.5 15.2h5l-.85 8.1a1.65 1.65 0 01-1.65 1.45 1.65 1.65 0 01-1.65-1.45l-.85-8.1z"
         fill="currentColor"
@@ -34,7 +28,6 @@ export function BokliMark({ className = "w-5 h-5" }: { className?: string }) {
   );
 }
 
-/** Shared Cash Revenue icon (banknote). */
 export function CashIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
@@ -43,7 +36,6 @@ export function CashIcon({ className = "w-4 h-4" }: { className?: string }) {
   );
 }
 
-/** Shared TnG Revenue icon (mobile wallet / QR). */
 export function TngIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
     <svg className={className} fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24" aria-hidden="true">
@@ -72,7 +64,6 @@ export const COST_CATEGORY_TOKENS: Record<
   other: { colorVar: "var(--cat-other)", softVar: "var(--cat-other-soft)" },
 };
 
-/** Unified vector icon for Daily Cost Categories across Dashboard & Daily Sheet. */
 export function CostCategoryIcon({
   category,
   className = "w-4 h-4",

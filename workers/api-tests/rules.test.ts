@@ -1,4 +1,3 @@
-// Bookkeeping rules, called through runOperation on local D1. Ported from the retired SQLite service tests.
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminActor, momActor, operationFixture } from "./write-fixtures";
@@ -13,7 +12,7 @@ afterEach(() => { vi.useRealTimers(); });
 
 describe("Daily Sheet save", () => {
   it("uses the Kuala Lumpur date: today saves, tomorrow is futureDate", async () => {
-    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-01-01T16:30:00Z")); // 00:30 on 2 Jan in KL
+    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-01-01T16:30:00Z"));
     const f = await operationFixture();
     expect((await f.run("sheet.save", day("2026-01-02"))).status).toBe(201);
     await expect(f.run("sheet.save", day("2026-01-03"))).rejects.toMatchObject({status:400,code:"futureDate"});
@@ -102,7 +101,7 @@ describe("Month Close", () => {
     await f.run("sheet.save", day("2026-01-09", [line("restock",1234),line("other",5,"ice")], 77, 0));
     const db = createD1Adapter(env.BOKLI_DB);
     const page = await readMonthPage(db, "close", momActor.identity, "2026-01") as CloudReads["close"];
-    expect(await readMonthPage(db, "close", momActor.identity)).toEqual(page); // no ?month=: the latest month with data
+    expect(await readMonthPage(db, "close", momActor.identity)).toEqual(page);
     expect((await readMonthPage(db, "expenses", momActor.identity, "2026-01") as CloudReads["expenses"]).summary).toEqual(page.financials);
     const {body} = await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:"short"});
     const {month,revenueSen,dailyCostSen,grossSen,operatingSen,netSen} = body.close;
@@ -172,7 +171,7 @@ describe("Operating Expense add", () => {
   });
 
   it("uses the Kuala Lumpur month for the future-month check", async () => {
-    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-01-31T16:30:00Z")); // 00:30 on 1 Feb in KL
+    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-01-31T16:30:00Z"));
     const f = await operationFixture();
     expect((await f.run("expense.add", {month:"2026-02",type:"rental",amountSen:1,note:null})).status).toBe(201);
   });

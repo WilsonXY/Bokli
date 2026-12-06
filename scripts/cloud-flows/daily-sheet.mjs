@@ -1,12 +1,8 @@
 import { setLanguage } from "./settings-helpers.mjs";
-// Daily Sheet on the cloud build: add, edit, delete; each save is checked against
-// what the Worker stored, and the form after a reload. The date picker's saved
-// dot appears after the first save and goes after the delete.
 const expectValue = async (input, value) => {
   for (let i = 0; i < 50 && (await input.inputValue()) !== value; i++) await new Promise((r) => setTimeout(r, 100));
   if ((await input.inputValue()) !== value) throw new Error(`expected ${value}, got ${await input.inputValue()}`);
 };
-// Today's sheet as the Worker stored it: cash, TnG and each Cost Line.
 const stored = (page) => page.evaluate(async () => {
   const res = await fetch("/api/cloud-v1/sheets");
   if (!res.ok) throw new Error(`sheet read ${res.status}`);
@@ -22,8 +18,6 @@ const expectStored = async (page, want) => {
 };
 const costs = (page) => page.getByRole("region", { name: "Daily Costs", exact: true });
 const costRows = (page) => costs(page).locator("[aria-expanded]");
-// The amount on each Cost Line row, top to bottom (the amount ends the row;
-// spaces dropped, as the redesign renders "RM 80.00").
 const expectRows = async (page, want) => {
   let got;
   for (let i = 0; i < 50; i++) {
@@ -33,12 +27,10 @@ const expectRows = async (page, want) => {
   }
   throw new Error(`rows ${got}, want ${want}`);
 };
-// Opens the date picker and returns today's day button in it.
 async function openCalendar(page) {
   await page.getByTitle("Pick a date").click();
   return page.getByRole("dialog", { name: "Pick a date" }).locator('button[aria-current="date"]');
 }
-// Today's button in the open date picker has the saved dot, and screen readers hear "Saved".
 // "No dot" must hold for a second, so a dot drawn late still fails it.
 async function expectSavedDot(page, today, saved) {
   if (saved) await today.locator("[data-saved-dot]").waitFor({ state: "attached" });
@@ -51,7 +43,6 @@ async function expectSavedDot(page, today, saved) {
   if (heard !== (saved ? "Saved" : "") || dots !== (saved ? 1 : 0)) throw new Error(`today: dots ${dots}, heard "${heard}", want saved=${saved}`);
 }
 const sheetDatesRead = (page) => page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheet-dates?month="));
-// The Worker's saved dates in that read must agree with the dot.
 async function expectRead(response, date, saved) {
   const { dates } = await (await response).json();
   if (dates.includes(date) !== saved) throw new Error(`sheet-dates ${JSON.stringify(dates)}, want ${date} saved=${saved}`);
@@ -65,7 +56,6 @@ async function save(page) {
 export default async function flow({ page, shot }) {
   await setLanguage(page, "en");
   await page.goto("/");
-  // Nothing saved yet: today has no dot in the date picker.
   const firstRead = sheetDatesRead(page);
   let today = await openCalendar(page);
   const todayDate = await today.getAttribute("data-calendar-day");
@@ -81,7 +71,6 @@ export default async function flow({ page, shot }) {
   await save(page);
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await shot("added");
-  // The save refreshed this month's saved dates: today now has a dot, without a reload.
   today = await openCalendar(page);
   await expectSavedDot(page, today, true);
   await page.waitForTimeout(800);
@@ -100,12 +89,10 @@ export default async function flow({ page, shot }) {
   await expectValue(page.locator("#tng-input"), "120.50");
   await page.getByText(/RM\s?80\.00/).filter({ visible: true }).first().waitFor();
 
-  // An "Other" Cost Line needs a note: refused on screen, nothing new stored.
   await page.locator("#cash-input").fill("500.00");
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
   await page.locator('input[inputmode="decimal"]').last().fill("12.50");
-  // Save stops at the empty note, before the confirm dialog opens.
   await page.getByRole("button", { name: "Save Sheet" }).click();
   await page.getByText("Note is required when category is 'Other'").filter({ visible: true }).first().waitFor();
   if (await page.getByRole("button", { name: "Confirm & Save" }).count()) throw new Error("confirm dialog opened without the note");
@@ -119,9 +106,6 @@ export default async function flow({ page, shot }) {
   await page.getByText(/RM\s?12\.50/).filter({ visible: true }).first().waitFor();
   await shot("edited");
 
-  // A second Restock Cost Line stays its own row while she types into it, key by
-  // key, and after the field loses focus; opening another row merges the two.
-  // (The Worker merges again on save, so the stored check proves the save only.)
   await expectRows(page, "RM80.00 RM12.50");
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   const amount = costs(page).locator('input[inputmode="decimal"]');

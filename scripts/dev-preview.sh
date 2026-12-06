@@ -1,12 +1,4 @@
 #!/bin/bash
-# Serve a branch on the Bokli dev site (https://boklidev.ktte.me) safely.
-# Usage: bash scripts/dev-preview.sh <branch-name>   (from any checkout)
-# Runs the branch's local Worker (npm run cloud:local: static build + Worker +
-# fresh local D1 with fake data) on 127.0.0.1:3000 behind Cloudflare Access.
-# The fake data resets on every preview. Never touches the cloud database.
-# Safe by design: one run at a time (lock), refuses if the dev folder has
-# uncommitted work, only stops the preview this script started.
-# BOKLI_DEV_DIR overrides the dev folder.
 set -u
 # Braces: bash reads the whole script before running it, so the checkout below
 # can safely replace this file when it runs from inside the dev folder.
@@ -20,7 +12,7 @@ exec 9>/tmp/bokli_preview.lock
 flock -n 9 || { echo "REFUSED: another preview is running right now. Wait 5 minutes and retry."; exit 3; }
 cd "$DEV" || exit 1
 DEV="$(pwd -P)"   # resolved, to match /proc/<pid>/cwd below
-DEV_VARS="$HOME/.config/bokli/boklidev.dev.vars"   # Access settings for boklidev.ktte.me
+DEV_VARS="$HOME/.config/bokli/boklidev.dev.vars"
 [ -f "$DEV_VARS" ] || { echo "REFUSED: $DEV_VARS is missing."; exit 8; }
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "REFUSED: dev folder has uncommitted changes; not touching it."; exit 4
@@ -52,7 +44,6 @@ fi
 # Detached in its own session: the calling agent must never track a forever-running process.
 setsid nohup npm run cloud:local -- --port 3000 --public-origin https://boklidev.ktte.me >> "$LOG" 2>&1 < /dev/null 9>&- &
 echo $! > "$PGID_FILE"
-# Wait for page + CSS (the static build takes a few minutes).
 for _ in $(seq 1 60); do
   sleep 5
   CSS=$(curl -sf -m 30 http://127.0.0.1:3000/ | grep -o '/_next/static/css/[^"]*' | head -1)

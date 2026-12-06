@@ -18,10 +18,6 @@ const klDateFormatter = new Intl.DateTimeFormat("en-US", {
   day: "2-digit",
 });
 
-/**
- * Format an ISO string to "YYYY-MM-DD HH:mm:ss" in Asia/Kuala_Lumpur time.
- * If unparseable, returns the input unchanged defensively.
- */
 export function formatKlDateTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
@@ -37,10 +33,6 @@ export function formatKlDateTime(iso: string): string {
   return `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}:${map.second}`;
 }
 
-/**
- * Format an ISO string to "YYYY-MM-DD" in Asia/Kuala_Lumpur time.
- * If unparseable, returns the input unchanged defensively.
- */
 export function formatKlDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
@@ -56,9 +48,6 @@ export function formatKlDate(iso: string): string {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
-/**
- * Returns today's date in Asia/Kuala_Lumpur wall time as "YYYY-MM-DD".
- */
 export function getTodayInKualaLumpur(now: Date = new Date()): string {
   const parts = klDateFormatter.formatToParts(now);
   const map: Record<string, string> = {};
@@ -69,15 +58,11 @@ export function getTodayInKualaLumpur(now: Date = new Date()): string {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
-/**
- * Check whether a date string is in the future in Asia/Kuala_Lumpur.
- */
 export function isFutureDateInKL(date: string, now: Date = new Date()): boolean {
   const today = getTodayInKualaLumpur(now);
   return date > today;
 }
 
-/** Short weekday for a YYYY-MM-DD date: 周一 / Mon. "" for a malformed date. */
 export function formatWeekday(dateStr: string, lang: "zh" | "en"): string {
   const parts = dateStr.split("-").map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return "";

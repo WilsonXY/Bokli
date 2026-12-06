@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -101,16 +100,13 @@ describe("ExpensesView frontend review fixes", () => {
         }),
       );
 
-      // Verify modal is rendered
       expect(html).toContain('role="dialog"');
       expect(html).toContain('id="confirm-delete-expense-desc"');
 
-      // Verify redundant record count is omitted from description and details table
       expect(html).not.toContain("removes 3 records</span> — ");
       expect(html).not.toContain('data-testid="modal-record-count"');
       expect(html).not.toContain("Records:");
 
-      // Verify item snapshot details still show note and amount
       expect(html).toContain("Main Stall");
       expect(html).toContain("100.00");
     });
@@ -140,14 +136,11 @@ describe("ExpensesView frontend review fixes", () => {
         }),
       );
 
-      // P4: 固定支出 instead of 固定运营支出
       expect(html).toContain("固定支出");
       expect(html).not.toContain("固定运营支出");
 
-      // P5: Removed counter/expenseTotal row from list header
       expect(html).not.toContain("固定支出总计");
 
-      // P6: Financial impact card renders 本月毛利润 instead of 当日毛利润
       expect(html).toContain("本月毛利润");
       expect(html).not.toContain("当日毛利润");
     });
@@ -163,13 +156,13 @@ describe("ExpensesView frontend review fixes", () => {
               id: 1,
               month: "2026-05",
               type: "rental",
-              amountSen: 10001, // RM 100.01
+              amountSen: 10001,
               note: "Rent",
               createdAt: "2026-05-01 10:00:00",
             },
           ],
           summary: {
-            grossSen: 10000, // RM 100.00
+            grossSen: 10000,
             operatingSen: 10001,
             netSen: -1,
           },
@@ -180,7 +173,6 @@ describe("ExpensesView frontend review fixes", () => {
       expect(html).not.toContain("占本月毛利润");
       expect(html).not.toContain("超出毛利润");
       expect(html).not.toContain("无毛利润可覆盖");
-      // The ledger below still carries the result, with the loss in red
       expect(html).toContain("本月毛利润");
       expect(html).toContain("text-finance-loss");
     });
@@ -199,12 +191,10 @@ describe("ExpensesView frontend review fixes", () => {
         }),
       );
 
-      // Verify inline error under input is present with boxed styling
       expect(html).toContain("请输入有效金额");
       expect(html).toContain("bg-finance-loss-light");
       expect(html).toContain("border-finance-loss-border");
 
-      // Verify top inlineError banner is NOT present
       expect(html).not.toContain("animate-slide-down");
       expect(html).not.toContain('aria-label="关闭"');
     });
@@ -222,7 +212,6 @@ describe("ExpensesView frontend review fixes", () => {
         }),
       );
 
-      // Verify top banner is rendered
       expect(html).toContain("Network connection failed");
       expect(html).toContain('aria-label="关闭"');
     });
@@ -242,7 +231,6 @@ describe("ExpensesView frontend review fixes", () => {
         }),
       );
 
-      // Verify inline error under note input is present with boxed styling
       expect(html).toContain('id="expense-note-error"');
       expect(html).toContain('role="alert"');
       expect(html).toContain("必须填写备注说明");
@@ -253,12 +241,10 @@ describe("ExpensesView frontend review fixes", () => {
       expect(html).toContain("text-finance-loss");
       expect(html).toContain("font-medium");
 
-      // Verify note input has error border and accessibility attributes
       const noteInput = html.match(/<input[^>]*aria-describedby="expense-note-error"[^>]*>/)?.[0] ?? "";
       expect(noteInput).toContain('aria-invalid="true"');
       expect(noteInput).toMatch(/class="(?:[^"]* )?border-finance-loss[ "]/);
 
-      // Verify top inlineError banner is NOT present
       expect(html).not.toContain("animate-slide-down");
       expect(html).not.toContain('aria-label="关闭"');
     });
@@ -276,15 +262,15 @@ describe("ExpensesView frontend review fixes", () => {
               id: 1,
               month: "2026-05",
               type: "rental",
-              amountSen: 120000000, // RM1200000.00 -> 12 chars
+              amountSen: 120000000,
               note: "Warehouse",
               createdAt: "2026-05-01 10:00:00",
             },
           ],
           summary: {
-            grossSen: 100568612, // RM1005686.12 -> 12 chars
-            operatingSen: 120000000, // RM1200000.00 -> 12 chars
-            netSen: -19431388, // -RM194313.88 -> 13 chars
+            grossSen: 100568612,
+            operatingSen: 120000000,
+            netSen: -19431388,
           },
           isClosed: false,
           initialPendingDeleteExpense: {
@@ -297,27 +283,21 @@ describe("ExpensesView frontend review fixes", () => {
         }),
       );
 
-      // Summary hero Operating Expenses: RM 1,200,000.00 (>11 chars) -> text-2xl instead of text-3xl
       expect(html).toContain("1,200,000");
       expect(html).toMatch(/class="[^"]*text-2xl sm:text-4xl font-bold tracking-tight text-ink-primary"/);
 
-      // Summary ruled Gross Profit: RM 1,005,686.12 (>11 chars) -> replaces text-base with text-xs
       expect(html).toContain("RM 1,005,686.12");
       expect(html).toMatch(/class="[^"]*text-xs sm:text-base font-bold text-ink-primary"[^>]*><span[^>]*>RM 1,005,686\.12/);
       expect(html).not.toMatch(/class="[^"]*text-base sm:text-base font-bold text-ink-primary"[^>]*><span[^>]*>RM 1,005,686\.12/);
 
-      // Summary ruled Operating Expenses: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs and highlights subtracted outflow in red
       expect(html).toContain("RM 1,200,000.00");
       expect(html).toMatch(/class="[^"]*text-xs sm:text-base font-semibold num-tabular text-finance-loss"/);
 
-      // Summary ruled Net Profit: −RM 194,313.88 (>11 chars) -> text-base instead of text-xl
       expect(html).toContain("194,313");
       expect(html).toMatch(/class="[^"]*text-base sm:text-2xl font-bold tracking-tight text-finance-loss"/);
 
-      // Merged expense item: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs
       expect(html).toMatch(/class="[^"]*text-xs font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 1,200,000\.00/);
 
-      // Delete modal snapshot: RM 1,200,000.00 (>11 chars) -> replaces text-base with text-xs
       expect(html).toMatch(/class="[^"]*text-xs font-bold text-finance-loss whitespace-nowrap"[^>]*><span[^>]*>RM 1,200,000\.00/);
     });
 
@@ -332,31 +312,27 @@ describe("ExpensesView frontend review fixes", () => {
               id: 1,
               month: "2026-05",
               type: "rental",
-              amountSen: 500000, // RM 5,000.00 -> 11 chars
+              amountSen: 500000,
               note: "Main Stall",
               createdAt: "2026-05-01 10:00:00",
             },
           ],
           summary: {
-            grossSen: 500000, // RM 5,000.00 -> 11 chars
-            operatingSen: 500000, // RM 5,000.00 -> 11 chars
-            netSen: 0, // RM 0.00 -> 7 chars
+            grossSen: 500000,
+            operatingSen: 500000,
+            netSen: 0,
           },
           isClosed: false,
         }),
       );
 
-      // Summary hero Operating Expenses: RM 5,000.00 (11 chars) -> text-3xl sm:text-4xl
       expect(html).toMatch(/class="[^"]*text-3xl sm:text-4xl font-bold tracking-tight text-ink-primary"/);
 
-      // Summary ruled Gross Profit: RM 5,000.00 (11 chars) -> keeps text-base sm:text-base (no text-xs)
       expect(html).toMatch(/class="[^"]*text-base sm:text-base font-bold text-ink-primary"[^>]*><span[^>]*>RM 5,000\.00/);
       expect(html).not.toMatch(/class="[^"]*text-xs[^"]*"[^>]*><span[^>]*>RM 5,000\.00/);
 
-      // Summary ruled Net Profit: RM 0.00 (7 chars) -> text-xl sm:text-2xl
       expect(html).toMatch(/class="[^"]*text-xl sm:text-2xl font-bold tracking-tight text-finance-profit"/);
 
-      // Merged expense item: RM 5,000.00 (11 chars) -> keeps text-base (no text-xs)
       expect(html).toMatch(/class="[^"]*text-base font-bold text-ink-primary whitespace-nowrap"[^>]*><span[^>]*>RM 5,000\.00/);
     });
   });

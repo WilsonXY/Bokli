@@ -318,7 +318,6 @@
   }
 }
 
-/* Reduced Motion Safety */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

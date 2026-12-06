@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
   useRouter: () => ({
@@ -23,11 +22,9 @@ describe("AppShell bottom navigation order", () => {
       )
     );
 
-    // Verify both items are present
     expect(html).toContain(DICTIONARY.zh.navDashboard);
     expect(html).toContain(DICTIONARY.zh.navSheet);
 
-    // Verify /dashboard link appears before / link in the bottom navigation
     const dashIndex = html.indexOf("href=\"/dashboard\"");
     const sheetIndex = html.indexOf("href=\"/\"");
 
@@ -45,8 +42,6 @@ describe("skip link", () => {
     const main = { focus: () => calls.push("focus") };
     const event = { preventDefault: () => calls.push("preventDefault") };
     skipToMainContent(event, { getElementById: (id: string) => (id === "main-content" ? main : null) });
-    // preventDefault stops the "#main-content" hash push that the unsaved-changes
-    // guard cannot index (a later multi-step Back would undo one entry short).
     expect(calls).toEqual(["preventDefault", "focus"]);
   });
 });

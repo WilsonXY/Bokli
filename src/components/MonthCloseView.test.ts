@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -25,10 +24,9 @@ const mockFinancials = {
   dailyCostSen: 40000,
   grossSen: 60000,
   operatingSen: 10000,
-  netSen: 50000, // Expected Net = RM 500.00
+  netSen: 50000,
 };
 
-// The open form's variance row: from its label to the end of its row.
 const varianceRow = (html: string) => {
   const at = html.lastIndexOf(t.reconciliationDiff);
   return html.slice(at, html.indexOf("</div>", at));
@@ -68,7 +66,6 @@ describe("variance colours: short of the books in red, over in blue", () => {
         },
       })
     );
-  // The closed view's variance value: the span after its label.
   const closedVariance = (html: string) => {
     const at = html.indexOf(t.reconciliationDiff);
     return html.slice(at, html.indexOf("</div>", at));
@@ -93,7 +90,7 @@ describe("MonthCloseView variance-gating", () => {
   describe("variance != 0 requires note (blocks submit and requires explanation)", () => {
     it("pure gating: blocks close when variance is non-zero and note is empty", () => {
       const gating = computeReconciliationGating({
-        cashInput: "600.00", // Counted RM 600.00 vs Expected RM 500.00 -> variance +RM 100.00
+        cashInput: "600.00",
         tngInput: "0.00",
         expectedNetSen: 50000n,
         closeNote: "",
@@ -109,7 +106,7 @@ describe("MonthCloseView variance-gating", () => {
 
     it("pure gating: allows close when variance is non-zero but valid note is provided", () => {
       const gating = computeReconciliationGating({
-        cashInput: "450.00", // Counted RM 450.00 vs Expected RM 500.00 -> variance -RM 50.00
+        cashInput: "450.00",
         tngInput: "0.00",
         expectedNetSen: 50000n,
         closeNote: "Shortage due to till cash float correction",
@@ -138,17 +135,14 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Counted RM 600.00 against RM 500.00 expected: over the books, in blue (no status pill since Katte's 6 Dec feedback)
       const row = varianceRow(html);
       expect(row).toContain(t.reconciliationOverBy);
       expect(row).toContain("text-status-open");
       expect(row).not.toContain("text-finance-loss");
       expect(html).not.toContain(t.reconciliationBalanced);
 
-      // Verify close note label marks note as required
       expect(html).toContain(t.noteRequiredBadge);
 
-      // Verify contextual error banner is rendered
       expect(html).toContain(t.varianceNoteRequired);
     });
   });
@@ -158,7 +152,7 @@ describe("MonthCloseView variance-gating", () => {
       const gating = computeReconciliationGating({
         cashInput: "300.00",
         tngInput: "200.00",
-        expectedNetSen: 50000n, // Counted RM 500.00 vs Expected RM 500.00 -> variance = 0
+        expectedNetSen: 50000n,
         closeNote: "",
         hasSheetsInMonth: true,
         confirmEmpty: false,
@@ -184,15 +178,12 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // The variance row shows a green zero, neither over nor short
       const row = varianceRow(html);
       expect(row).toContain("text-finance-profit");
       expect(row).not.toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
 
-      // Note label should NOT mark note as required
       expect(html).not.toContain(`(${t.noteRequiredBadge})`);
 
-      // Placeholder should indicate optional
       expect(html).toContain(t.closeNoteOptional);
     });
   });
@@ -217,7 +208,6 @@ describe("MonthCloseView variance-gating", () => {
       expect(gating.hasParseError).toBe(true);
       expect(gating.cashOnHandSen).toBeNull();
 
-      // Must NOT count as 0n (counting as RM 0 would yield false actual total of RM 100.00)
       expect(gating.actualCountedSen).toBeNull();
       expect(gating.varianceSen).toBeNull();
 
@@ -238,13 +228,10 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Verify inline error under cash input is rendered
       expect(html).toContain(t.invalidAmount);
 
-      // Verify error border styling is applied to the cash input
       expect(html).toContain("border-finance-loss");
 
-      // Verify counted total displays "—" dash rather than counting unparseable input as RM 0.00
       expect(html).toContain("—");
       expect(html).not.toContain("RM0.00");
     });
@@ -265,15 +252,12 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // P1: 现金实际余额
       expect(html).toContain("现金实际余额");
       expect(html).not.toContain("实际现金盘点");
 
-      // P2: TnG 实际余额 (consistent channel label across app)
       expect(html).toContain("TnG 实际余额");
       expect(html).not.toContain("Touch &#x27;n Go 期末余额");
 
-      // P3: 实际总金额
       expect(html).toContain("实际总金额");
       expect(html).not.toContain("实点总金额");
     });
@@ -360,7 +344,6 @@ describe("submitMonthClose (Month Close submit handler)", () => {
       closeNote: "",
     });
     await submitMonthClose(deps);
-    // Empty-month confirmation outranks the missing variance note.
     expectBlocked(deps, t.emptyMonthError);
   });
 

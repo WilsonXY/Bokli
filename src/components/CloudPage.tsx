@@ -7,7 +7,6 @@ import { isValidDateStr, isValidMonthStr } from "@/lib/money";
 import { READ_DEADLINE_MS } from "@/lib/cloud-client";
 
 interface CloudPageProps<P> {
-  /** The one query parameter the page reads (?date= or ?month=). */
   param: "date" | "month";
   load: (query: string) => Promise<P>;
   /** `quiet`: the view reports a failure itself, so keep the page-level alert off. */
@@ -159,9 +158,6 @@ function Loader<P>({ param, load, render, skeleton = <Skeleton /> }: CloudPagePr
   const error = (
     <div role="alert" className="mb-3 p-4 rounded-xl bg-finance-loss-light border border-finance-loss-border text-finance-loss text-sm font-semibold flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
       <span className="min-w-0 break-words">
-        {/* With the last loaded page still showing, say so. With no page behind
-            it, say which period failed (only a real month or date for this page;
-            anything else gets the generic line). */}
         {state.props
           ? t.refreshError
           : value && (param === "month" ? isValidMonthStr(value) : isValidDateStr(value))
@@ -178,7 +174,6 @@ function Loader<P>({ param, load, render, skeleton = <Skeleton /> }: CloudPagePr
         aria-disabled={retrying}
         aria-busy={retrying}
         onClick={() => {
-          // One request at a time; the button stays mounted and focused.
           if (retrying) return;
           // Start the read first (it supersedes any older attempt), then
           // claim the attempt number it left behind.
@@ -223,7 +218,6 @@ function Loader<P>({ param, load, render, skeleton = <Skeleton /> }: CloudPagePr
   return <>{state.stale && error}{render(state.props, reload)}</>;
 }
 
-/** Static cloud page: reads /api/cloud-v1/* in the browser, then renders the usual view. */
 export function CloudPage<P>(props: CloudPageProps<P>) {
   return (
     <Suspense fallback={props.skeleton ?? <Skeleton />}>

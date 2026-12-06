@@ -25,10 +25,8 @@ export const viewport: Viewport = {
   themeColor: "#f7f6f2",
 };
 
-// Restore saved Dark Mode synchronously before paint; Bright Mode is always default.
 const THEME_INIT_SCRIPT = `(function(){try{if(localStorage.getItem("bokli_theme")==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();`;
 
-// Static build: no build-time "today" (the Worker answers it per request).
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="zh-Hans" className={notoSansSc.variable} suppressHydrationWarning>

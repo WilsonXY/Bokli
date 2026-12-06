@@ -44,9 +44,9 @@ it("restarts real workerd with owned local D1 and resolves a discarded committed
         headers:{"Cf-Access-Jwt-Assertion":await assertion(),Origin:"https://synthetic.invalid","X-Bokli-Api-Generation":"cloud-v1","Content-Type":"application/json","Idempotency-Key":"restart-key"},
         ...(method==="GET"?{}:{body:JSON.stringify(body)})});
     }
-    expect((await send()).status).toBe(201); // Discard the committed reply; retain only identity/key/body.
+    expect((await send()).status).toBe(201);
     await runtime.dispose();runtime=undefined;
-    runtime=new Miniflare(options); // A new workerd process opens the same explicit owned persistence.
+    runtime=new Miniflare(options);
     expect(await (await send("GET")).json()).toMatchObject({saved:true,status:200,result:{expense:{amountSen:1200}}});
     const replay=await send();expect(replay.status).toBe(200);expect(await replay.json()).toMatchObject({alreadySaved:true});
     const restored=await runtime.getD1Database("BOKLI_DB");

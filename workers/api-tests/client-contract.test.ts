@@ -13,11 +13,6 @@ const realFetch = globalThis.fetch;
 afterEach(() => { vi.unstubAllGlobals(); fetchMock.assertNoPendingInterceptors(); fetchMock.deactivate(); });
 
 interface PageOptions { lose?: (request: Request) => boolean; storage?: Map<string, string>; signedIn?: () => string }
-/**
- * A fresh page load signed in as `identity`. `lose` drops the reply to matching requests after the
- * Worker ran them; `storage` is the browser storage, shared to simulate a reload; `signedIn` lets
- * the Access login change under the open page.
- */
 async function openPage(fx: Fixture, identity: string, { lose = () => false, storage = new Map(), signedIn = () => identity }: PageOptions = {}) {
   vi.resetModules();
   vi.stubGlobal("window", { localStorage: {
@@ -82,7 +77,6 @@ it("a save whose reply was lost is checked with the server and stored once", asy
 it("a save whose outcome stayed unknown is checked with the server after a reload and stored once", async () => {
   const fx = await writeFixture();
   const storage = new Map<string, string>();
-  // Lose the add's reply and the client's own status check: the outcome is unknown.
   const lost = await openPage(fx, fx.mom, { storage, lose: (r) => r.method === "POST" || r.url.includes("operations/status") });
   const first = await lost.save("expense.add", expense);
   expect(first).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });

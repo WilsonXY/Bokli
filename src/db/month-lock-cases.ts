@@ -13,7 +13,6 @@ const close = (month: string, reopened = "NULL") => `INSERT INTO month_closes
   (month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,reopened_at)
   VALUES ('${month}',0,0,0,0,0,${reopened})`;
 
-// Shared behavior assertions run against SQLite and real local workerd/D1.
 export function monthLockCases(getDb: () => LockDb) {
   beforeEach(async () => { await getDb().baseline(); });
 
@@ -132,7 +131,6 @@ export function monthLockCases(getDb: () => LockDb) {
       await expect(db.run(statement)).rejects.toThrow("BOKLI_CLOSE_STATE_IMMUTABLE");
       expect(await db.run("SELECT * FROM month_closes ORDER BY id")).toEqual(before);
     }
-    // The existing close service maps UNIQUE to ClosedMonthError.
     await expect(db.run(close("2025-01"))).rejects.toThrow("UNIQUE");
     await db.run("UPDATE month_closes SET reopened_at='later',reopen_reason='synthetic correction' WHERE month='2025-01'");
     await db.run("UPDATE month_closes SET reopened_at=NULL,reopen_reason=NULL WHERE month='2025-01'");
@@ -162,7 +160,7 @@ export function monthLockCases(getDb: () => LockDb) {
     await db.run(close("2025-01"));
     const meta = String((await db.run("SELECT name FROM sqlite_master WHERE name IN ('__drizzle_migrations','d1_migrations')"))[0].name);
     const before = await db.run(`SELECT * FROM ${meta} ORDER BY id`);
-    expect(before).toHaveLength(13); // Includes additive cloud consumers and the Cost Line identity.
+    expect(before).toHaveLength(13);
     const rows = await db.run("SELECT * FROM daily_sheets");
     const objects = await db.run("SELECT type,name,sql FROM sqlite_master WHERE type IN ('index','trigger') AND sql IS NOT NULL ORDER BY name");
     expect(objects.filter(row => row.type === "trigger")).toHaveLength(33);
@@ -257,8 +255,6 @@ export function monthLockCases(getDb: () => LockDb) {
     expect(sequences).toEqual([{ name: "cost_lines", seq: "9223372036854775806" }, { name: "daily_sheets", seq: "9007199254740993" }]);
     const parentSql = String(schema.find(row => row.name === "daily_sheets")!.sql);
     const childSql = String(schema.find(row => row.name === "cost_lines")!.sql);
-    // One offline test-owned atomic batch, FK remains ON. Remove child before
-    // parent; install locks only after rows/sequences, as later converters must.
     await db.batch([
       ...objects.filter(row => row.type === "trigger").map(row => `DROP TRIGGER ${row.name}`),
       parentSql.replaceAll('"daily_sheets"', '"rebuild_sheets"').replaceAll('`daily_sheets`', '`rebuild_sheets`'),

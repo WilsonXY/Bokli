@@ -202,7 +202,6 @@ export function MonthSelectorDropdown({
       onBlur={handleContainerBlur}
       className={`relative inline-block text-left shrink-0 ${className}`}
     >
-      {/* Dropdown Trigger Button */}
       <button
         ref={triggerBtnRef}
         data-period-control="trigger"
@@ -250,7 +249,6 @@ export function MonthSelectorDropdown({
         </svg>
       </button>
 
-      {/* Dropdown Menu — Single Tab stop via roving tabIndex + Arrow/Home/End navigation */}
       {isOpen && !disabled && (
         <div
           role="listbox"

@@ -14,7 +14,6 @@ export default defineWorkersConfig(async () => {
         compatibilityDate: "2026-03-10",
         d1Databases: ["BOKLI_DB","BOKLI_RECOVERY_DB"],
         bindings: {
-          // Page reads and saves as the retired SQLite services answered them, frozen on 2026-12-03.
           TEST_READ_CASES: readFileSync(resolve("workers/api-tests/reference-cases.json"),"utf8"),
           TEST_MIGRATIONS: await readD1Migrations(resolve("drizzle")),
           ACCESS_ISSUER: "https://bokli-synthetic.cloudflareaccess.com",

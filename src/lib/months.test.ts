@@ -15,7 +15,6 @@ function tile(month: string, status: MonthStatus = "open"): MonthTile {
 }
 
 const CURRENT = "2026-09";
-// listMonthTiles order: newest first
 const TILES = [
   tile("2026-11"),
   tile("2026-08", "closed"),

@@ -62,7 +62,7 @@ describe("getTodayInKualaLumpur", () => {
 
 describe("isFutureDateInKL", () => {
   it("compares against the KL date, not the UTC date", () => {
-    const now = new Date("2026-09-07T16:15:00.000Z"); // 2026-09-08 00:15 KL
+    const now = new Date("2026-09-07T16:15:00.000Z");
     expect(isFutureDateInKL("2026-09-07", now)).toBe(false);
     expect(isFutureDateInKL("2026-09-08", now)).toBe(false);
     expect(isFutureDateInKL("2026-09-09", now)).toBe(true);

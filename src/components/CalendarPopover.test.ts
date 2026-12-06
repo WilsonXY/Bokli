@@ -19,7 +19,6 @@ beforeEach(async () => {
   ({ loadSheetDates } = await import("@/lib/sheet-dates"));
 });
 
-// Helper to find React elements matching a predicate in a rendered VDOM tree
 function findReactElements(
   node: any,
   predicate: (elem: ReactType.ReactElement<any>) => boolean,
@@ -75,7 +74,6 @@ describe("CalendarPopover", () => {
       expect(html).toContain('aria-label="选择日期"');
       expect(html).toContain("z-[45]");
       expect(html).toContain("2026年 5月");
-      // Single Tab stop inside day grid via roving tabIndex
       const tabZeroDayButtons =
         html.match(/<button[^>]*tabindex="0"[^>]*aria-label="2026-05-\d{2}"/g) ?? [];
       expect(tabZeroDayButtons).toHaveLength(1);
@@ -95,7 +93,6 @@ describe("CalendarPopover", () => {
         }),
       );
 
-      // Past date (2026-05-15) and today (2026-05-20) are not disabled
       const btn15 = html.match(/<button[^>]*aria-label="2026-05-15"[^>]*>/)?.[0];
       expect(btn15).toBeDefined();
       expect(btn15).not.toContain("disabled");
@@ -104,7 +101,6 @@ describe("CalendarPopover", () => {
       expect(btn20).toBeDefined();
       expect(btn20).not.toContain("disabled");
 
-      // Future dates (2026-05-21, 2026-05-31) must have disabled attribute and cursor-not-allowed
       const btn21 = html.match(/<button[^>]*aria-label="2026-05-21"[^>]*>/)?.[0];
       expect(btn21).toBeDefined();
       expect(btn21).toContain("disabled");
@@ -153,7 +149,6 @@ describe("CalendarPopover", () => {
         (el) => el.type === "button" && Boolean(el.props?.["aria-label"]?.match(/^\d{4}-\d{2}-\d{2}$/)),
       );
 
-      // Select valid past date 2026-05-10
       const pastButton = dayButtons.find((btn) => btn.props["aria-label"] === "2026-05-10");
       expect(pastButton).toBeDefined();
       expect(pastButton?.props.disabled).toBe(false);
@@ -162,7 +157,6 @@ describe("CalendarPopover", () => {
       expect(onSelectDate).toHaveBeenCalledWith("2026-05-10");
       expect(onClose).toHaveBeenCalledTimes(1);
 
-      // Select today 2026-05-20
       const todayButton = dayButtons.find((btn) => btn.props["aria-label"] === "2026-05-20");
       expect(todayButton).toBeDefined();
       expect(todayButton?.props.disabled).toBe(false);
@@ -171,7 +165,6 @@ describe("CalendarPopover", () => {
       expect(onSelectDate).toHaveBeenCalledWith("2026-05-20");
       expect(onClose).toHaveBeenCalledTimes(2);
 
-      // Future date 2026-05-25 must have disabled=true
       const futureButton = dayButtons.find((btn) => btn.props["aria-label"] === "2026-05-25");
       expect(futureButton).toBeDefined();
       expect(futureButton?.props.disabled).toBe(true);
@@ -196,15 +189,14 @@ describe("CalendarPopover", () => {
       }
       expect(html.match(/data-saved-dot/g)).toHaveLength(3);
       expect(button(html, "2026-05-04")).not.toContain("aria-describedby");
-      // The dot is laid over the cell: same cell box, selected/today styling untouched.
       expect(button(html, "2026-05-15")).toContain("bg-brand-cta text-brand-cta-ink");
-      expect(button(html, "2026-05-15")).toContain("bg-brand-cta-ink"); // white dot on the green selected day
+      expect(button(html, "2026-05-15")).toContain("bg-brand-cta-ink");
       expect(button(html, "2026-05-20")).toContain("border border-brand-broccoli");
       expect(button(html, "2026-05-03")).toMatch(/class="relative h-12 [^"]*".*absolute/);
     });
 
     it("shows no dots, and no error, when the month could not be read", async () => {
-      await loadSheetDates("2026-05"); // another month's dates must not show here
+      await loadSheetDates("2026-05");
       await loadSheetDates("2026-04");
       const html = render("2026-04-15");
       expect(html).not.toContain("data-saved-dot");

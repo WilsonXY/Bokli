@@ -34,7 +34,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
         if (active) setRole(identity.role);
       })
       .catch(() => {
-        // Non-blocking: role badge is optional on settings screen
       });
     return () => {
       active = false;
@@ -106,7 +105,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <div>
         <h1 className="text-2xl font-bold text-ink-primary tracking-tight">
           {t.settingsTitle}
@@ -116,11 +114,8 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
         </p>
       </div>
 
-      {/* Balanced 12-col Desktop Grid (equal workspace edges matching Dashboard/Expenses/Close) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left 7 Cols: Appearance & Language Preferences */}
         <div className="lg:col-span-7 space-y-5">
-          {/* Appearance Section */}
           <section className="bg-surface border border-surface-border rounded-2xl p-5 sm:p-6 shadow-card space-y-4">
             <div>
               <h2 id="settings-appearance-heading" className="text-base font-bold text-ink-primary">
@@ -158,7 +153,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
                       className="sr-only"
                     />
 
-                    {/* Mini Theme Swatch Preview */}
                     <div
                       className="w-full h-16 rounded-lg border p-2.5 flex flex-col justify-between overflow-hidden"
                       style={{
@@ -183,7 +177,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
                       </div>
                     </div>
 
-                    {/* Label & Active Check */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span aria-hidden="true" className={`mt-0.5 shrink-0 ${active ? "text-brand-broccoli" : "text-ink-muted"}`}>
@@ -225,7 +218,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
             </div>
           </section>
 
-          {/* Language Section */}
           <section className="bg-surface border border-surface-border rounded-2xl p-5 sm:p-6 shadow-card space-y-4">
             <div>
               <h2 id="settings-language-heading" className="text-base font-bold text-ink-primary">
@@ -310,9 +302,7 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
           </section>
         </div>
 
-        {/* Right 5 Cols: Account & Ledger Context */}
         <div className="lg:col-span-5 space-y-5">
-          {/* Account & Sign Out Section */}
           <section
             aria-labelledby="settings-account-heading"
             className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden divide-y divide-surface-border"
@@ -350,7 +340,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
             </div>
           </section>
 
-          {/* Ledger Details Reference Card */}
           <section
             aria-labelledby="settings-ledger-heading"
             className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden divide-y divide-surface-border"
@@ -378,7 +367,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
         </div>
       </div>
 
-      {/* Sign Out Confirmation Modal */}
       {showSignOutModal && (
         <div
           ref={signOutModalRef}

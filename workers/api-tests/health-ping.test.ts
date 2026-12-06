@@ -1,6 +1,5 @@
 import { env, fetchMock, createScheduledController, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-// Each expected ping is an interceptor; afterEach fails if it was not called.
 import worker from "../index";
 
 const ping = "https://hc-ping.invalid";

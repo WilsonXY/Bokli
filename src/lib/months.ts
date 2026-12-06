@@ -12,14 +12,6 @@ export interface ActiveMonthView {
   monthOptions: MonthOption[];
 }
 
-/**
- * Resolve the Active Month and the month-selector options for a page.
- * - Active month: requested valid month, or first existing non-future month
- *   tile, or the current KL month; future months are clamped to the current
- *   KL month.
- * - Available months: current KL month + active month + every non-future
- *   tile month, newest first. Months without a tile default to "open".
- */
 export function resolveActiveMonthView(
   requestedMonth: string | undefined,
   rawTiles: MonthTile[],
@@ -30,7 +22,6 @@ export function resolveActiveMonthView(
       ? requestedMonth
       : rawTiles.find((t) => t.month <= currentMonthInKL)?.month ?? currentMonthInKL;
 
-  // Disallow future months: clamp to current month in KL
   if (activeMonth > currentMonthInKL) {
     activeMonth = currentMonthInKL;
   }

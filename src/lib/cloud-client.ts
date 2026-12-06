@@ -9,15 +9,9 @@ async function getJson<T>(url: string, headers?: HeadersInit): Promise<T> {
   return data;
 }
 
-/**
- * How long a page read (first load, refresh, Retry, Month Close status
- * refresh) may take before the screen offers Retry. Generous enough for a
- * slow phone connection.
- */
 export const READ_DEADLINE_MS = 15_000;
 
 let identity: Promise<CloudReads["identity"]> | null = null;
-/** The signed-in mapped user, fetched once per page load. */
 export function cloudIdentity(): Promise<CloudReads["identity"]> {
   identity ??= getJson<CloudReads["identity"]>(`${CLOUD_API_PREFIX}/identity`).catch((err) => {
     identity = null;
@@ -42,33 +36,17 @@ interface Saves {
 export type SaveInput<O extends CloudOperation> = Saves[O] extends { query: infer Q } ? Q : Saves[O] extends { body: infer B } ? B : never;
 export type SaveOutcome<O extends CloudOperation> =
   | { saved: true; result: Saves[O]["result"] }
-  /** Refused, or `outcomeUnknown`: saving the same input again is then safe. */
   | { saved: false; error: ApiErrorPayload };
 
 const routes = Object.fromEntries(
   Object.entries(cloudOperations).map(([route, operation]) => [operation, route.split(" ")]),
 ) as Record<CloudOperation, [string, string]>;
 
-// One key per unconfirmed save. Saving the same input again reuses its key, so a
-// save whose reply was lost (dropped connection, reload, closed tab) is never
-// stored twice; changed input is a new save with a new key. Unconfirmed saves are
-// kept in browser storage for a day (one entry per key, so tabs and reloads
-// don't erase each other's), and a reused key is checked with the server first.
-// Saves that replace a record (a Daily Sheet's date, a Month Close's month) keep
-// only the newest unconfirmed save per record: an older one must not answer for
-// a later save of the same figures.
-// Built for one tab at a time: two tabs share the storage without coordination.
-// Known limits: when unsure, a stored key is reused (never double count). If
-// storage cleanup fails after an OK reply, or an add that saved is still
-// stored because its "last add" answer was never shown, one genuine identical
-// repeat save within a day can be taken as a replay. A change made on another device
-// between the two saves (an Admin reopening the month) is not seen: the save
-// reports success, and the refreshed page shows the real state.
 interface PendingSave { operation: CloudOperation; input: string; key: string; createdAt: number; reported?: boolean }
 const PENDING_SAVES_KEY = "bokli.pendingSaves";
 const LEGACY_EXPENSE_KEY = "bokli.pendingExpenseAdds";
 const PENDING_SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-let unstored: PendingSave[] = []; // only when browser storage failed
+let unstored: PendingSave[] = [];
 const settled = new Set<string>();
 
 function parse(text: string | null | undefined): unknown[] {
@@ -93,13 +71,12 @@ function load(now = Date.now()): PendingSave[] {
   let stored: unknown[] = [];
   try {
     const storage = window.localStorage;
-    // Operating Expense adds left unconfirmed by the screen's older storage.
     const legacy = parse(storage.getItem(LEGACY_EXPENSE_KEY)).map((e) => {
       const { key, body, createdAt, reported } = (e ?? {}) as { key?: string; body?: string; createdAt?: number; reported?: boolean };
       return { operation: "expense.add", input: body, key, createdAt, reported };
     });
     stored = [...parse(storage.getItem(PENDING_SAVES_KEY)), ...legacy];
-  } catch { /* Missing or blocked storage: only this page's saves are known. */ }
+  } catch {}
   const seen = new Set<string>();
   return [...stored, ...unstored].filter((e): e is PendingSave => {
     const keep = isPendingSave(e as Partial<PendingSave>) && now - (e as PendingSave).createdAt <= PENDING_SAVE_MAX_AGE_MS &&
@@ -119,7 +96,6 @@ function store(entries: PendingSave[]) {
     unstored = entries;
   }
 }
-/** The record a save replaces, or null for Operating Expense adds and deletes, which replace none. */
 function record(operation: CloudOperation, input: string): string | null {
   const { date, month } = JSON.parse(input) as { date?: string; month?: string };
   if (operation === "sheet.save" || operation === "sheet.delete") return `sheet ${date}`;
@@ -153,11 +129,6 @@ async function lookup(operation: CloudOperation, key: string, actor: string): Pr
 
 const outcomeUnknown = { saved: false, error: { code: "outcomeUnknown", error: "Save outcome unknown" } } as const;
 
-/**
- * The screens' one way to save: sends one Operation with the mapped actor and its
- * key, checks a save whose outcome was unknown before sending it again, and
- * retries once (sendCloudWrite). Never throws.
- */
 export async function save<O extends CloudOperation>(operation: O, input: SaveInput<O>): Promise<SaveOutcome<O>> {
   try {
     const actor = String((await cloudIdentity()).id);
@@ -191,7 +162,7 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
     }
     const reply = await sendCloudWrite(new Request(url, init));
     const data = await reply.json().catch(() => ({}));
-    settle(key); // stored or refused: either way the outcome is known
+    settle(key);
     return reply.ok ? { saved: true, result: data } : { saved: false, error: { error: data.error, code: data.code } };
   } catch (err) {
     if (err instanceof CloudOutcomeUnknownError) return outcomeUnknown;
@@ -200,12 +171,6 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
   }
 }
 
-/**
- * Saves of this kind left unconfirmed by an earlier page or another tab: asks the
- * server once about each. Once the screen has shown the answer it calls
- * `shown()`: saved ones are forgotten, and each not-saved one is listed only
- * once (its key stays stored, so saving the same input again can't count twice).
- */
 export async function checkUnconfirmed<O extends CloudOperation>(
   operation: O,
 ): Promise<{ saved: SaveInput<O>[]; notSaved: SaveInput<O>[]; shown: () => void }> {

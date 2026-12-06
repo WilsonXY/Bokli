@@ -51,7 +51,6 @@ describe("MonthSelectorDropdown", () => {
         }),
       );
 
-      // Trigger button shows currentMonth and openStatus badge, and exposes currentMonth in aria-label
       expect(html).toContain("2026-05");
       expect(html).toContain(t.openStatus);
       expect(html).toContain(`aria-label="${t.monthSelect}: 2026-05 (${t.openStatus})"`);
@@ -91,7 +90,6 @@ describe("MonthSelectorDropdown", () => {
       expect(html).toContain(t.closedStatus);
       expect(html).toContain(t.reopenedStatus);
 
-      // Roving tabIndex: exactly one option is a Tab stop (tabindex="0")
       const tabZeroOptions = html.match(/role="option"[^>]*tabindex="0"/g) ?? [];
       expect(tabZeroOptions).toHaveLength(1);
     });
@@ -120,7 +118,6 @@ describe("MonthSelectorDropdown", () => {
       );
       expect(optionButtons).toHaveLength(3);
 
-      // Click "2026-04" (closed month, but enabled and different from current)
       const aprilButton = optionButtons.find(
         (b) => b.props.children?.[0]?.props?.children === "2026-04",
       );
@@ -152,7 +149,6 @@ describe("MonthSelectorDropdown", () => {
         (el) => el.type === "button" && el.props?.role === "option",
       );
 
-      // Click "2026-05" (already currentMonth)
       const mayButton = optionButtons.find(
         (b) => b.props.children?.[0]?.props?.children === "2026-05",
       );

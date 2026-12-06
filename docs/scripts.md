@@ -1,0 +1,112 @@
+# Scripts
+
+What each script in `scripts/` does and how to run it. Deploys, backups and restores are in
+[runbook-cloud.md](runbook-cloud.md); `AGENTS.md` covers `cloud-verify.mjs` and `dev-preview.sh`.
+Usage moved here from the scripts' header comments ([ADR-0008](adr/0008-no-code-comments.md)).
+
+## cloud-local.mjs
+
+Runs the cloud build locally: static pages in `out/`, the Worker in `workers/` and a fresh local
+D1 with synthetic data. No Cloudflare account, nothing remote. The D1 data lives in a temp folder
+and is gone when the script stops.
+
+```bash
+npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [--no-build]
+```
+
+- Default: real Cloudflare Access. Needs `workers/.dev.vars` (never committed) with
+  `ACCESS_ISSUER`, `ACCESS_AUD`, `ACCESS_ALLOWED_EMAILS`, `ACCESS_HEALTH_SERVICE_ID` and
+  `APP_VERSION`. The seed maps the first allowed email to the Operator (mom) and the second to
+  the Admin (katte). Put a Cloudflare tunnel with an Access app in front of `127.0.0.1:<port>`
+  and pass its address, e.g. `--public-origin https://boklidev.ktte.me`, so writes accept that
+  browser Origin.
+- `--test-identity`: for automated local tests. Uses `workers/local-test-identity.ts`, which
+  trusts only a key generated for this run; sign tokens with `signTestJwt()` for
+  `mom@example.invalid` (Operator) or `admin@example.invalid` (Admin).
+
+## cloud-verify.mjs
+
+UI proof: starts `cloud-local.mjs --test-identity` on 127.0.0.1, runs one flow from
+`scripts/cloud-flows/` while recording, and stops the server. Not a preview.
+
+```bash
+node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build]
+```
+
+The flow's default export receives `{ page, shot, openAs }`; `openAs(user)` returns a page signed
+in as the other user (same recording folder). Evidence lands in
+`.evidence/<sha>/cloud-<flow>-<user>[-390]/` (`flow.webm` and screenshots).
+
+`skeletons.mjs` checks the Daily Sheet skeleton box for box, but the month pages' skeletons only for
+the page header and where the content starts: their cards change height with language and data, so
+Katte chose not to mirror every card.
+
+## check-migrations.mjs
+
+Checks that `drizzle/` is internally consistent: every journal entry has its SQL file and
+snapshot, every SQL file and snapshot is in the journal, and the snapshots form one
+`prevId -> id` chain. `drizzle-kit generate` only diffs `schema.ts` against the newest snapshot,
+so a commit that adds the snapshot but forgets the SQL file or the journal update would pass it
+while the migrator never applies the change.
+
+```bash
+node scripts/check-migrations.mjs [drizzle-dir]   # default: ./drizzle
+```
+
+## Soak test: cloud-soak.mjs, cloud-tail.sh, cloud-soak-report.mjs
+
+A $0 soak test replays a day of Mom's use against a deployed cloud copy, round after round with
+idle gaps so the Worker starts cold, and logs every request.
+
+```bash
+node scripts/cloud-soak.mjs --base https://bokli-staging.ktte.me --hours 60 \
+  [--gap 15-25] [--cookie-file ~/.config/bokli/staging-access-cookie] [--out ~/.cache/bokli-soak]
+bash scripts/cloud-tail.sh <worker-name> <out-dir>
+node scripts/cloud-soak-report.mjs [--out ~/.cache/bokli-soak]
+```
+
+- `cloud-soak.mjs` signs in through Cloudflare Access with the `CF_Authorization` cookie in
+  `--cookie-file` (copied once from a logged-in browser). `--gap` is minutes between rounds. It
+  writes only inside `TEST_MONTH`, which holds no real records. Never point it at production.
+- `cloud-tail.sh` records every request the Worker handles (CPU ms, wall ms, outcome, URL,
+  status) and reconnects if the tail drops. It reads the token and account from
+  `~/.config/bokli/`, never from the command line.
+- `cloud-soak-report.mjs` summarizes both: CPU per route from the tail plus the client's view
+  (status codes, retries, 1102 pages). It prints a table and writes `summary.json`.
+
+## cloud-backup.sh
+
+The nightly off-Cloudflare copy of the cloud database. D1 Time Travel covers 7 days of
+point-in-time restore; this keeps 14 daily SQLite files on Google Drive.
+
+```bash
+bash scripts/cloud-backup.sh [production|staging]
+```
+
+Config lives outside the repo in `~/.config/bokli/cloud-backup.env`: `REMOTE=<rclone path>` and an
+optional `WEBHOOK_URL=<discord webhook>`. For tests: `BACKUP_REMOTE=<other path> NOTIFY=0
+STAGING_DIR=<dir>`.
+
+## cloud-route.sh
+
+Checks or restores the Worker route that serves `bokli.ktte.me`. The laptop was retired on
+2026-11-01, so without the route nothing answers. No DNS change.
+
+```bash
+bash scripts/cloud-route.sh status|on   # on: adds bokli.ktte.me/* -> Worker "bokli" if missing
+```
+
+It reads the token from `~/.config/bokli/cloudflare-staging.token` unless `CLOUDFLARE_API_TOKEN` is set (the
+GitHub deploy job passes its own).
+
+## dev-preview.sh
+
+Serves a branch on the dev site (https://boklidev.ktte.me): the branch's local Worker
+(`npm run cloud:local`) with fake data that resets on every preview, on 127.0.0.1:3000 behind
+Cloudflare Access. It never touches the cloud database. One run at a time (lock); it refuses if
+the dev folder has uncommitted work and only stops the preview it started. `BOKLI_DEV_DIR`
+overrides the dev folder.
+
+```bash
+bash scripts/dev-preview.sh <branch-name>   # from any checkout
+```

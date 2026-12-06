@@ -46,7 +46,6 @@ function object(part: string): Record<string,unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
   return value;
 }
-/** The only trust source is the signed Access assertion; headers/cookies never map roles. */
 export async function verifyAccess(request: Request, env: WorkerEnv): Promise<Record<string,unknown>> {
   const jwt = request.headers.get("Cf-Access-Jwt-Assertion");
   if (!jwt || jwt.length > 16384) throw new ApiError(401,"invalidIdentity");

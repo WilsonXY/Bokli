@@ -4,10 +4,6 @@ import { API_ERROR_CODE_TO_KEY, DICTIONARY, translateApiError } from "./i18n";
 const zh = DICTIONARY.zh;
 const en = DICTIONARY.en;
 
-/**
- * The API error protocol: the Worker attaches a stable `code` to every refusal,
- * and the client translates the code — never the English prose.
- */
 describe("error codes: code -> i18n key mapping record", () => {
   const cases: Array<[string, keyof typeof zh]> = [
     ["unauthorized", "unauthorizedError"],
@@ -19,7 +15,6 @@ describe("error codes: code -> i18n key mapping record", () => {
     ["reopenReasonRequired", "reopenReasonRequired"],
     ["invalidAmount", "invalidAmount"],
     ["sheetChanged", "sheetChangedError"],
-    // No dedicated user-facing case: these fall back to the generic save error.
     ["notFound", "saveError"],
     ["futureDate", "saveError"],
     ["saveError", "saveError"],
@@ -38,7 +33,6 @@ describe("error codes: code -> i18n key mapping record", () => {
   });
 
   it("prefers the code over prose that would match a different case", () => {
-    // Prose says "closed" (would match monthClosedError); the code wins.
     expect(
       translateApiError(
         {
@@ -51,8 +45,6 @@ describe("error codes: code -> i18n key mapping record", () => {
   });
 
   it("an explicitly-generic direct 400 body beats the prose fallback", () => {
-    // "Field 'amountSen' is required" prose-contains "amount", so the codeless
-    // fallback renders it as invalidAmount; the explicit code keeps it generic.
     const body = { error: "Field 'amountSen' is required", code: "saveError" };
     expect(translateApiError(body, zh)).toBe(zh.saveError);
     expect(translateApiError(body.error, zh)).toBe(zh.invalidAmount);
@@ -76,11 +68,6 @@ describe("error codes: code -> i18n key mapping record", () => {
   });
 });
 
-/**
- * Regression: an Operating Expense "other" missing-note error used to be
- * substring-matched to the Reconciliation variance message, because both English
- * strings contain "note is required". The structured code keeps them apart.
- */
 describe("regression: opex 'other' note error is not the variance message", () => {
   const opex = { error: "Note is required for other", code: "otherNoteRequired" };
 

@@ -26,7 +26,6 @@ export function loadSheetDates(month: string): Promise<void> {
   return read;
 }
 
-/** After a save or delete of a Daily Sheet in `month`: forget it and read it again. */
 export function refreshSheetDates(month: string): Promise<void> {
   known.delete(month);
   pending.delete(month);
@@ -39,7 +38,6 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-/** Dates in `month` with a saved Daily Sheet, or undefined while unknown. Reads only while `active`. */
 export function useSheetDates(month: string, active: boolean): ReadonlySet<string> | undefined {
   useEffect(() => {
     if (active) void loadSheetDates(month);

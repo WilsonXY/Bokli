@@ -1,12 +1,4 @@
-/**
- * Money value object — MYR only, integer sen.
- *
- * ADR-0004: amounts are stored and computed as 64-bit integer sen.
- * No floats ever touch arithmetic; decimal strings are parsed into
- * integer sen and formatting back to strings happens only at display.
- */
-
-const MAX_SEN = 9007199254740991n; // 2^53 - 1, safe integer headroom
+const MAX_SEN = 9007199254740991n;
 
 export class MoneyFormatError extends Error {
   constructor(input: string) {
@@ -22,17 +14,11 @@ export class MoneyRangeError extends Error {
   }
 }
 
-/** Assert a signed sen amount is within representable range. */
 function assertRange(sen: bigint): bigint {
   if (sen > MAX_SEN || sen < -MAX_SEN) throw new MoneyRangeError(sen);
   return sen;
 }
 
-/**
- * Parse a decimal MYR string into sen.
- * Accepts "12.34", "12", "12.3", "-1.50", "0.05". Rejects anything
- * with more than 2 decimal places, empty strings, or non-numeric text.
- */
 export function parseSen(input: string): bigint {
   const s = input.trim();
   if (s.length === 0) throw new MoneyFormatError(input);
@@ -63,7 +49,6 @@ export function tryParseSen(val: string): bigint | null {
   }
 }
 
-/** Format integer sen as a MYR display string, e.g. 1234n -> "RM12.34". */
 export function formatMyr(sen: bigint): string {
   assertRange(sen);
   const sign = sen < 0n ? "-" : "";
@@ -73,11 +58,6 @@ export function formatMyr(sen: bigint): string {
   return `${sign}RM${ringgit}.${cents}`;
 }
 
-/**
- * Dynamic sizing class for formatted money strings to prevent overflow on mobile.
- * Returns shrinkClass (default "text-xs") if formatted string exceeds 11 characters;
- * otherwise returns baseClass (default "").
- */
 export function amountSizeClass(
   formatted: string,
   shrinkClass: string = "text-xs",
@@ -86,14 +66,12 @@ export function amountSizeClass(
   return formatted.length > 11 ? shrinkClass : baseClass;
 }
 
-/** Sum a list of sen amounts with range checking. */
 export function sumSen(amounts: readonly bigint[]): bigint {
   let total = 0n;
   for (const a of amounts) total += a;
   return assertRange(total);
 }
 
-/** a - b with range checking. */
 export function subSen(a: bigint, b: bigint): bigint {
   return assertRange(a - b);
 }
@@ -103,10 +81,6 @@ export interface ProfitBreakdown {
   netSen: bigint;
 }
 
-/**
- * Gross Profit = revenue - Daily Costs; Net Profit = Gross Profit - Operating
- * Expenses. Range-checked at each step.
- */
 export function computeProfit(input: {
   revenueSen: bigint;
   dailyCostSen: bigint;
@@ -124,10 +98,6 @@ export interface ReconciliationResult {
   balanced: boolean;
 }
 
-/**
- * Reconciliation: expected = Net Profit; actual = cash on hand + TnG on hand;
- * difference = actual - expected; balanced when the difference is zero.
- */
 export function evaluateReconciliation(input: {
   expectedSen: bigint;
   cashOnHandSen: bigint;
@@ -143,13 +113,6 @@ export function evaluateReconciliation(input: {
   };
 }
 
-/**
- * Validate and sanitize money input string while typing or pasting.
- * Cleans whitespace, commas, and optional leading 'RM'. Normalizes '.5' to '0.5'.
- * Accepts digits with a trailing dot (e.g. '12.') as a transient typing state.
- * Returns the cleaned valid string, or null if the input contains invalid format
- * (such as letters, negative signs, bare '.', or more than 2 decimal places).
- */
 export function sanitizeMoneyInput(raw: string): string | null {
   let cleaned = raw.trim().replace(/^RM\s*/i, "").replace(/,/g, "").trim();
   if (cleaned === "") return "";
@@ -162,10 +125,6 @@ export function sanitizeMoneyInput(raw: string): string | null {
   return null;
 }
 
-/**
- * Parse an Asia/Kuala_Lumpur calendar date string "YYYY-MM-DD".
- * Stored as plain strings per spec — no Date objects, no timezone math.
- */
 export function isValidDateStr(s: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) return false;
@@ -178,9 +137,6 @@ export function isValidDateStr(s: string): boolean {
   return day >= 1 && day <= daysInMonth;
 }
 
-/**
- * Validate an Asia/Kuala_Lumpur calendar month string "YYYY-MM".
- */
 export function isValidMonthStr(s: string): boolean {
   const m = /^(\d{4})-(\d{2})$/.exec(s);
   if (!m) return false;

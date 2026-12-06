@@ -1,6 +1,4 @@
 import { setLanguage } from "./settings-helpers.mjs";
-// Every cloud page in both languages (run with and without --mobile), plus
-// Settings (Bright Mode default, Dark Mode toggle, Language toggle) and Sign Out.
 const pages = {
   "/": "Cash Revenue",
   "/dashboard": "Cash vs TnG Revenue",
@@ -21,7 +19,6 @@ export default async function flow({ page, shot }) {
     }
   }
 
-  // Verify Dark Mode toggle in Settings, then switch back to Bright Mode
   await page.goto("/settings");
   await page.locator('input[name="bokli-theme"][value="dark"]').check({ force: true });
   await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
@@ -29,7 +26,6 @@ export default async function flow({ page, shot }) {
   await page.locator('input[name="bokli-theme"][value="light"]').check({ force: true });
   await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
 
-  // Sign Out from Settings
   await page.getByRole("button", { name: "Sign Out" }).last().click();
   await page.getByRole("dialog").getByRole("button", { name: "Sign Out" }).click();
   await page.waitForURL("**/cdn-cgi/access/logout");

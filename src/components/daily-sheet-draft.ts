@@ -1,6 +1,3 @@
-// The Daily Sheet draft: the Cost Line rules and the draft's own rules (what a
-// save, a refresh or a delete does to what the Operator is typing). Plain
-// functions and one reducer, so they are tested with events and no DOM.
 import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
 import {
   CostLineAmountOverflowError,
@@ -26,8 +23,6 @@ export function normalizeNote(note?: unknown): string {
   return note.trim();
 }
 
-// Save-gate helper: index of the first "other"-category line missing its
-// required note, or -1. Used by handleSave to block the request client-side.
 export function findMissingOtherNoteIndex(
   lines: Pick<CostLineItem, "category" | "note">[]
 ): number {
@@ -36,8 +31,6 @@ export function findMissingOtherNoteIndex(
   );
 }
 
-// Save-gate helper: index of the first cost line with zero or non-positive amount,
-// or -1. Used to block save and display inline invalid-amount error under that row.
 export function findZeroCostLineIndex(
   lines: Pick<CostLineItem, "amountSen">[]
 ): number {
@@ -128,7 +121,7 @@ export function consolidateCostLines(lines: CostLineItem[]): CostLineItem[] {
       return;
     }
     const group = groupAt.get(i);
-    if (!group) return; // merged into an earlier row
+    if (!group) return;
     result.push(group.members.length === 1 ? line : toMergedCostLine(group));
   });
   return result;
@@ -145,8 +138,6 @@ function normalizeLoadedCostLine(line: CostLineItem): CostLineItem {
   };
 }
 
-// Load path (server props / save response): normalizes each row (trimmed note,
-// id folded into ids, amountInput derived) and then applies the same merge.
 export function mergeCostLines(lines: CostLineItem[]): CostLineItem[] {
   return consolidateCostLines(lines.map(normalizeLoadedCostLine));
 }
@@ -168,9 +159,6 @@ export function tryConsolidateCostLines(lines: CostLineItem[]): {
   }
 }
 
-// Save-gate helper: consolidates the draft and returns the index of the first
-// row that blocks saving on its amount (a merge that would overflow, or an
-// unsaved <= 0 draft), or null.
 export function consolidateCostLinesForSave(lines: CostLineItem[]): {
   lines: CostLineItem[];
   amountErrorIndex: number | null;
@@ -183,7 +171,6 @@ export function consolidateCostLinesForSave(lines: CostLineItem[]): {
   return { lines: result.lines, amountErrorIndex: zeroIdx === -1 ? null : zeroIdx };
 }
 
-// The category a new Cost Line row starts on.
 const NEW_COST_LINE_CATEGORY: CostCategory = "restock";
 
 function isUntouchedCostLinePlaceholder(line: CostLineItem): boolean {
@@ -199,16 +186,14 @@ export function createNewCostLine(
   costLines: CostLineItem[],
   newLineFactory?: () => CostLineItem
 ): { lines: CostLineItem[]; expandedIndex: number; reopenedPartial: boolean } {
-  // (1) consolidate existing lines (kept unmerged if a merge would overflow)
   const consolidated = tryConsolidateCostLines(costLines).lines;
-  // (2) drop only an untouched empty row; a partly entered one (category, note
+  // Drop only an untouched empty row; a partly entered one (category, note
   // or typed amount chosen) is kept and reopened instead of adding another
   const kept = consolidated.filter((line) => !isUntouchedCostLinePlaceholder(line));
   const partialIdx = kept.findIndex((line) => line.amountSen <= 0);
   if (partialIdx !== -1) {
     return { lines: kept, expandedIndex: partialIdx, reopenedPartial: true };
   }
-  // (3) append one fresh empty row and expand it
   const newLine: CostLineItem = newLineFactory
     ? newLineFactory()
     : {
@@ -298,7 +283,6 @@ export function toggleCostLineExpansion(
 
   const { lines: consolidated, overflowIndex } = tryConsolidateCostLines(lines);
   if (overflowIndex !== null) {
-    // Merging would overflow: leave the draft untouched and just toggle.
     return {
       lines,
       expandedIndex: currentExpandedIndex === clickedIndex ? null : clickedIndex,
@@ -357,17 +341,8 @@ export function toggleCostLineExpansion(
   };
 }
 
-// Fields of the visible draft that the in-flight rebase tracks independently.
 export type DraftField = "cash" | "tng" | "costLines";
 
-// Rebase helper (local-first draft + authoritative baseline). After a save
-// returns, the server snapshot is authoritative for the *baseline*, but it must
-// never overwrite cost lines the Operator edited while the request was still in
-// flight — mom's typing wins. An untouched draft takes the saved rows verbatim;
-// a touched draft keeps every local row exactly as typed and only adopts the
-// saved row ids where the content still matches, so the baseline diff flags
-// precisely the rows she changed mid-flight and the next save re-sends the
-// merged draft.
 export function rebaseCostLinesAfterSave(
   localLines: CostLineItem[],
   savedLines: CostLineItem[],
@@ -385,7 +360,6 @@ export function rebaseCostLinesAfterSave(
         normalizeNote(saved.note) === normalizeNote(line.note)
     );
     if (matchIdx === -1) {
-      // Edited during the flight: keep her value, untouched by the snapshot.
       return line;
     }
     claimed.add(matchIdx);
@@ -402,9 +376,7 @@ export interface DraftFigures {
 
 export interface DailySheetDraft extends DraftFigures {
   date: string;
-  /** The last saved (or loaded) figures for `date`: what "unsaved" compares against. */
   baseline: DraftFigures;
-  /** Fields edited after a save left the browser; null while no save is in flight. */
   touchedDuringSave: ReadonlySet<DraftField> | null;
   /**
    * Edited at all since `date` loaded or was reverted. A refresh then only
@@ -423,7 +395,6 @@ export type DraftEvent =
   | { type: "saveEnded" }
   | { type: "saved"; date: string; snapshot: DraftFigures }
   | { type: "deleted"; date: string }
-  /** New page data arrived for `date` (first load, refresh or date change). */
   | { type: "loaded"; date: string; snapshot: DraftFigures }
   | { type: "reverted" };
 
@@ -447,7 +418,6 @@ export function isDraftModified(draft: DraftFigures & { baseline: DraftFigures }
   });
 }
 
-/** Whether new data for `date` leaves the draft as typed (and only moves the baseline). */
 export function loadKeepsDraft(draft: DailySheetDraft, date: string): boolean {
   return date === draft.date && (draft.touched || isDraftModified(draft));
 }
@@ -468,10 +438,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
     case "saveEnded":
       return { ...draft, touchedDuringSave: null };
     case "saved": {
-      // Saved while she moved to another date: that date's draft is not this one.
       if (event.date !== draft.date) return { ...draft, touchedDuringSave: null };
-      // The snapshot becomes the baseline; the draft takes it only where she
-      // typed nothing during the flight, so her mid-flight edits show as unsaved.
       const touched = draft.touchedDuringSave ?? new Set<DraftField>();
       const { snapshot } = event;
       return {
@@ -486,7 +453,6 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
     case "deleted":
       return event.date === draft.date ? newDraft(draft.date, { cashInput: "", tngInput: "", costLines: [] }) : draft;
     case "loaded":
-      // A refresh may not overwrite a draft she has touched; a new date reloads.
       return loadKeepsDraft(draft, event.date)
         ? { ...draft, baseline: event.snapshot }
         : { ...newDraft(event.date, event.snapshot), touchedDuringSave: draft.touchedDuringSave };

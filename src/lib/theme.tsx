@@ -36,10 +36,6 @@ export function readStoredTheme(storage?: Pick<Storage, "getItem"> | null): Them
   }
 }
 
-/**
- * Bright Mode ("light") is always the default unless the user explicitly
- * selects Dark Mode in Settings.
- */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>("light");
 
@@ -55,7 +51,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
-      // localStorage unavailable (private mode / blocked)
     }
   };
 

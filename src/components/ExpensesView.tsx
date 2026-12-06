@@ -12,7 +12,6 @@ import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import type { OperatingExpenseType } from "@/lib/vocab";
 import { scrollBehavior } from "@/lib/motion";
 
-// How long the add/delete success banner stays visible before it auto-dismisses.
 const SUCCESS_BANNER_MS = 3000;
 
 export interface OperatingExpenseItem {
@@ -74,15 +73,8 @@ export function mergeOperatingExpenses(items: OperatingExpenseItem[]): MergedExp
   return merged;
 }
 
-// Draft fields of the add-expense form that the in-flight rebase tracks.
 export type ExpenseDraftField = "amount" | "note";
 
-// Rebase helper (local-first draft + authoritative server list). After an add
-// succeeds, the list refreshes from the server, but a half-typed draft the
-// Operator started while the request was in flight must survive — mom's typing
-// wins. Only fields she did NOT touch during the flight were the ones actually
-// submitted, so only those get cleared; if she touched anything, the draft card
-// stays open with her text intact.
 export function resolveExpenseDraftAfterAdd(
   touchedDuringAdd: ReadonlySet<ExpenseDraftField>
 ): { clearAmount: boolean; clearNote: boolean; closeDraft: boolean } {
@@ -175,7 +167,6 @@ export function ExpensesView({
     setExpenses(initialExpenses);
   }, [initialExpenses]);
 
-  // Merge expense items on frontend if same category and same note
   const mergedExpenses = useMemo(
     () => mergeOperatingExpenses(expenses),
     [expenses],
@@ -203,11 +194,6 @@ export function ExpensesView({
   }, [noteError]);
 
   const [adding, setAdding] = useState(false);
-  // Draft fields the Operator touched after the add request left the browser.
-  // The inputs are disabled while `adding`, but a keystroke can still land in
-  // the same tick (queued event, IME commit, paste), so this set — not the
-  // disabled attribute — is what guarantees no keystroke is lost. Non-null only
-  // while an add is in flight.
   const touchedDuringAddRef = useRef<Set<ExpenseDraftField> | null>(null);
   // Set once the Operator saves on this page: from then on her own Save's
   // reply decides, and a late status answer for an older key is ignored.
@@ -231,7 +217,6 @@ export function ExpensesView({
     }
   }
 
-  // Banner-only: deliberately touches no draft state.
   function dismissSuccessBanner() {
     clearSuccessTimer();
     setSuccessBanner(null);
@@ -256,7 +241,6 @@ export function ExpensesView({
 
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [deleteExpenseError, setDeleteExpenseError] = useState<string | null>(null);
-  // Confirmation modal state for batch deletion
   const [pendingDeleteExpense, setPendingDeleteExpense] =
     useState<MergedExpenseItem | null>(initialPendingDeleteExpense);
 
@@ -448,7 +432,6 @@ export function ExpensesView({
     }
     setNoteError(false);
 
-    // Open the touched-fields window for the duration of the flight.
     touchedDuringAddRef.current = new Set<ExpenseDraftField>();
     setAdding(true);
 
@@ -464,15 +447,13 @@ export function ExpensesView({
         setInlineError(translateApiError(reply.error, t));
         return;
       }
-      const saved = reply.result.expense as OperatingExpenseItem; // the server checked the type
+      const saved = reply.result.expense as OperatingExpenseItem;
       setExpenses((prev) => {
         const exists = prev.some((item) => item.id === saved.id);
         return exists
           ? prev.map((item) => (item.id === saved.id ? saved : item))
           : [...prev, saved];
       });
-      // Only clear what was actually submitted: anything she typed during the
-      // flight is a new draft and stays on screen (with the card open).
       const rebase = resolveExpenseDraftAfterAdd(
         touchedDuringAddRef.current ?? new Set<ExpenseDraftField>()
       );
@@ -544,7 +525,6 @@ export function ExpensesView({
 
       <div className="space-y-6">
 
-      {/* Header & Month Selector — Stacks cleanly on narrow mobile */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold text-ink-primary tracking-tight">
           {t.expensesTitle}
@@ -619,9 +599,7 @@ export function ExpensesView({
         </div>
       )}
 
-      {/* Responsive 2-Column Layout: Ruled Ledger Summary leads on top (mobile) and left (desktop); Register follows */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Summary Column — Hero Operating Expenses + Explicit Share Bar (--finance-opex) + Ruled Gross-to-Net Ledger */}
         {summary && netAfterExpenseSen !== null && (
           <section
             aria-label={t.monthSummary}
@@ -645,7 +623,6 @@ export function ExpensesView({
 
             </div>
 
-            {/* Ruled Gross-to-Net Ledger Breakdown (matching Month Close Book Summary) */}
             <div className="px-3.5 py-4 sm:px-6 sm:py-5 border-t border-surface-border bg-surface-subtle/40 space-y-2.5 text-sm">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-ink-secondary">{t.monthGrossProfit}</span>
@@ -698,7 +675,6 @@ export function ExpensesView({
           </section>
         )}
 
-        {/* Operating Expenses Register & Add Form Column */}
         <section
           aria-label={t.expensesTitle}
           className={`${summary ? "lg:col-span-7" : "lg:col-span-12"} space-y-4`}
@@ -797,7 +773,6 @@ export function ExpensesView({
               )
             )}
 
-            {/* Inline Add Expense Form */}
             {isDraftOpen && !isClosed && (
               <div className="border-t border-brand-broccoli/30 bg-surface-subtle/35">
                 <form ref={expenseFormRef} onSubmit={handleAddExpense} className="px-3.5 py-4 sm:p-6 space-y-4">
@@ -954,7 +929,6 @@ export function ExpensesView({
               </div>
             )}
 
-            {/* Add Expense Footer Action */}
             {!isClosed && !isDraftOpen && (
               <button
                 ref={addExpenseBtnRef}
@@ -982,7 +956,6 @@ export function ExpensesView({
         </section>
       </div>
 
-      {/* Delete Item Confirmation Dialog (viewport-bounded with scrollable long notes so actions stay reachable) */}
       {pendingDeleteExpense && (
         <div
           ref={deleteExpenseModalRef}
@@ -999,7 +972,6 @@ export function ExpensesView({
             }
           }}
         >
-          {/* Persistent non-inert status region outside inner aria-busy card */}
           <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
             {deletingKey !== null ? t.deleting : ""}
           </span>
@@ -1112,7 +1084,6 @@ export function ExpensesView({
         </div>
       )}
 
-      {/* Unsaved Operating Expense Draft Guard Modal */}
       {pendingNavigation !== null && (
         <div
           ref={discardModalRef}

@@ -36,7 +36,6 @@ it("bootstraps an empty local D1 from every current migration", async () => {
   }
   expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
   expect(await db.prepare("PRAGMA quick_check").first("quick_check")).toBe("ok");
-  // Reapply with synthetic rows present: schema, full rows and records stay put.
   const adapter = createD1Adapter(db);
   await adapter.insert(dailySheets).values(sheetFixture);
   await adapter.insert(costLines).values(costLineFixtures);
@@ -90,7 +89,6 @@ it("rolls back a trigger abort and restores the entire existing payload", async 
   await db.insert(costLines).values(costLineFixtures);
   const originalSheets = await db.select().from(dailySheets);
   const originalLines = await db.select().from(costLines).orderBy(costLines.id);
-  // Test-owned trigger only. PR1 introduces no production lock schema or code.
   await env.BOKLI_TEST_DB.prepare(`CREATE TRIGGER foundation_abort BEFORE INSERT ON cost_lines
     WHEN NEW.note = 'abort-fixture'
     BEGIN SELECT RAISE(ABORT, 'FOUNDATION_TEST_ABORT'); END`).run();

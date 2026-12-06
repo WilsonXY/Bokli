@@ -5,7 +5,6 @@ import { writeFixture,daily,expense } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;
 beforeEach(async()=>{f=await writeFixture();});
 afterEach(()=>{fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();});
-// A real committed mutation between independent SELECTs reproduces mixed-version reads.
 function betweenReads(pattern:RegExp,change:()=>Promise<void>) {
   let changed=false;
   const original=new WeakMap<object,D1PreparedStatement>();
