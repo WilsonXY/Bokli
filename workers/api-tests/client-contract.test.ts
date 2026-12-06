@@ -53,6 +53,7 @@ it("saves and reads every page through the browser client", async () => {
   const sheet = (await saved(mom.save("sheet.save", daily))).sheet;
   expect(sheet).toMatchObject({ date: daily.date, cashSen: 1200, tngSen: 300 });
   expect((await mom.cloudRead("sheets", `?date=${daily.date}`)).data?.costLines).toMatchObject([{ category: "gas", amountSen: 250 }]);
+  expect(await mom.cloudRead("sheet-dates", `?month=${daily.date.slice(0, 7)}`)).toEqual({ month: daily.date.slice(0, 7), dates: [daily.date] });
 
   const added = (await saved(mom.save("expense.add", expense))).expense;
   expect((await mom.cloudRead("expenses", "?month=2026-01")).expenses.map((e) => e.id)).toEqual([added.id]);

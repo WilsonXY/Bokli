@@ -8,6 +8,7 @@ import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
 import { useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { CalendarPopover } from "@/components/CalendarPopover";
+import { refreshSheetDates } from "@/lib/sheet-dates";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import {
   COST_CATEGORY_TOKENS,
@@ -604,6 +605,8 @@ export function DailySheetForm({
     } catch (err) { // save() never throws; this is a local failure after the reply
       showSaveError(translateApiError(apiErrorPayloadFrom(err), t));
     } finally {
+      // Even a refused or unknown outcome may have changed the day (stored before the reply was lost).
+      void refreshSheetDates(savedDate.slice(0, 7));
       dispatch({ type: "saveEnded" });
       mutationInFlightRef.current = null;
       setSaving(false);
@@ -659,6 +662,7 @@ export function DailySheetForm({
         refresh();
       });
     } finally {
+      void refreshSheetDates(savedDate.slice(0, 7)); // a conflict means another device changed the day
       mutationInFlightRef.current = null;
       setDeletingSheet(false);
     }
