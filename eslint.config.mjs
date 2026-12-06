@@ -10,7 +10,13 @@ const noComments = {
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
-          if (comment.type === "Shebang" || /^\s*(eslint-|@ts-|\/ <reference )/.test(comment.value)) continue;
+          const text = comment.value.trim();
+          if (text.includes("local/no-comments")) throw new Error(`${context.filename}: local/no-comments cannot be disabled (docs/adr/0008-no-code-comments.md).`);
+          const directive =
+            /^\/ <reference [^>]*\/>$/.test(text) ||
+            /^@ts-(expect-error|ignore|nocheck|check)$/.test(text) ||
+            (/^eslint-(disable|enable)(-next-line|-line)?(\s|$)/.test(text) && !text.includes("--"));
+          if (comment.type === "Shebang" || directive) continue;
           context.report({ loc: comment.loc, messageId: "comment" });
         }
       },

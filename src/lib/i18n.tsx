@@ -305,9 +305,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       if (stored === "zh" || stored === "en") {
         setLangState(stored);
       }
-    } catch {
-      // localStorage unavailable (SSR/incognito)
-    }
+    } catch {}
   }, []);
 
   const setLang = (nextLang: Language) => {

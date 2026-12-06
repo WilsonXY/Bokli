@@ -662,7 +662,6 @@ export function DashboardView({
                       );
                     })}
 
-                    {/* Dedicated Top-Level Tooltip Overlay (Never Obscured by Subsequent Circles) */}
                     {highlightedPoint && (() => {
                       const tipW = 144;
                       const tipH = 54;

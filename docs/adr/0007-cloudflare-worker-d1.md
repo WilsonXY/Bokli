@@ -4,7 +4,7 @@ Bokli ran as one Next.js process with SQLite and Auth.js on an old laptop ([ADR-
 
 - **Login:** Cloudflare Access (email PIN) in front of everything. The Worker verifies the signed Access assertion and maps the email to a `users` row through `user_emails`; login uses no passwords (the old `users.password_hash` column is unused).
 - **Saves:** D1 has no interactive transactions, so each save is one native D1 batch that claims an operation key, checks guards and writes the result. A phone retrying a save it didn't hear back from gets the stored result instead of a second save.
-- **Deploys:** only GitHub deploys, and only from a `vX.Y.Z` release tag on `main` that Katte creates (`docs/runbook-cloud.md`). The staging deploy was dropped on 2026-10-16.
+- **Deploys:** only GitHub deploys, and only from a `vX.Y.Z` release tag on `main` that Katte creates (`docs/runbook-cloud.md`). The staging deploy was dropped on 2026-10-16. Two GitHub settings that the repo cannot show carry this: the "Protect release tags" ruleset makes `v*` tags owner-only, and the `production` environment gives its secrets only to `v*` tags. The laptop's Cloudflare token cannot deploy. Loosen either setting and anyone who can push can deploy.
 
 ## Considered Options
 

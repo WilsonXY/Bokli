@@ -11,11 +11,11 @@ The codebase carries no comments ([ADR-0008](../../../docs/adr/0008-no-code-comm
 
 - TypeScript and JavaScript: lint with an empty suppressions file to see every comment.
   ```bash
-  echo '{}' > "$TMPDIR/none.json"
-  npx eslint . --suppressions-location "$TMPDIR/none.json" -f json -o "$TMPDIR/comments.json"
+  T="$(mktemp -d)"; echo '{}' > "$T/none.json"
+  npx eslint . --suppressions-location "$T/none.json" -f json -o "$T/comments.json"
   ```
-  Each `local/no-comments` message is one comment (each `//` line is its own; a `/* */` block is one). Pick the slice: the files the user named, or the biggest counts in `eslint-suppressions.json`.
-- Shell, YAML and CSS: `git ls-files '*.sh' '*.yml' '*.css' | xargs grep -n '#\|/\*'`, then read each hit. A shebang, or a `#` inside a string or URL, is not a comment.
+  Each `local/no-comments` message is one comment (each `//` line is its own; a `/* */` block is one). `$T` is the scratch folder used in every step below. Pick the slice: the files the user named, or the biggest counts in `eslint-suppressions.json`.
+- Shell, YAML and CSS: `git ls-files '*.sh' '*.yml' | xargs grep -nE '^\s*#|\s#\s'` and `git ls-files '*.css' | xargs grep -n '/\*'`, then read each hit. A shebang, or a `#` inside a string or URL, is not a comment.
 - Never touch: tool directives (`eslint-*`, `@ts-*`, `/// <reference`), the `# vX.Y.Z` label after a SHA-pinned action (Dependabot rewrites it), and `drizzle/` (generated migrations).
 
 ## 2. Classify each comment
@@ -41,7 +41,7 @@ Mark ADRs that the code no longer follows as superseded, or delete them. A dead 
 One issue per shortcut. Several comments about the same hack share one issue. Use the label `tech-debt`, and put the body in a file so the shell leaves backticks alone:
 
 ```bash
-gh issue create --label tech-debt --title "<the fix, as an imperative>" --body-file "$TMPDIR/issue.md"
+gh issue create --label tech-debt --title "<the fix, as an imperative>" --body-file "$T/issue.md"
 ```
 
 The body says what is hacky, why it matters and a suggested fix. It ends with a permalink to the comment on the commit before your change (`https://github.com/<owner>/<repo>/blob/<sha>/<file>#L<n>`). In T3 Code, link each issue to the thread.
@@ -50,7 +50,7 @@ The body says what is hacky, why it matters and a suggested fix. It ends with a 
 
 - TypeScript and JavaScript: from the repo root, list the comments that stay as `"file:line"` strings (the first line of each comment) in a JSON array, then run
   ```bash
-  node .claude/skills/delete-comment/strip-comments.mjs "$TMPDIR/keep.json" <files...>   # "-" keeps nothing
+  node .claude/skills/delete-comment/strip-comments.mjs "$T/keep.json" <files...>   # "-" keeps nothing
   ```
   It deletes every other `local/no-comments` hit in those files and tidies the blank lines it leaves. Keep or delete a multi-line `//` block as a whole; keeping only some of its lines leaves a fragment.
 - Other files: delete by hand, then `bash -n` the shell scripts and parse the YAML.

@@ -12,17 +12,22 @@ for (const r of results) {
   const hits = r.messages.filter((m) => m.ruleId === "local/no-comments" && !keep.has(`${rel}:${m.line}`));
   if (!hits.length) continue;
   let lines = fs.readFileSync(r.filePath, "utf8").split("\n");
+  const jsx = /\.[jt]sx$/.test(r.filePath);
   const drop = new Set();
   for (const m of hits.sort((a, b) => b.line - a.line || b.column - a.column)) {
     const s = m.line - 1, e = m.endLine - 1;
     const before = lines[s].slice(0, m.column - 1);
     const after = lines[e].slice(m.endColumn - 1);
-    if (/^\s*\{\s*$/.test(before) && /^\s*\}/.test(after)) {
-      const rest = after.replace(/^\s*\}/, "");
-      if (!before.replace(/\{\s*$/, "").trim() && !rest.trim()) { for (let i = s; i <= e; i++) drop.add(i); continue; }
-      lines[s] = before.replace(/\{\s*$/, "").trimEnd() + rest; for (let i = s + 1; i <= e; i++) drop.add(i); continue;
+    if (jsx && /\{\s*$/.test(before) && /^\s*\}/.test(after)) {
+      const head = before.replace(/\{\s*$/, ""), rest = after.replace(/^\s*\}/, "");
+      if (!head.trim() && !rest.trim()) { for (let i = s; i <= e; i++) drop.add(i); continue; }
+      lines[s] = (head.trim() ? head.trimEnd() : head) + rest; for (let i = s + 1; i <= e; i++) drop.add(i); continue;
     }
     if (!before.trim() && !after.trim()) { for (let i = s; i <= e; i++) drop.add(i); continue; }
+    if (e > s && before.trim() && after.trim()) {
+      lines[s] = before.trimEnd(); lines[e] = before.match(/^\s*/)[0] + after.trimStart();
+      for (let i = s + 1; i < e; i++) drop.add(i); continue;
+    }
     const joined = before.trim() ? before.trimEnd() + (after.trim() && !/^[\s,;)\]}]/.test(after) ? " " : "") + after.trimStart() : before + after.trimStart();
     lines[s] = joined.trimEnd() || joined;
     for (let i = s + 1; i <= e; i++) drop.add(i);

@@ -8,5 +8,6 @@ A phone can lose the reply to a save after the write committed ([ADR-0007](0007-
 - Keys are scoped to the actor and the operation. The client sends `X-Bokli-Actor-Id`. The Worker refuses a key another actor used (`BOKLI_OPERATION_CONFLICT`) and a retry after the login changed (`identityChanged`), so a key carried across accounts is never applied as someone else.
 - Each write is one native D1 batch (`workers/writes.ts`): claim the key, check every guard, apply the change and read the response. A replay returns the stored receipt and never recomputes against later edits, closes or reopens. `cloud_operation_receipts` are never garbage collected.
 - `cloud_write_guard.maintenance` is checked inside every write's transaction, so setting it stops all writers at once (backups, restores).
+- `operating_expense_add_requests` has no foreign key to `operating_expenses`: a receipt must outlive a later delete of its expense, or a replay after the delete would add it again.
 - Pre-cloud expense receipts get an owner in `legacy_expense_receipt_owners` only by explicit import, never by inference.
 - All reads and writes use `/api/cloud-v1`, also after a rollback, with no fallback to the old `/api/*` routes. `X-Bokli-Api-Generation` is a compatibility marker, never authentication.
