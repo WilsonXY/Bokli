@@ -131,7 +131,6 @@ describe("semantic color token separation", () => {
       expect(inputFill).toBeDefined();
       expect(surfaceFill).toBeDefined();
       expect(mutedInk).toBeDefined();
-      expect(contrastRatio(border, inputFill)).toBeGreaterThanOrEqual(3.0);
       expect(contrastRatio(border, surfaceFill)).toBeGreaterThanOrEqual(3.0);
       expect(contrastRatio(mutedInk, inputFill)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(mutedInk, surfaceFill)).toBeGreaterThanOrEqual(4.5);

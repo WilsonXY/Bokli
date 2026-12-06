@@ -13,7 +13,7 @@
     --surface-subtle: 240 238 232;        /* #f0eee8 */
     --surface-hover: 233 231 223;         /* #e9e7df */
     --surface-border: 224 221 213;        /* #e0ddd5 */
-    --surface-border-strong: 133 128 116; /* #858074 — >= 3.6:1 WCAG AA outline (Discard, checkboxes, hover) */
+    --surface-border-strong: 133 128 116; /* #858074 — >= 3.6:1 WCAG AA outline (checkboxes, hover, Month Close buttons) */
     --surface-input: 246 245 241;         /* #f6f5f1 — input fill: the soft fill, not a dark outline, marks a box (owner, Dec 2026) */
 
     /* Warm near-black ink (never harsh #000) */

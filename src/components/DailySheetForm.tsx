@@ -345,7 +345,8 @@ export function DailySheetForm({
       if (!sentinel) return;
       const nav = document.querySelector<HTMLElement>('[data-bottom-nav="true"]');
       const navHeight = nav ? nav.getBoundingClientRect().height : 64;
-      setIsDockStuck(sentinel.getBoundingClientRect().top > window.innerHeight - navHeight + 2);
+      // The sentinel sits 0.25rem (up to 4.4px) below the dock while it is in flow.
+      setIsDockStuck(sentinel.getBoundingClientRect().top > window.innerHeight - navHeight + 5);
     };
     updateDockStuck();
     window.addEventListener("scroll", updateDockStuck, { passive: true });
@@ -1005,9 +1006,9 @@ export function DailySheetForm({
             aria-label={t.grossProfit}
             data-testid="day-result"
             className={`lg:hidden rounded-2xl border shadow-card px-4 pt-3.5 pb-4 sm:px-6 sm:py-5 ${
-              isNeutralZeroPreview
+              isNeutralZeroPreview || grossProfitSen === null
                 ? "bg-surface border-surface-border"
-                : grossProfitSen !== null && grossProfitSen < 0n
+                : grossProfitSen < 0n
                 ? "bg-gradient-to-br from-finance-loss-light to-surface border-finance-loss-border"
                 : "bg-gradient-to-br from-finance-profit-light to-surface border-finance-profit-border"
             }`}
@@ -1091,7 +1092,7 @@ export function DailySheetForm({
                     <label htmlFor={row.id} className="flex-1 min-w-0 text-sm sm:text-base font-semibold text-ink-primary truncate">
                       {row.label}
                     </label>
-                    <div className="relative flex items-center w-[9.5rem] sm:w-56 shrink-0">
+                    <div className="relative flex items-center w-[8.5rem] min-[380px]:w-[9.5rem] sm:w-56 shrink-0">
                       <span className={`absolute left-3 text-xs sm:text-sm font-bold select-none ${row.prefix}`}>
                         RM
                       </span>
@@ -1584,9 +1585,9 @@ export function DailySheetForm({
                 </div>
               </div>
             </div>
-            {/* Last, so space-y never shifts the card when it appears */}
+            {/* Last, so space-y never shifts the card when it appears (!mt-0: nor this box). It takes taps, so none reach the hidden rows under it */}
             {isDockStuck && (
-              <div aria-hidden="true" className="lg:hidden absolute -inset-x-4 sm:-inset-x-6 -top-4 bottom-0 -z-10 bg-gradient-to-b from-surface-canvas/0 via-surface-canvas via-[1rem] to-surface-canvas" />
+              <div aria-hidden="true" className="lg:hidden !mt-0 pointer-events-auto absolute -inset-x-4 sm:-inset-x-6 -top-4 bottom-0 -z-10 bg-gradient-to-b from-surface-canvas/0 via-surface-canvas via-[1rem] to-surface-canvas" />
             )}
           </div>
 
