@@ -69,6 +69,7 @@ export default async function flow({ page, shot }) {
   const firstRead = sheetDatesRead(page);
   let today = await openCalendar(page);
   const todayDate = await today.getAttribute("data-calendar-day");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(todayDate ?? "")) throw new Error(`today's date ${todayDate}`);
   await expectRead(firstRead, todayDate, false);
   await expectSavedDot(page, today, false);
   await page.keyboard.press("Escape");
