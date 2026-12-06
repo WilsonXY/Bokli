@@ -135,4 +135,14 @@ describe("delete and revert", () => {
     expect(draft).toMatchObject({ cashInput: "100.00", costLines: [line(500, "ice", 1)] });
     expect(isDraftModified(draft)).toBe(false);
   });
+
+  it("lets a refresh after Discard show the new figures: nothing typed is left to keep", () => {
+    const fresh = snapshot("130.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "5" },
+      { type: "reverted" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ cashInput: "130.00", baseline: fresh });
+  });
 });
