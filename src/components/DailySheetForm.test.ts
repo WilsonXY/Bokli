@@ -1385,7 +1385,23 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
   });
 
   it("draws no backdrop behind the Save card until it floats", () => {
-    expect(render({ savedSheet: SAVED })).not.toContain("bg-surface-canvas before:absolute");
+    const html = render({ savedSheet: SAVED });
+    const start = html.indexOf('data-testid="floating-save-card"');
+    const dock = html.slice(start, html.indexOf('data-testid="save-dock-summary"', start));
+    expect(dock).toContain('data-stuck="false"');
+    expect(dock).not.toContain("-z-10");
+  });
+
+  it("greys the result for an amount it cannot read, in the result card and the Save card", () => {
+    const html = render({ initialCashInput: "12.", initialTngInput: "100.00" });
+    const start = html.indexOf('data-testid="day-result"');
+    const card = html.slice(html.lastIndexOf("<section", start), html.indexOf("</section>", start));
+    expect(card).toContain("bg-surface border-surface-border");
+    expect(card).toContain("text-ink-muted");
+    expect(card).not.toContain("text-finance-loss");
+    const summary = html.slice(html.indexOf('data-testid="save-dock-summary"'));
+    const beforeDash = summary.slice(0, summary.indexOf("—"));
+    expect(beforeDash.slice(beforeDash.lastIndexOf('class="'))).toContain("text-ink-muted");
   });
 
   it("summary card stays floating sticky above mobile bottom nav and sticky on desktop", () => {

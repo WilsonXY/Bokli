@@ -345,7 +345,8 @@ export function DailySheetForm({
       if (!sentinel) return;
       const nav = document.querySelector<HTMLElement>('[data-bottom-nav="true"]');
       const navHeight = nav ? nav.getBoundingClientRect().height : 64;
-      // The sentinel sits 0.25rem below the dock while it is in flow (rem: it grows with the text size).
+      // In flow, the sentinel sits 0.25rem below the dock wrapper on phones (gap-4 minus -mt-3; 0 from sm),
+      // so allow that much, in rem: it grows with the text size.
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       setIsDockStuck(sentinel.getBoundingClientRect().top > window.innerHeight - navHeight + rem * 0.25 + 1);
     };
@@ -1525,7 +1526,7 @@ export function DailySheetForm({
                         "text-base",
                         "text-xl"
                       )} lg:text-2xl font-bold mt-0.5 lg:mt-0 ${
-                        isNeutralZeroPreview
+                        isNeutralZeroPreview || grossProfitSen === null
                           ? "text-ink-muted"
                           : grossProfitSen !== null && grossProfitSen >= 0n
                           ? "text-finance-profit"
