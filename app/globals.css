@@ -13,8 +13,8 @@
     --surface-subtle: 240 238 232;        /* #f0eee8 */
     --surface-hover: 233 231 223;         /* #e9e7df */
     --surface-border: 224 221 213;        /* #e0ddd5 */
-    --surface-border-strong: 133 128 116; /* #858074 — >= 3.7:1 WCAG AA glare-resistant input outline */
-    --surface-input: 252 251 248;         /* #fcfbf8 */
+    --surface-border-strong: 133 128 116; /* #858074 — >= 3.6:1 WCAG AA outline (Discard, checkboxes, hover) */
+    --surface-input: 246 245 241;         /* #f6f5f1 — input fill: the soft fill, not a dark outline, marks a box (owner, Dec 2026) */
 
     /* Warm near-black ink (never harsh #000) */
     --ink-primary: 22 22 20;              /* #161614 */
@@ -110,7 +110,7 @@
     --surface-subtle: 36 36 33;           /* #242421 */
     --surface-hover: 46 45 41;            /* #2e2d29 */
     --surface-border: 48 47 43;           /* #302f2b */
-    --surface-border-strong: 115 113 104; /* #737168 — >= 3.8:1 WCAG AA dark-mode input outline */
+    --surface-border-strong: 115 113 104; /* #737168 — >= 3.8:1 WCAG AA dark-mode outline */
     --surface-input: 20 20 18;            /* #141412 */
 
     /* Warm off-white ink */
@@ -215,6 +215,14 @@
   select,
   textarea {
     font-family: inherit;
+  }
+
+  /* Phones: everything 10% bigger, like 110% browser zoom (owner, Dec 2026). From 360px
+     only, so the smallest phones keep their room. Tailwind sizes are rem, so they scale. */
+  @media (min-width: 360px) and (max-width: 639px) {
+    html {
+      font-size: 110%;
+    }
   }
 }
 

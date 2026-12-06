@@ -739,7 +739,7 @@ export function ExpensesView({
                             {getCategoryLabel(item.type)}
                           </span>
                           {item.ids.length > 1 && (
-                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border num-tabular shrink-0">
+                            <span className="text-[0.6875rem] font-bold px-1.5 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border num-tabular shrink-0">
                               ×{item.ids.length}
                             </span>
                           )}
@@ -865,7 +865,7 @@ export function ExpensesView({
                           }}
                           placeholder="0.00"
                           className={`w-full h-12 pl-11 pr-3 rounded-xl bg-surface-input border ${
-                            amountError ? "border-finance-loss" : "border-surface-border-strong"
+                            amountError ? "border-finance-loss" : "border-surface-border"
                           } text-base font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
                             amountError
                               ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
@@ -905,7 +905,7 @@ export function ExpensesView({
                         }}
                         placeholder={newType === "other" ? t.noteRequired : t.noteOptional}
                         className={`w-full h-12 px-3.5 rounded-xl bg-surface-input border ${
-                          noteError ? "border-finance-loss" : "border-surface-border-strong"
+                          noteError ? "border-finance-loss" : "border-surface-border"
                         } text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface ${
                           noteError
                             ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
@@ -956,29 +956,27 @@ export function ExpensesView({
 
             {/* Add Expense Footer Action */}
             {!isClosed && !isDraftOpen && (
-              <div className="px-3.5 py-3 sm:px-6 sm:py-4 border-t border-surface-border bg-surface-subtle/30">
-                <button
-                  ref={addExpenseBtnRef}
-                  type="button"
-                  onClick={() => {
-                    setIsDraftOpen(true);
-                    requestAnimationFrame(() => {
-                      const form = expenseFormRef.current;
-                      form?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
-                      const firstTarget = form?.querySelector<HTMLElement>(
-                        'button[aria-pressed="true"], input:not([disabled])'
-                      );
-                      firstTarget?.focus({ preventScroll: true });
-                    });
-                  }}
-                  className="w-full min-h-[48px] px-4 rounded-xl bg-brand-broccoli-light hover:bg-[#dff4e7] hover:text-brand-broccoli-dark dark:hover:bg-brand-broccoli/20 dark:hover:text-brand-broccoli border border-brand-broccoli/25 hover:border-brand-broccoli/45 shadow-control text-brand-broccoli font-semibold text-sm btn-tactile flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli transition-colors"
-                >
-                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                  <span>{t.addExpense}</span>
-                </button>
-              </div>
+              <button
+                ref={addExpenseBtnRef}
+                type="button"
+                onClick={() => {
+                  setIsDraftOpen(true);
+                  requestAnimationFrame(() => {
+                    const form = expenseFormRef.current;
+                    form?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+                    const firstTarget = form?.querySelector<HTMLElement>(
+                      'button[aria-pressed="true"], input:not([disabled])'
+                    );
+                    firstTarget?.focus({ preventScroll: true });
+                  });
+                }}
+                className="w-full min-h-[52px] px-4 border-t border-surface-border bg-surface hover:bg-brand-broccoli-light text-brand-broccoli hover:text-brand-broccoli-dark dark:hover:text-brand-broccoli font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli transition-colors"
+              >
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                <span>{t.addExpense}</span>
+              </button>
             )}
           </div>
         </section>
@@ -1132,7 +1130,7 @@ export function ExpensesView({
               <h3 id="discard-expense-title" className="text-lg font-bold text-ink-primary">
                 {t.discardUnsavedTitle}
               </h3>
-              <p id="discard-expense-desc" className="text-[13px] text-ink-muted leading-relaxed">
+              <p id="discard-expense-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
                 {pendingNavigation.isMonthSwitch
                   ? t.discardUnsavedExpenseMonthDesc
                   : t.discardUnsavedExpenseDesc}

@@ -611,7 +611,7 @@ export function DashboardView({
               </div>
 
               {insightSentence && (
-                <p className="text-[13px] sm:text-sm text-ink-secondary leading-relaxed pt-3 border-t border-surface-border/70">
+                <p className="text-[0.8125rem] sm:text-sm text-ink-secondary leading-relaxed pt-3 border-t border-surface-border/70">
                   {insightSentence}
                 </p>
               )}
@@ -690,7 +690,7 @@ export function DashboardView({
                     allocation.revenueMarkPct !== null &&
                     allocation.revenueMarkPct > 0 &&
                     allocation.revenueMarkPct < 100 && (
-                      <div className="relative h-4 text-[11px] font-semibold text-ink-secondary num-tabular">
+                      <div className="relative h-4 text-[0.6875rem] font-semibold text-ink-secondary num-tabular">
                         <span
                           style={{
                             left: `${allocation.revenueMarkPct}%`,
@@ -860,7 +860,7 @@ export function DashboardView({
                           trendTabRefs.current[nextIdx]?.focus();
                         }
                       }}
-                      className={`relative min-h-[48px] lg:min-h-[44px] px-3 sm:px-4 rounded-t-xl text-[13px] sm:text-sm transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
+                      className={`relative min-h-[48px] lg:min-h-[44px] px-3 sm:px-4 rounded-t-xl text-[0.8125rem] sm:text-sm transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
                         active
                           ? "z-10 -mb-px bg-surface text-ink-primary font-bold border border-surface-border border-b-surface"
                           : "mb-1 rounded-xl text-ink-muted hover:text-ink-primary hover:bg-surface/65 font-medium border border-transparent"
@@ -924,7 +924,7 @@ export function DashboardView({
                   <div className="flex-1 grid grid-cols-[auto_1fr] gap-x-2.5">
                     <div
                       aria-hidden="true"
-                      className="h-[188px] lg:h-[244px] flex flex-col justify-between items-end text-[11px] font-medium text-ink-muted num-tabular leading-none shrink-0 select-none"
+                      className="h-[188px] lg:h-[244px] flex flex-col justify-between items-end text-[0.6875rem] font-medium text-ink-muted num-tabular leading-none shrink-0 select-none"
                     >
                       <span className="-mt-1">{formatCompactMyr(axisMaxSen)}</span>
                       <span>{formatCompactMyr(axisMidSen)}</span>
@@ -999,7 +999,7 @@ export function DashboardView({
                               style={{ left: `${caretLeft}px` }}
                               className="pointer-events-none absolute -bottom-[5px] -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-surface border-r border-b border-surface-border-strong/60"
                             />
-                            <div className="flex items-center justify-between gap-1.5 text-[11px] font-semibold text-ink-muted leading-tight whitespace-nowrap">
+                            <div className="flex items-center justify-between gap-1.5 text-[0.6875rem] font-semibold text-ink-muted leading-tight whitespace-nowrap">
                               <span className="num-tabular text-ink-secondary">{activeRow.date}</span>
                               <span>{formatWeekday(activeRow.date, lang)}</span>
                             </div>
@@ -1222,7 +1222,7 @@ export function DashboardView({
                               return (
                                 <span
                                   key={`lbl-${slot.date}`}
-                                  className={`flex-1 text-center text-[11px] num-tabular leading-none ${
+                                  className={`flex-1 text-center text-[0.6875rem] num-tabular leading-none ${
                                     isSelected
                                       ? "font-bold text-ink-primary"
                                       : "text-ink-muted"
@@ -1286,7 +1286,7 @@ export function DashboardView({
                       id="chart-kbd-hint"
                       className={
                         focusedDate !== null
-                          ? "col-start-2 pt-1.5 text-[11px] text-ink-muted text-right"
+                          ? "col-start-2 pt-1.5 text-[0.6875rem] text-ink-muted text-right"
                           : "sr-only"
                       }
                     >
@@ -1295,7 +1295,7 @@ export function DashboardView({
 
                     {/* Micro-key explaining recorded zero marker vs unrecorded gap dots when present */}
                     {(metricValues.some((v) => v === 0) || calendarSlots.some((s) => s.row === null)) && (
-                      <div className="col-start-2 flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 pt-1.5 text-[11px] text-ink-muted">
+                      <div className="col-start-2 flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 pt-1.5 text-[0.6875rem] text-ink-muted">
                         {metricValues.some((v) => v === 0) && (
                           <span className="inline-flex items-center gap-1.5">
                             <span

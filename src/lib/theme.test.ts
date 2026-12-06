@@ -121,7 +121,7 @@ describe("semantic color token separation", () => {
       }
     });
 
-    it(`meets >= 3.0:1 WCAG non-text contrast for input boundaries and >= 4.5:1 for placeholder/muted text in ${label}`, () => {
+    it(`meets >= 3.0:1 WCAG non-text contrast for strong outlines and >= 4.5:1 for placeholder/muted text in ${label}`, () => {
       const tokens = extractBlockTokens(css, selector);
       const border = tokens["--surface-border-strong"];
       const inputFill = tokens["--surface-input"];

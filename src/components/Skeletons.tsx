@@ -40,26 +40,27 @@ function HeaderBar() {
 
 /**
  * Matches DailySheetForm box for box: the same root spacing, a 36px title row
- * over a 54px date toolbar (58px from 640 to 1023px), then Revenue + Daily
- * Costs (empty day) and the Save card, with the same 1px sticky sentinel below
+ * over a 54px date toolbar (58px from 640 to 1023px; 59.2px on phones, which
+ * show everything 10% bigger), then Revenue + Daily Costs (empty day) and the
+ * Save card (phone heights measured at 390px), with the same 1px sticky sentinel below
  * on phones. scripts/cloud-flows/skeletons.mjs checks it at 390px and 1280px
  * only, so check the 640-1023px band by hand after changing the date bar.
  */
 export function DailySheetSkeleton() {
   return (
-    <div className="space-y-3 sm:space-y-5" aria-busy="true">
+    <div className="space-y-4 sm:space-y-5" aria-busy="true">
       <div className="space-y-2.5 sm:space-y-3">
         <div className="flex flex-col gap-2.5 sm:gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center min-h-9">
             <div className={`${bar} h-8 w-36`} />
           </div>
-          <div className={`${bar} h-[54px] sm:h-[58px] lg:h-[54px] w-full md:w-[277px] rounded-xl`} />
+          <div className={`${bar} h-[calc(3.25rem+2px)] sm:h-[58px] lg:h-[54px] w-full md:w-[277px] rounded-xl`} />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-3 sm:gap-5 items-start">
-        <div className="lg:col-span-7 lg:row-span-2 space-y-3 sm:space-y-5">
-          <div className={`${card} h-[120px] sm:h-[182px] space-y-4 overflow-hidden`}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-4 sm:gap-5 items-start">
+        <div className="lg:col-span-7 lg:row-span-2 space-y-4 sm:space-y-5">
+          <div className={`${card} h-[153.8px] sm:h-[182px] space-y-4 overflow-hidden`}>
             <div className="flex items-center justify-between">
               <div className={`${bar} h-5 w-24`} />
               <div className={`${bar} h-5 w-28`} />
@@ -69,7 +70,7 @@ export function DailySheetSkeleton() {
               <div className={`${bar} h-12 sm:h-14 rounded-xl`} />
             </div>
           </div>
-          <div className={`${card} h-[148px] sm:h-[200px] space-y-4 overflow-hidden`}>
+          <div className={`${card} h-[182.6px] sm:h-[179px] space-y-4 overflow-hidden`}>
             <div className="flex items-center justify-between">
               <div className={`${bar} h-5 w-24`} />
               <div className={`${bar} h-5 w-16`} />
@@ -79,13 +80,13 @@ export function DailySheetSkeleton() {
         </div>
 
         <div className="lg:col-span-5">
-          <div className={`${card} h-[62px] lg:h-[256px] overflow-hidden space-y-4`}>
+          <div className={`${card} h-[78.6px] lg:h-[256px] overflow-hidden space-y-4`}>
             <div className={`${bar} h-5 w-28`} />
             <div className={`${bar} hidden lg:block h-10 w-40`} />
             <div className={`${bar} hidden lg:block h-12 rounded-xl`} />
           </div>
         </div>
-        <div className="h-px w-full -mt-2 sm:-mt-5 lg:hidden" aria-hidden="true" />
+        <div className="h-px w-full -mt-3 sm:-mt-5 lg:hidden" aria-hidden="true" />
       </div>
     </div>
   );

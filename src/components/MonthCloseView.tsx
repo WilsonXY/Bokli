@@ -861,7 +861,7 @@ export function MonthCloseView({
                         className={`w-full h-12 px-3.5 rounded-xl bg-surface-input border text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface focus-visible:ring-2 disabled:opacity-100 disabled:bg-surface-subtle disabled:text-ink-secondary disabled:border-surface-border disabled:cursor-default transition-colors ${
                           reopenReasonError
                             ? "border-finance-loss focus:border-finance-loss focus-visible:ring-finance-loss/40"
-                            : "border-surface-border-strong focus:border-brand-broccoli focus-visible:ring-brand-broccoli/40"
+                            : "border-surface-border focus:border-brand-broccoli focus-visible:ring-brand-broccoli/40"
                         }`}
                       />
                       {reopenReasonError && (
@@ -983,7 +983,7 @@ export function MonthCloseView({
                         }}
                         placeholder="0.00"
                         className={`w-full h-14 pl-11 pr-3.5 rounded-xl bg-surface-input border ${
-                          cashError ? "border-finance-loss" : "border-surface-border-strong"
+                          cashError ? "border-finance-loss" : "border-surface-border"
                         } text-xl font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
                           cashError
                             ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
@@ -1032,7 +1032,7 @@ export function MonthCloseView({
                         }}
                         placeholder="0.00"
                         className={`w-full h-14 pl-11 pr-3.5 rounded-xl bg-surface-input border ${
-                          tngError ? "border-finance-loss" : "border-surface-border-strong"
+                          tngError ? "border-finance-loss" : "border-surface-border"
                         } text-xl font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
                           tngError
                             ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
@@ -1070,7 +1070,7 @@ export function MonthCloseView({
                         )}
                       </span>
                       {hasPartialInput && !hasParseError && (
-                        <span className="block text-[11px] text-ink-muted mt-0.5">
+                        <span className="block text-[0.6875rem] text-ink-muted mt-0.5">
                           {t.blankCountsZeroHint}
                         </span>
                       )}
@@ -1141,7 +1141,7 @@ export function MonthCloseView({
                         ? t.closeNoteExample
                         : t.closeNoteOptional
                     }
-                    className="w-full h-12 px-3.5 rounded-xl bg-surface-input border border-surface-border-strong text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface focus:border-brand-broccoli focus-visible:ring-2 focus-visible:ring-brand-broccoli/30 disabled:opacity-100 disabled:bg-surface-subtle disabled:text-ink-secondary disabled:border-surface-border disabled:cursor-default transition-colors"
+                    className="w-full h-12 px-3.5 rounded-xl bg-surface-input border border-surface-border text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface focus:border-brand-broccoli focus-visible:ring-2 focus-visible:ring-brand-broccoli/30 disabled:opacity-100 disabled:bg-surface-subtle disabled:text-ink-secondary disabled:border-surface-border disabled:cursor-default transition-colors"
                   />
                   {!isBalanced && hasInputs && !hasParseError && (
                     <p
@@ -1223,7 +1223,7 @@ export function MonthCloseView({
               <h3 id="discard-close-title" className="text-lg font-bold text-ink-primary">
                 {t.discardUnsavedTitle}
               </h3>
-              <p id="discard-close-desc" className="text-[13px] text-ink-muted leading-relaxed">
+              <p id="discard-close-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
                 {pendingNavigation.isMonthSwitch
                   ? t.discardUnsavedCloseMonthDesc
                   : t.discardUnsavedCloseDesc}

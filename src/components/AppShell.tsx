@@ -196,11 +196,11 @@ export function AppShell({ children, userRole }: AppShellProps) {
           </div>
           <div className="min-w-0">
             <div className="flex items-baseline gap-1.5 leading-tight">
-              <span className="font-bold text-[17px] text-ink-primary tracking-tight">
+              <span className="font-bold text-[1.0625rem] text-ink-primary tracking-tight">
                 Bokli
               </span>
               {lang === "zh" && (
-                <span className="text-[13px] font-semibold text-brand-broccoli">
+                <span className="text-[0.8125rem] font-semibold text-brand-broccoli">
                   簿里
                 </span>
               )}
@@ -221,7 +221,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
                 href={item.href}
                 onClick={(e) => handleNavClick(e, item.href)}
                 aria-current={active ? "page" : undefined}
-                className={`group relative flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-[14px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
+                className={`group relative flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
                   active
                     ? "bg-brand-broccoli-light text-brand-broccoli font-semibold"
                     : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium"
@@ -244,7 +244,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
             aria-current={isNavActive("/settings") ? "page" : undefined}
             aria-label={isNavActive("/settings") ? t.closeSettings : t.navSettings}
             title={isNavActive("/settings") ? t.closeSettings : t.navSettings}
-            className={`group flex items-center justify-between gap-2.5 px-3.5 py-2.5 min-h-[48px] rounded-xl text-[14px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
+            className={`group flex items-center justify-between gap-2.5 px-3.5 py-2.5 min-h-[48px] rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
               isNavActive("/settings")
                 ? "bg-brand-broccoli-light text-brand-broccoli font-semibold"
                 : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium"
@@ -257,7 +257,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
               <span className="truncate">{t.navSettings}</span>
             </span>
             {roleLabel && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border shrink-0">
+              <span className="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border shrink-0">
                 {roleLabel}
               </span>
             )}
@@ -279,11 +279,11 @@ export function AppShell({ children, userRole }: AppShellProps) {
               <BokliMark className="w-5 h-5" />
             </span>
             <div className="flex items-baseline gap-1.5 leading-none">
-              <span className="font-bold text-[17px] text-ink-primary tracking-tight">
+              <span className="font-bold text-[1.0625rem] text-ink-primary tracking-tight">
                 Bokli
               </span>
               {lang === "zh" && (
-                <span className="text-[13px] font-semibold text-brand-broccoli">
+                <span className="text-[0.8125rem] font-semibold text-brand-broccoli">
                   簿里
                 </span>
               )}
@@ -349,7 +349,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
                   <span className="transition-transform duration-150">
                     {item.icon}
                   </span>
-                  <span className="text-[12px] leading-none tracking-tight whitespace-nowrap">
+                  <span className="text-xs leading-none tracking-tight whitespace-nowrap">
                     {item.label}
                   </span>
                 </Link>

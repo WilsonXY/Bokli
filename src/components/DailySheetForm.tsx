@@ -846,7 +846,7 @@ export function DailySheetForm({
         {successMessage ?? ""}
       </span>
 
-      <div className="space-y-3 sm:space-y-5">
+      <div className="space-y-4 sm:space-y-5">
 
       {/* Consistent Page Header + Compact Date Toolbar (Status pill always visible even at 320px) */}
       <div className="space-y-2.5 sm:space-y-3">
@@ -865,7 +865,7 @@ export function DailySheetForm({
             </div>
             {!isClosed && (
               <span
-                className={`lg:hidden text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${sheetStatusBadge.className}`}
+                className={`lg:hidden text-[0.6875rem] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${sheetStatusBadge.className}`}
               >
                 {isModified ? (
                   <>
@@ -998,11 +998,11 @@ export function DailySheetForm({
       </div>
 
       {/* Main Responsive 2-Column Workspace (lg:grid-rows-[auto_1fr] keeps Delete directly under Day Summary) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-3 sm:gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-4 sm:gap-5 items-start">
         {/* Left Column: Revenue Entry & Daily Costs */}
-        <div className="lg:col-span-7 lg:row-span-2 space-y-3 sm:space-y-5">
+        <div className="lg:col-span-7 lg:row-span-2 space-y-4 sm:space-y-5">
           {/* Section 1: Revenue Entry Card (uniform px-3.5 mobile edge; compact vertical rhythm for 320x660 first-paint clearance) */}
-          <section aria-label={t.revenueTitle} className="bg-surface border border-surface-border rounded-2xl px-3.5 py-2 sm:p-6 shadow-card space-y-1.5 sm:space-y-4">
+          <section aria-label={t.revenueTitle} className="bg-surface border border-surface-border rounded-2xl px-4 py-3.5 sm:p-6 shadow-card space-y-3 sm:space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h2 className="text-base font-bold text-ink-primary whitespace-nowrap">
                 {t.revenueTitle}
@@ -1015,10 +1015,10 @@ export function DailySheetForm({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
               {/* Cash Revenue Input */}
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
                   <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg bg-channel-cash-light text-channel-cash flex items-center justify-center shrink-0">
                     <CashIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </span>
@@ -1050,7 +1050,7 @@ export function DailySheetForm({
                     }}
                     placeholder="0.00"
                     className={`w-full h-12 sm:h-14 pl-9 sm:pl-11 pr-2.5 sm:pr-3.5 scroll-mb-40 rounded-xl bg-surface-input border ${
-                      cashError ? "border-finance-loss" : "border-surface-border-strong"
+                      cashError ? "border-finance-loss" : "border-surface-border"
                     } text-base sm:text-xl font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
                       cashError
                         ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
@@ -1071,7 +1071,7 @@ export function DailySheetForm({
 
               {/* TnG Revenue Input */}
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 sm:gap-2 mb-1 sm:mb-2">
+                <div className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
                   <span className="w-5 h-5 sm:w-7 sm:h-7 rounded-md sm:rounded-lg bg-channel-tng-light text-channel-tng flex items-center justify-center shrink-0">
                     <TngIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </span>
@@ -1102,7 +1102,7 @@ export function DailySheetForm({
                     }}
                     placeholder="0.00"
                     className={`w-full h-12 sm:h-14 pl-9 sm:pl-11 pr-2.5 sm:pr-3.5 scroll-mb-40 rounded-xl bg-surface-input border ${
-                      tngError ? "border-finance-loss" : "border-surface-border-strong"
+                      tngError ? "border-finance-loss" : "border-surface-border"
                     } text-base sm:text-xl font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface ${
                       tngError
                         ? "focus:border-finance-loss focus-visible:ring-finance-loss/40"
@@ -1125,7 +1125,7 @@ export function DailySheetForm({
 
           {/* Section 2: Daily Costs Card (matches Operating Expenses card: title + total in header, full-width 48px Add button in footer) */}
           <section aria-label={t.costsTitle} className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
-            <div className="px-3.5 py-1.5 sm:px-6 sm:py-4 border-b border-surface-border flex items-center justify-between gap-2">
+            <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-surface-border flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <h2 className="text-base font-bold text-ink-primary whitespace-nowrap">
                   {t.costsTitle}
@@ -1161,7 +1161,7 @@ export function DailySheetForm({
                             handleToggleCostLine(idx);
                           }}
                           aria-expanded={isExpanded}
-                          className={`flex-1 min-w-0 min-h-[48px] sm:min-h-[60px] pl-3.5 sm:pl-6 pr-1 sm:pr-2 py-1.5 sm:py-3 scroll-mb-40 flex items-center justify-between gap-2 sm:gap-3 text-left select-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
+                          className={`flex-1 min-w-0 min-h-[52px] sm:min-h-[60px] pl-4 sm:pl-6 pr-1 sm:pr-2 py-1.5 sm:py-3 scroll-mb-40 flex items-center justify-between gap-2 sm:gap-3 text-left select-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
                             isClosed ? "cursor-default" : "cursor-pointer hover:bg-surface-subtle/50"
                           }`}
                         >
@@ -1245,7 +1245,7 @@ export function DailySheetForm({
                       {isExpanded && !isClosed && (
                         <div
                           ref={expandedEditorRef}
-                          className="px-3.5 sm:px-6 pb-3 pt-2.5 sm:pb-5 sm:pt-3 border-t border-surface-border/70 space-y-2.5 sm:space-y-4 scroll-mb-40"
+                          className="px-4 sm:px-6 pb-4 pt-3 sm:pb-5 sm:pt-3 border-t border-surface-border/70 space-y-2.5 sm:space-y-4 scroll-mb-40"
                         >
                           {/* Category Pills */}
                           <div>
@@ -1313,7 +1313,7 @@ export function DailySheetForm({
                                   className={`w-full h-12 pl-11 pr-3 scroll-mb-40 rounded-xl bg-surface-input border text-base font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface focus-visible:ring-2 transition-colors ${
                                     idx === costAmountErrorIndex
                                       ? "border-finance-loss focus:border-finance-loss focus-visible:ring-finance-loss/40"
-                                      : "border-surface-border-strong focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
+                                      : "border-surface-border focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
                                   }`}
                                 />
                               </div>
@@ -1349,7 +1349,7 @@ export function DailySheetForm({
                                 className={`w-full h-12 px-3.5 scroll-mb-40 rounded-xl bg-surface-input border text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface focus-visible:ring-2 transition-colors ${
                                   idx === noteErrorIndex
                                     ? "border-finance-loss focus:border-finance-loss focus-visible:ring-finance-loss/40"
-                                    : "border-surface-border-strong focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
+                                    : "border-surface-border focus:border-brand-broccoli focus-visible:ring-brand-broccoli/30"
                                 }`}
                               />
                               {idx === noteErrorIndex && (
@@ -1370,27 +1370,25 @@ export function DailySheetForm({
                 })}
               </div>
             ) : (
-              <div className="px-4 py-4 sm:px-5 sm:py-5 text-center text-xs sm:text-sm text-ink-muted">
+              <div className="px-4 py-6 sm:px-5 sm:py-6 text-center text-sm text-ink-muted">
                 {t.noCostsRecorded}
               </div>
             )}
 
-            {/* Add Cost Line Footer Action — consistent with Operating Expenses card & uniform px-3.5 mobile edge */}
+            {/* Add Cost Line: the card's last row, full width (a plain row, not a box inside the card) */}
             {!isClosed && (
-              <div className="px-3.5 py-1.5 sm:p-4 sm:px-6 border-t border-surface-border bg-surface-subtle/30">
-                <button
-                  ref={addCostBtnRef}
-                  type="button"
-                  disabled={saving}
-                  onClick={handleCreateNewCostLine}
-                  className="w-full min-h-[48px] px-4 scroll-mb-40 rounded-xl bg-brand-broccoli-light hover:bg-[#dff4e7] hover:text-brand-broccoli-dark dark:hover:bg-brand-broccoli/20 dark:hover:text-brand-broccoli border border-brand-broccoli/25 hover:border-brand-broccoli/45 shadow-control text-brand-broccoli font-semibold text-sm btn-tactile flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli transition-colors"
-                >
-                  <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                  <span>{t.addCostLine}</span>
-                </button>
-              </div>
+              <button
+                ref={addCostBtnRef}
+                type="button"
+                disabled={saving}
+                onClick={handleCreateNewCostLine}
+                className="w-full min-h-[52px] px-4 scroll-mb-40 border-t border-surface-border bg-surface hover:bg-brand-broccoli-light text-brand-broccoli hover:text-brand-broccoli-dark dark:hover:text-brand-broccoli font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli transition-colors"
+              >
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                <span>{t.addCostLine}</span>
+              </button>
             )}
           </section>
         </div>
@@ -1446,7 +1444,7 @@ export function DailySheetForm({
                   : "border-surface-border shadow-card"
               }`}
             >
-              <div className="px-3.5 py-1.5 sm:px-5 sm:py-3 lg:p-5 lg:space-y-4">
+              <div className="px-4 py-2.5 sm:px-5 sm:py-3 lg:p-5 lg:space-y-4">
                 {/* Desktop Equation Breakdown */}
                 <div className="hidden lg:block space-y-2.5 pb-4 border-b border-surface-border">
                   <div className="flex items-center justify-between">
@@ -1499,7 +1497,7 @@ export function DailySheetForm({
                       </span>
                       {!isClosed && isModified && isDockStuck && (
                         <span
-                          className="lg:hidden inline-flex items-center gap-1 text-[11px] font-semibold text-finance-cost whitespace-nowrap shrink-0"
+                          className="lg:hidden inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-finance-cost whitespace-nowrap shrink-0"
                           title={t.unsavedChanges}
                         >
                           <span className="w-1.5 h-1.5 rounded-full bg-finance-cost shrink-0" aria-hidden="true" />
@@ -1538,7 +1536,7 @@ export function DailySheetForm({
                           disabled={saving}
                           title={t.discardChanges}
                           aria-label={t.discardChanges}
-                          className="h-12 w-12 sm:w-auto px-0 sm:px-3.5 shrink-0 rounded-xl border border-surface-border-strong bg-surface hover:bg-surface-subtle shadow-control text-ink-secondary hover:text-ink-primary btn-tactile inline-flex items-center justify-center sm:gap-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                          className="h-12 w-12 sm:w-auto px-0 sm:px-3.5 shrink-0 rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle shadow-control text-ink-secondary hover:text-ink-primary btn-tactile inline-flex items-center justify-center sm:gap-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50 whitespace-nowrap"
                         >
                           {/* Undo arrow alone on phones; arrow + word from sm up */}
                           <svg className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.1" viewBox="0 0 24 24" aria-hidden="true">
@@ -1580,7 +1578,7 @@ export function DailySheetForm({
           <div
             ref={dockSentinelRef}
             aria-hidden="true"
-            className="h-px w-full -mt-2 sm:-mt-5 pointer-events-none lg:hidden"
+            className="h-px w-full -mt-3 sm:-mt-5 pointer-events-none lg:hidden"
           />
 
           {/* Quiet De-Escalated Destructive Action — Directly under Day Summary (cleanly below fold on 320x660 so it never peeks cut-off) */}
@@ -1644,7 +1642,7 @@ export function DailySheetForm({
                 <h3 id="confirm-delete-sheet-title" className="text-lg font-bold text-ink-primary">
                   {t.confirmDeleteSheetTitle}
                 </h3>
-                <p id="confirm-delete-sheet-desc" className="text-[13px] text-ink-muted mt-1 leading-relaxed">
+                <p id="confirm-delete-sheet-desc" className="text-[0.8125rem] text-ink-muted mt-1 leading-relaxed">
                   {t.confirmDeleteSheetDesc}
                 </p>
               </div>
@@ -1822,7 +1820,7 @@ export function DailySheetForm({
               <h3 id="discard-draft-title" className="text-lg font-bold text-ink-primary">
                 {t.discardUnsavedTitle}
               </h3>
-              <p id="discard-draft-desc" className="text-[13px] text-ink-muted leading-relaxed">
+              <p id="discard-draft-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
                 {t.discardDraftDesc}
               </p>
             </div>
@@ -1866,7 +1864,7 @@ export function DailySheetForm({
               <h3 id="discard-unsaved-title" className="text-lg font-bold text-ink-primary">
                 {t.discardUnsavedTitle}
               </h3>
-              <p id="discard-unsaved-desc" className="text-[13px] text-ink-muted leading-relaxed">
+              <p id="discard-unsaved-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
                 {t.discardUnsavedDesc}
               </p>
             </div>
@@ -1929,7 +1927,7 @@ export function DailySheetForm({
               <h3 id="confirm-modal-title" className="text-lg font-bold text-ink-primary">
                 {t.confirmSaveTitle}
               </h3>
-              <p id="confirm-modal-desc" className="text-[13px] text-ink-muted leading-relaxed">
+              <p id="confirm-modal-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
                 {t.confirmSaveDesc}
               </p>
             </div>

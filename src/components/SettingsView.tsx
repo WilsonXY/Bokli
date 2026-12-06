@@ -126,7 +126,7 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
               <h2 id="settings-appearance-heading" className="text-base font-bold text-ink-primary">
                 {t.appearanceTitle}
               </h2>
-              <p className="text-[13px] text-ink-muted mt-0.5">
+              <p className="text-[0.8125rem] text-ink-muted mt-0.5">
                 {t.appearanceDesc}
               </p>
             </div>
@@ -231,7 +231,7 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
               <h2 id="settings-language-heading" className="text-base font-bold text-ink-primary">
                 {t.languageTitle}
               </h2>
-              <p className="text-[13px] text-ink-muted mt-0.5">
+              <p className="text-[0.8125rem] text-ink-muted mt-0.5">
                 {t.languageDesc}
               </p>
             </div>
@@ -402,7 +402,7 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
                 <h3 id="settings-signout-title" className="text-base font-bold text-ink-primary">
                   {t.confirmSignOutTitle}
                 </h3>
-                <p id="settings-signout-desc" className="text-[13px] text-ink-muted mt-0.5">
+                <p id="settings-signout-desc" className="text-[0.8125rem] text-ink-muted mt-0.5">
                   {t.signOutDesc}
                 </p>
               </div>
