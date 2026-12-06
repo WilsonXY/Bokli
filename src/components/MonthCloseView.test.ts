@@ -28,6 +28,67 @@ const mockFinancials = {
   netSen: 50000, // Expected Net = RM 500.00
 };
 
+// The open form's variance row: from its label to the end of its row.
+const varianceRow = (html: string) => {
+  const at = html.lastIndexOf(t.reconciliationDiff);
+  return html.slice(at, html.indexOf("</div>", at));
+};
+
+describe("variance colours: short of the books in red, over in blue", () => {
+  const open = (cash: string) =>
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(MonthCloseView, {
+        currentMonth: "2026-05",
+        monthOptions: [{ month: "2026-05", status: "open" }],
+        onRefresh: () => {},
+        financials: mockFinancials,
+        hasSheetsInMonth: true,
+        initialCashOnHandInput: cash,
+        initialTngOnHandInput: "",
+      })
+    );
+  const closed = (differenceSen: number) =>
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(MonthCloseView, {
+        currentMonth: "2026-05",
+        monthOptions: [{ month: "2026-05", status: "closed" }],
+        onRefresh: () => {},
+        financials: mockFinancials,
+        hasSheetsInMonth: true,
+        closeRecord: {
+          isClosed: true,
+          isReopened: false,
+          cashOnHandSen: 50000 + differenceSen,
+          tngOnHandSen: 0,
+          expectedSen: 50000,
+          actualSen: 50000 + differenceSen,
+          differenceSen,
+          balanced: false,
+          note: "x",
+        },
+      })
+    );
+  // The closed view's variance value: the span after its label.
+  const closedVariance = (html: string) => {
+    const at = html.indexOf(t.reconciliationDiff);
+    return html.slice(at, html.indexOf("</div>", at));
+  };
+
+  it("open form: short in red", () => {
+    const row = varianceRow(open("400.00"));
+    expect(row).toContain(t.reconciliationShortBy);
+    expect(row).toContain("text-finance-loss");
+    expect(row).not.toContain("text-status-open");
+  });
+
+  it("closed month: over in blue, short in red", () => {
+    expect(closedVariance(closed(10000))).toContain("text-status-open");
+    expect(closedVariance(closed(10000))).not.toContain("text-finance-loss");
+    expect(closedVariance(closed(-10000))).toContain("text-finance-loss");
+    expect(closedVariance(closed(-10000))).not.toContain("text-status-open");
+  });
+});
+
 describe("MonthCloseView variance-gating", () => {
   describe("variance != 0 requires note (blocks submit and requires explanation)", () => {
     it("pure gating: blocks close when variance is non-zero and note is empty", () => {
@@ -77,8 +138,11 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // The variance row says over or short (no status pill since Katte's 6 Dec feedback)
-      expect(html).toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
+      // Counted RM 600.00 against RM 500.00 expected: over the books, in blue (no status pill since Katte's 6 Dec feedback)
+      const row = varianceRow(html);
+      expect(row).toContain(t.reconciliationOverBy);
+      expect(row).toContain("text-status-open");
+      expect(row).not.toContain("text-finance-loss");
       expect(html).not.toContain(t.reconciliationBalanced);
 
       // Verify close note label marks note as required
@@ -121,8 +185,9 @@ describe("MonthCloseView variance-gating", () => {
       );
 
       // The variance row shows a green zero, neither over nor short
-      expect(html).toContain("font-bold text-base text-finance-profit num-tabular");
-      expect(html).not.toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
+      const row = varianceRow(html);
+      expect(row).toContain("text-finance-profit");
+      expect(row).not.toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
 
       // Note label should NOT mark note as required
       expect(html).not.toContain(`(${t.noteRequiredBadge})`);
