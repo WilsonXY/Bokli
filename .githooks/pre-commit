@@ -1,0 +1,31 @@
+#!/bin/bash
+export GIT_LITERAL_PATHSPECS=1
+fully_staged=() partly_staged=()
+while IFS= read -r -d '' f; do
+  case "$f" in *.js|*.jsx|*.mjs|*.cjs|*.ts|*.tsx|*.mts|*.cts) ;; *) continue ;; esac
+  case "$(git ls-files -s -- "$f")" in 100644\ *|100755\ *) ;; *) continue ;; esac
+  if git diff --quiet -- "$f"; then fully_staged+=("$f"); else partly_staged+=("$f"); fi
+done < <(git diff --cached --name-only -z --diff-filter=ACMRT)
+
+for f in "${partly_staged[@]}"; do
+  echo "ℹ️  pre-commit: skipped $f (it has unstaged changes; CI lints it). Stage it fully to auto-fix."
+done
+[ ${#fully_staged[@]} -eq 0 ] && exit 0
+
+eslint=node_modules/.bin/eslint
+if [ ! -x "$eslint" ]; then
+  echo "❌ pre-commit: $eslint not found; run npm ci (or commit with --no-verify)."
+  exit 1
+fi
+
+fix=(--fix)
+case "${GIT_INDEX_FILE##*/}" in next-index-*.lock)
+  fix=()
+  echo "ℹ️  pre-commit: committing named paths, so ESLint only checks; use git add then git commit to auto-fix."
+esac
+
+status=0
+"$eslint" "${fix[@]}" --no-warn-ignored --max-warnings=0 -- "${fully_staged[@]}" || status=1
+[ ${#fix[@]} -eq 0 ] || git add -- "${fully_staged[@]}" || exit 1
+[ $status -eq 0 ] || echo "❌ pre-commit: ESLint problems remain (see above). Fix them and commit again."
+exit $status
