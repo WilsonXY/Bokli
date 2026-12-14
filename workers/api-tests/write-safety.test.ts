@@ -135,3 +135,12 @@ it("logs the cause of a 503 for Workers Logs, and not an ordinary 4xx",async()=>
     expect(logged).not.toHaveBeenCalled();
   } finally { logged.mockRestore(); }
 });
+it("logs a failed read's SQL and D1 error but not its parameters",async()=>{
+  await env.BOKLI_DB.prepare("DROP TABLE daily_sheets").run();
+  const logged=vi.spyOn(console,"error").mockImplementation(()=>{});
+  try {
+    expect((await f.send("sheets?date=2026-01-15")).status).toBe(503);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("daily_sheets"),expect.objectContaining({message:expect.stringContaining("no such table")}));
+    expect(JSON.stringify(logged.mock.calls.map(c=>c.map(String)))).not.toContain("2026-01-15");
+  } finally { logged.mockRestore(); }
+});

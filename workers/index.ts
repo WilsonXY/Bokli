@@ -63,7 +63,7 @@ const worker = {
       const response = error instanceof WriteError ? json({error:error.error,code:error.code},error.status)
         : error instanceof MoneyRangeError || integerOverflow ? json({code:"moneyRange" satisfies ApiErrorCode},422)
         : json({code:error instanceof ApiError ? error.code : request.method === "GET" ? "readUnavailable" satisfies ApiErrorCode : "outcomeUnknown" satisfies ApiErrorCode},error instanceof ApiError ? error.status : 503);
-      if (response.status >= 500) console.error(cause ?? error);
+      if (response.status >= 500) { if (error instanceof DrizzleQueryError) console.error(error.query, error.cause); else console.error(error); }
       return response;
     }
   },
