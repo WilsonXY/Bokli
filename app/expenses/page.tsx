@@ -4,13 +4,12 @@ import { CloudPage } from "@/components/CloudPage";
 import { ExpensesSkeleton } from "@/components/Skeletons";
 import { ExpensesView } from "@/components/ExpensesView";
 import { cloudRead } from "@/lib/cloud-client";
-import type { OperatingExpenseType } from "@/services/operating-expense";
+import type { OperatingExpenseType } from "@/lib/vocab";
 
 async function load(query: string) {
-  const { activeMonth, availableMonths, monthOptions, expenses, summary, isClosed } = await cloudRead("expenses", query);
+  const { activeMonth, monthOptions, expenses, summary, isClosed } = await cloudRead("expenses", query);
   return {
     currentMonth: activeMonth,
-    availableMonths,
     monthOptions,
     isClosed,
     summary,

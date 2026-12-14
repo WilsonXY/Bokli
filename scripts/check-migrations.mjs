@@ -1,20 +1,10 @@
 #!/usr/bin/env node
-// Checks that drizzle/ is internally consistent: every journal entry has its
-// SQL file and snapshot, every SQL file and snapshot is in the journal, and the
-// snapshots form one prevId -> id chain.
-//
-// `drizzle-kit generate` only diffs schema.ts against the newest snapshot, so a
-// commit that adds the snapshot but forgets the SQL file or the journal update
-// would pass it while the migrator never applies the change. This catches that.
-//
-// Usage: node scripts/check-migrations.mjs [drizzle-dir]   (default: ./drizzle)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT_ID = "00000000-0000-0000-0000-000000000000";
 
-/** Returns a list of problems; empty means consistent. */
 export function checkMigrations(dir) {
   const problems = [];
   const metaDir = path.join(dir, "meta");

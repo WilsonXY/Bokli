@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import ReactDOMServer from "react-dom/server";
 
-// Mock next/navigation
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -25,14 +24,73 @@ const mockFinancials = {
   dailyCostSen: 40000,
   grossSen: 60000,
   operatingSen: 10000,
-  netSen: 50000, // Expected Net = RM 500.00
+  netSen: 50000,
 };
+
+const varianceRow = (html: string) => {
+  const at = html.lastIndexOf(t.reconciliationDiff);
+  return html.slice(at, html.indexOf("</div>", at));
+};
+
+describe("variance colours: short of the books in red, over in blue", () => {
+  const open = (cash: string) =>
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(MonthCloseView, {
+        currentMonth: "2026-05",
+        monthOptions: [{ month: "2026-05", status: "open" }],
+        onRefresh: () => {},
+        financials: mockFinancials,
+        hasSheetsInMonth: true,
+        initialCashOnHandInput: cash,
+        initialTngOnHandInput: "",
+      })
+    );
+  const closed = (differenceSen: number) =>
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(MonthCloseView, {
+        currentMonth: "2026-05",
+        monthOptions: [{ month: "2026-05", status: "closed" }],
+        onRefresh: () => {},
+        financials: mockFinancials,
+        hasSheetsInMonth: true,
+        closeRecord: {
+          isClosed: true,
+          isReopened: false,
+          cashOnHandSen: 50000 + differenceSen,
+          tngOnHandSen: 0,
+          expectedSen: 50000,
+          actualSen: 50000 + differenceSen,
+          differenceSen,
+          balanced: false,
+          note: "x",
+        },
+      })
+    );
+  const closedVariance = (html: string) => {
+    const at = html.indexOf(t.reconciliationDiff);
+    return html.slice(at, html.indexOf("</div>", at));
+  };
+
+  it("open form: short in red", () => {
+    const row = varianceRow(open("400.00"));
+    expect(row).toContain(t.reconciliationShortBy);
+    expect(row).toContain("text-finance-loss");
+    expect(row).not.toContain("text-status-open");
+  });
+
+  it("closed month: over in blue, short in red", () => {
+    expect(closedVariance(closed(10000))).toContain("text-status-open");
+    expect(closedVariance(closed(10000))).not.toContain("text-finance-loss");
+    expect(closedVariance(closed(-10000))).toContain("text-finance-loss");
+    expect(closedVariance(closed(-10000))).not.toContain("text-status-open");
+  });
+});
 
 describe("MonthCloseView variance-gating", () => {
   describe("variance != 0 requires note (blocks submit and requires explanation)", () => {
     it("pure gating: blocks close when variance is non-zero and note is empty", () => {
       const gating = computeReconciliationGating({
-        cashInput: "600.00", // Counted RM 600.00 vs Expected RM 500.00 -> variance +RM 100.00
+        cashInput: "600.00",
         tngInput: "0.00",
         expectedNetSen: 50000n,
         closeNote: "",
@@ -48,7 +106,7 @@ describe("MonthCloseView variance-gating", () => {
 
     it("pure gating: allows close when variance is non-zero but valid note is provided", () => {
       const gating = computeReconciliationGating({
-        cashInput: "450.00", // Counted RM 450.00 vs Expected RM 500.00 -> variance -RM 50.00
+        cashInput: "450.00",
         tngInput: "0.00",
         expectedNetSen: 50000n,
         closeNote: "Shortage due to till cash float correction",
@@ -62,11 +120,12 @@ describe("MonthCloseView variance-gating", () => {
       expect(gating.validationError).toBeNull();
     });
 
-    it("renders required badge and mismatch indicator in markup when variance != 0 without note", () => {
+    it("renders required badge and the over/short variance in markup when variance != 0 without note", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "600.00",
@@ -76,13 +135,14 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Verify mismatch indicator is displayed
-      expect(html).toContain(t.reconciliationMismatch);
+      const row = varianceRow(html);
+      expect(row).toContain(t.reconciliationOverBy);
+      expect(row).toContain("text-status-open");
+      expect(row).not.toContain("text-finance-loss");
+      expect(html).not.toContain(t.reconciliationBalanced);
 
-      // Verify close note label marks note as required
       expect(html).toContain(t.noteRequiredBadge);
 
-      // Verify contextual error banner is rendered
       expect(html).toContain(t.varianceNoteRequired);
     });
   });
@@ -92,7 +152,7 @@ describe("MonthCloseView variance-gating", () => {
       const gating = computeReconciliationGating({
         cashInput: "300.00",
         tngInput: "200.00",
-        expectedNetSen: 50000n, // Counted RM 500.00 vs Expected RM 500.00 -> variance = 0
+        expectedNetSen: 50000n,
         closeNote: "",
         hasSheetsInMonth: true,
         confirmEmpty: false,
@@ -104,11 +164,12 @@ describe("MonthCloseView variance-gating", () => {
       expect(gating.validationError).toBeNull();
     });
 
-    it("renders balanced badge and marks note as optional in markup when variance == 0", () => {
+    it("renders a zero variance and marks note as optional in markup when variance == 0", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "300.00",
@@ -117,13 +178,12 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Verify balanced indicator is rendered
-      expect(html).toContain(t.reconciliationBalanced);
+      const row = varianceRow(html);
+      expect(row).toContain("text-finance-profit");
+      expect(row).not.toMatch(new RegExp(`${t.reconciliationOverBy}|${t.reconciliationShortBy}`));
 
-      // Note label should NOT mark note as required
       expect(html).not.toContain(`(${t.noteRequiredBadge})`);
 
-      // Placeholder should indicate optional
       expect(html).toContain(t.closeNoteOptional);
     });
   });
@@ -148,7 +208,6 @@ describe("MonthCloseView variance-gating", () => {
       expect(gating.hasParseError).toBe(true);
       expect(gating.cashOnHandSen).toBeNull();
 
-      // Must NOT count as 0n (counting as RM 0 would yield false actual total of RM 100.00)
       expect(gating.actualCountedSen).toBeNull();
       expect(gating.varianceSen).toBeNull();
 
@@ -160,7 +219,8 @@ describe("MonthCloseView variance-gating", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "abc",
@@ -168,24 +228,22 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // Verify inline error under cash input is rendered
       expect(html).toContain(t.invalidAmount);
 
-      // Verify error border styling is applied to the cash input
       expect(html).toContain("border-finance-loss");
 
-      // Verify counted total displays "—" dash rather than counting unparseable input as RM 0.00
       expect(html).toContain("—");
       expect(html).not.toContain("RM0.00");
     });
   });
 
   describe("Chinese UI label verification for month close", () => {
-    it("renders updated labels for 现金实际余额, Touch 'n Go 实际余额, and 实际总金额", () => {
+    it("renders updated labels for 现金实际余额, TnG 实际余额, and 实际总金额", () => {
       const html = ReactDOMServer.renderToStaticMarkup(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
-          availableMonths: ["2026-05"],
+          monthOptions: [{ month: "2026-05", status: "open" }],
+          onRefresh: () => {},
           financials: mockFinancials,
           hasSheetsInMonth: true,
           initialCashOnHandInput: "300.00",
@@ -194,15 +252,12 @@ describe("MonthCloseView variance-gating", () => {
         })
       );
 
-      // P1: 现金实际余额
       expect(html).toContain("现金实际余额");
       expect(html).not.toContain("实际现金盘点");
 
-      // P2: Touch 'n Go 实际余额 (handle HTML entity escaping)
-      expect(html).toContain("Touch &#x27;n Go 实际余额");
+      expect(html).toContain("TnG 实际余额");
       expect(html).not.toContain("Touch &#x27;n Go 期末余额");
 
-      // P3: 实际总金额
       expect(html).toContain("实际总金额");
       expect(html).not.toContain("实点总金额");
     });
@@ -224,7 +279,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     hasSheetsInMonth?: boolean;
     confirmEmpty?: boolean;
     submitting?: boolean;
-    response?: { ok: boolean; body: unknown };
+    reply?: { saved: true; result: never } | { saved: false; error: { error?: string; code?: string } };
   }) {
     const closeNote = overrides.closeNote ?? "";
     const confirmEmpty = overrides.confirmEmpty ?? false;
@@ -236,11 +291,8 @@ describe("submitMonthClose (Month Close submit handler)", () => {
       hasSheetsInMonth: overrides.hasSheetsInMonth ?? true,
       confirmEmpty,
     });
-    const response = overrides.response ?? { ok: true, body: { success: true } };
-    const fetchImpl = vi.fn(async () => ({
-      ok: response.ok,
-      json: async () => response.body,
-    })) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+    const reply = overrides.reply ?? { saved: true, result: {} as never };
+    const saveImpl = vi.fn(async () => reply) as unknown as typeof import("@/lib/cloud-client").save & ReturnType<typeof vi.fn>;
     const deps = {
       submitting: overrides.submitting ?? false,
       gating,
@@ -252,13 +304,13 @@ describe("submitMonthClose (Month Close submit handler)", () => {
       setSubmitting: vi.fn(),
       setSuccessMessage: vi.fn(),
       onClosed: vi.fn(),
-      fetchImpl,
+      saveImpl,
     };
     return deps;
   }
 
   function expectBlocked(deps: ReturnType<typeof setup>, message: string) {
-    expect(deps.fetchImpl).not.toHaveBeenCalled();
+    expect(deps.saveImpl).not.toHaveBeenCalled();
     expect(deps.setSubmitting).not.toHaveBeenCalled();
     expect(deps.onClosed).not.toHaveBeenCalled();
     expect(deps.setErrorMessage).toHaveBeenNthCalledWith(1, null);
@@ -292,7 +344,6 @@ describe("submitMonthClose (Month Close submit handler)", () => {
       closeNote: "",
     });
     await submitMonthClose(deps);
-    // Empty-month confirmation outranks the missing variance note.
     expectBlocked(deps, t.emptyMonthError);
   });
 
@@ -305,7 +356,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
   it("does nothing while a submission is already in flight", async () => {
     const deps = setup({ cashInput: "300.00", tngInput: "200.00", submitting: true });
     await submitMonthClose(deps);
-    expect(deps.fetchImpl).not.toHaveBeenCalled();
+    expect(deps.saveImpl).not.toHaveBeenCalled();
     expect(deps.setErrorMessage).not.toHaveBeenCalled();
     expect(deps.setSubmitting).not.toHaveBeenCalled();
   });
@@ -314,11 +365,10 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     const deps = setup({ cashInput: "300.00", tngInput: "200.00" });
     await submitMonthClose(deps);
 
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
-    const [url, init] = (deps.fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(url).toBe("/api/close");
-    expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body)).toEqual({
+    expect(deps.saveImpl).toHaveBeenCalledTimes(1);
+    const [operation, input] = (deps.saveImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(operation).toBe("month.close");
+    expect(JSON.parse(JSON.stringify(input))).toEqual({
       month: "2026-05",
       cashOnHandSen: 30000,
       tngOnHandSen: 20000,
@@ -343,9 +393,9 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     });
     await submitMonthClose(deps);
 
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
-    const [, init] = (deps.fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(JSON.parse(init.body)).toEqual({
+    expect(deps.saveImpl).toHaveBeenCalledTimes(1);
+    const [, input] = (deps.saveImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(input).toEqual({
       month: "2026-05",
       cashOnHandSen: 45000,
       tngOnHandSen: 0,
@@ -359,11 +409,11 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     const deps = setup({
       cashInput: "300.00",
       tngInput: "200.00",
-      response: { ok: false, body: { error: "Unauthorized" } },
+      reply: { saved: false, error: { error: "Unauthorized" } },
     });
     await submitMonthClose(deps);
 
-    expect(deps.fetchImpl).toHaveBeenCalledTimes(1);
+    expect(deps.saveImpl).toHaveBeenCalledTimes(1);
     expect(deps.setErrorMessage).toHaveBeenLastCalledWith(t.unauthorizedError);
     expect(deps.setSuccessMessage).not.toHaveBeenCalled();
     expect(deps.onClosed).not.toHaveBeenCalled();

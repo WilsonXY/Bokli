@@ -103,8 +103,8 @@ describe("formatMyr", () => {
   });
 
   it("round-trips with parseSen", () => {
-    for (const s of ["0", "12.34", "99.99", "1000.01"]) {
-      expect(formatMyr(parseSen(s))).toMatch(/^-?RM\d+\.\d\d$/);
+    for (const [s, shown] of [["0", "RM0.00"], ["12.34", "RM12.34"], ["99.9", "RM99.90"], ["1000.01", "RM1000.01"], ["-1.5", "-RM1.50"]]) {
+      expect(formatMyr(parseSen(s))).toBe(shown);
     }
   });
 });
@@ -254,13 +254,13 @@ describe("isValidDateStr", () => {
   it("validates standard YYYY-MM-DD format", () => {
     expect(isValidDateStr("2026-03-31")).toBe(true);
     expect(isValidDateStr("2026-02-28")).toBe(true);
-    expect(isValidDateStr("2024-02-29")).toBe(true); // leap year
-    expect(isValidDateStr("2026-02-29")).toBe(false); // 2026 is not a leap year
+    expect(isValidDateStr("2024-02-29")).toBe(true);
+    expect(isValidDateStr("2026-02-29")).toBe(false);
   });
 
   it("rejects invalid patterns", () => {
     expect(isValidDateStr("2026-13-01")).toBe(false);
-    expect(isValidDateStr("2026-09-31")).toBe(false); // September has 30 days
+    expect(isValidDateStr("2026-09-31")).toBe(false);
     expect(isValidDateStr("invalid-date")).toBe(false);
     expect(isValidDateStr("2026-3-5")).toBe(false);
   });

@@ -13,7 +13,6 @@ const close = (month: string, reopened = "NULL") => `INSERT INTO month_closes
   (month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,reopened_at)
   VALUES ('${month}',0,0,0,0,0,${reopened})`;
 
-// Shared behavior assertions run against SQLite and real local workerd/D1.
 export function monthLockCases(getDb: () => LockDb) {
   beforeEach(async () => { await getDb().baseline(); });
 
@@ -37,7 +36,7 @@ export function monthLockCases(getDb: () => LockDb) {
     "INSERT INTO daily_sheets(date) VALUES ('2025-01-02')",
     "UPDATE daily_sheets SET cash_sen=9 WHERE id=1",
     "DELETE FROM daily_sheets WHERE id=1",
-    "INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES(1,1,'gas')",
+    "INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES(1,1,'restock')",
     "UPDATE cost_lines SET note='changed' WHERE id=1",
     "DELETE FROM cost_lines WHERE id=1",
     "INSERT INTO operating_expenses(month,type,amount_sen) VALUES('2025-01','utilities',0)",
@@ -102,6 +101,10 @@ export function monthLockCases(getDb: () => LockDb) {
       await expect(db.run("INSERT OR REPLACE INTO daily_sheets(date) VALUES('2025-01-01')")).rejects.toThrow("BOKLI_MONTH_LOCKED");
       await expect(db.run("UPDATE OR REPLACE daily_sheets SET date='2025-01-01' WHERE id=2")).rejects.toThrow("BOKLI_MONTH_LOCKED");
     }
+    if (table === "cost_lines") {
+      await expect(db.run("INSERT OR REPLACE INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES(1,3,'gas')")).rejects.toThrow("BOKLI_MONTH_LOCKED");
+      await expect(db.run("UPDATE OR REPLACE cost_lines SET daily_sheet_id=1 WHERE id=2")).rejects.toThrow("BOKLI_MONTH_LOCKED");
+    }
     if (table === "operating_expenses") {
       await expect(db.run("INSERT OR REPLACE INTO operating_expenses(month,type,amount_sen) VALUES('2025-01','rental',3)")).rejects.toThrow("BOKLI_MONTH_LOCKED");
       await expect(db.run("UPDATE OR REPLACE operating_expenses SET month='2025-01' WHERE id=2")).rejects.toThrow("BOKLI_MONTH_LOCKED");
@@ -128,7 +131,6 @@ export function monthLockCases(getDb: () => LockDb) {
       await expect(db.run(statement)).rejects.toThrow("BOKLI_CLOSE_STATE_IMMUTABLE");
       expect(await db.run("SELECT * FROM month_closes ORDER BY id")).toEqual(before);
     }
-    // The existing close service maps UNIQUE to ClosedMonthError.
     await expect(db.run(close("2025-01"))).rejects.toThrow("UNIQUE");
     await db.run("UPDATE month_closes SET reopened_at='later',reopen_reason='synthetic correction' WHERE month='2025-01'");
     await db.run("UPDATE month_closes SET reopened_at=NULL,reopen_reason=NULL WHERE month='2025-01'");
@@ -158,7 +160,7 @@ export function monthLockCases(getDb: () => LockDb) {
     await db.run(close("2025-01"));
     const meta = String((await db.run("SELECT name FROM sqlite_master WHERE name IN ('__drizzle_migrations','d1_migrations')"))[0].name);
     const before = await db.run(`SELECT * FROM ${meta} ORDER BY id`);
-    expect(before).toHaveLength(12); // Includes additive cloud consumers.
+    expect(before).toHaveLength(13);
     const rows = await db.run("SELECT * FROM daily_sheets");
     const objects = await db.run("SELECT type,name,sql FROM sqlite_master WHERE type IN ('index','trigger') AND sql IS NOT NULL ORDER BY name");
     expect(objects.filter(row => row.type === "trigger")).toHaveLength(33);
@@ -235,7 +237,7 @@ export function monthLockCases(getDb: () => LockDb) {
     // SQL integer literals and text reads avoid JavaScript's unsafe-number path.
     await db.run("INSERT INTO daily_sheets(id,date) VALUES(1,'2025-01-01'),(9007199254740993,'2025-02-01')");
     await db.run("DELETE FROM daily_sheets WHERE id=9007199254740993");
-    await db.run("INSERT INTO cost_lines(id,daily_sheet_id,amount_sen,category) VALUES(1,1,1,'gas'),(9223372036854775806,1,2,'gas')");
+    await db.run("INSERT INTO cost_lines(id,daily_sheet_id,amount_sen,category) VALUES(1,1,1,'gas'),(9223372036854775806,1,2,'restock')");
     await db.run("DELETE FROM cost_lines WHERE id=9223372036854775806");
     await db.run(close("2025-01"));
     await db.run("INSERT INTO month_close_events(month,action,at,snapshot) VALUES('2025-01','close','historic','historical snapshot')");
@@ -253,8 +255,6 @@ export function monthLockCases(getDb: () => LockDb) {
     expect(sequences).toEqual([{ name: "cost_lines", seq: "9223372036854775806" }, { name: "daily_sheets", seq: "9007199254740993" }]);
     const parentSql = String(schema.find(row => row.name === "daily_sheets")!.sql);
     const childSql = String(schema.find(row => row.name === "cost_lines")!.sql);
-    // One offline test-owned atomic batch, FK remains ON. Remove child before
-    // parent; install locks only after rows/sequences, as later converters must.
     await db.batch([
       ...objects.filter(row => row.type === "trigger").map(row => `DROP TRIGGER ${row.name}`),
       parentSql.replaceAll('"daily_sheets"', '"rebuild_sheets"').replaceAll('`daily_sheets`', '`rebuild_sheets`'),

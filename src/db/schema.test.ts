@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import Database from "better-sqlite3";
+import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { openDb, type Db } from "./index";
+import * as schema from "./schema";
 import {
   costLines,
   dailySheets,
@@ -13,11 +15,17 @@ import {
   users,
 } from "./schema";
 
-import { runMigrations } from "./migrate";
 
 let tmpDir: string;
+type Db = BetterSQLite3Database<typeof schema>;
 let db: Db;
-let sqlite: import("better-sqlite3").Database;
+let sqlite: Database.Database;
+
+function openDb(dbPath: string): { db: Db; sqlite: Database.Database } {
+  const raw = new Database(dbPath);
+  raw.pragma("foreign_keys = ON");
+  return { db: drizzle(raw, { schema }), sqlite: raw };
+}
 
 beforeAll(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-test-"));
@@ -25,7 +33,7 @@ beforeAll(() => {
   const opened = openDb(dbPath);
   db = opened.db;
   sqlite = opened.sqlite;
-  runMigrations(dbPath);
+  migrate(db, { migrationsFolder: path.resolve(process.cwd(), "drizzle") });
 });
 
 afterAll(() => {
@@ -134,7 +142,6 @@ describe("schema sanity", () => {
       .values({ date: "2026-09-03" })
       .returning({ id: dailySheets.id })
       .get()!;
-    // other without note fails
     expect(() =>
       db
         .insert(costLines)
@@ -147,7 +154,6 @@ describe("schema sanity", () => {
         .run(),
     ).toThrow(/CHECK/);
 
-    // other with note succeeds
     expect(() =>
       db
         .insert(costLines)
@@ -252,6 +258,52 @@ describe("schema sanity", () => {
     });
   });
 
+  describe("Cost Line identity (Daily Sheet, category, note) is unique", () => {
+    const sheet = (date: string) =>
+      db.insert(dailySheets).values({ date }).returning({ id: dailySheets.id }).get()!.id;
+    const insertLine = (dailySheetId: number, category: string, note: string | null) =>
+      db.insert(costLines).values({ dailySheetId, amountSen: 100, category, note }).run();
+
+    it("rejects a second row with the same non-NULL note", () => {
+      const id = sheet("2025-01-01");
+      insertLine(id, "restock", "Rice");
+      expect(() => insertLine(id, "restock", "Rice")).toThrow(/UNIQUE/);
+    });
+
+    it("rejects a second row with a NULL note (NULLs are not distinct here)", () => {
+      const id = sheet("2025-01-02");
+      insertLine(id, "gas", null);
+      expect(() => insertLine(id, "gas", null)).toThrow(/UNIQUE/);
+    });
+
+    it("allows distinct notes, NULL beside a note, and other days/categories", () => {
+      const a = sheet("2025-01-03");
+      const b = sheet("2025-01-04");
+      insertLine(a, "restock", "A");
+      insertLine(a, "restock", "B");
+      insertLine(a, "restock", "a");
+      insertLine(a, "restock", null);
+      insertLine(a, "gas", null);
+      insertLine(b, "restock", null);
+      insertLine(b, "restock", "A");
+      const rows = sqlite
+        .prepare("SELECT COUNT(*) AS n FROM cost_lines WHERE daily_sheet_id IN (?, ?)")
+        .get(a, b) as { n: number };
+      expect(rows.n).toBe(7);
+    });
+
+    it("rejects an UPDATE that moves a row onto an existing identity", () => {
+      const id = sheet("2025-01-05");
+      insertLine(id, "restock", null);
+      insertLine(id, "restock", "x");
+      expect(() =>
+        sqlite
+          .prepare("UPDATE cost_lines SET note = NULL WHERE daily_sheet_id = ? AND note = 'x'")
+          .run(id),
+      ).toThrow(/UNIQUE/);
+    });
+  });
+
   describe("CHECK constraints mirror service validation", () => {
     let sheetId: number;
     beforeAll(() => {
@@ -323,7 +375,6 @@ describe("schema sanity", () => {
       }
       expect(() => insertOpex("other", "Licensing renewal fee")).not.toThrow();
       expect(() => insertOpex("rental", null)).not.toThrow();
-      // A zero Operating Expense is still allowed (only Cost Lines must be > 0).
       expect(() => insertOpex("utilities", null, 0)).not.toThrow();
       expect(() =>
         sqlite
@@ -342,7 +393,6 @@ describe("schema sanity", () => {
         /chk_month_closes_tng_on_hand_nonneg/,
       );
       expect(() => insertClose("2024-01", 0, 0)).not.toThrow();
-      // Legacy closes predating Reconciliation inputs keep NULL on-hand columns.
       expect(() => insertClose("2024-02", null, null)).not.toThrow();
       expect(() =>
         sqlite
@@ -357,7 +407,6 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
   it("preserves rows, ids and AUTOINCREMENT high-water marks", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-mig0007-"));
     try {
-      // Migrations folder truncated to 0000-0006: the state before 0007.
       const full = path.resolve(process.cwd(), "drizzle");
       const pre = path.join(dir, "drizzle-pre");
       fs.cpSync(full, pre, { recursive: true });
@@ -389,7 +438,6 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
         migrate(opened.db, { migrationsFolder: full });
 
         expect(raw.prepare("SELECT * FROM cost_lines ORDER BY id").all()).toEqual(before);
-        // Legacy close with NULL on-hand columns survives the rebuild.
         expect(raw.prepare("SELECT * FROM month_closes").all()).toEqual(closeBefore);
         const seq = Object.fromEntries(
           (
@@ -401,7 +449,6 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
         );
         expect(seq).toMatchObject({ cost_lines: 3, operating_expenses: 1, month_closes: 1 });
         expect(Object.keys(seq).some((n) => n.startsWith("__new_"))).toBe(false);
-        // Deleted ids are not reused after the rebuild.
         raw.exec("INSERT INTO operating_expenses (month, type, amount_sen) VALUES ('2026-01', 'rental', 1)");
         expect(
           (raw.prepare("SELECT id FROM operating_expenses").get() as { id: number }).id,

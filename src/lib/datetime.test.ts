@@ -62,9 +62,24 @@ describe("getTodayInKualaLumpur", () => {
 
 describe("isFutureDateInKL", () => {
   it("compares against the KL date, not the UTC date", () => {
-    const now = new Date("2026-09-07T16:15:00.000Z"); // 2026-09-08 00:15 KL
+    const now = new Date("2026-09-07T16:15:00.000Z");
     expect(isFutureDateInKL("2026-09-07", now)).toBe(false);
     expect(isFutureDateInKL("2026-09-08", now)).toBe(false);
     expect(isFutureDateInKL("2026-09-09", now)).toBe(true);
+  });
+});
+
+import { formatWeekday } from "./datetime";
+
+describe("formatWeekday", () => {
+  it("names the weekday of a YYYY-MM-DD date in both languages", () => {
+    expect(formatWeekday("2026-11-26", "zh")).toBe("周四");
+    expect(formatWeekday("2026-11-26", "en")).toBe("Thu");
+    expect(formatWeekday("2026-08-31", "en")).toBe("Mon");
+  });
+
+  it("returns an empty string for a malformed date", () => {
+    expect(formatWeekday("2026-11", "en")).toBe("");
+    expect(formatWeekday("not-a-date", "zh")).toBe("");
   });
 });

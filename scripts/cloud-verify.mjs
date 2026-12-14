@@ -1,19 +1,10 @@
 #!/usr/bin/env node
-// UI proof: starts scripts/cloud-local.mjs --test-identity on 127.0.0.1, runs
-// one flow while recording, stops the server. Not a preview.
-//
-//   node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build]
-//
-// The flow's default export receives { page, shot, openAs }; openAs(user)
-// returns a page signed in as the other user (same recording folder).
-// Evidence: .evidence/<sha>/cloud-<flow>-<user>[-390]/ (flow.webm + screenshots).
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import net from "node:net";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { startCloudLocal, signTestJwt, TEST_EMAILS } from "./cloud-local.mjs";
+import { freePort, startCloudLocal, signTestJwt, TEST_EMAILS } from "./cloud-local.mjs";
 
 const args = process.argv.slice(2);
 const flowPath = args.find((a) => a.endsWith(".mjs"));
@@ -32,17 +23,13 @@ fs.rmSync(evidence, { recursive: true, force: true });
 fs.mkdirSync(evidence, { recursive: true });
 
 const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 };
-const port = await new Promise((resolve) => {
-  const probe = net.createServer().listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => resolve(port));
-  });
-});
+const port = await freePort();
 const server = await startCloudLocal({ port, testIdentity: true, build: !args.includes("--no-build") });
 const browser = await chromium.launch({ headless: true });
 const contexts = [];
 let shots = 0;
 let ok = false;
+const problems = [];
 
 async function openAs(who) {
   const context = await browser.newContext({
@@ -52,7 +39,8 @@ async function openAs(who) {
   context.setDefaultTimeout(15000);
   contexts.push(context);
   const page = await context.newPage();
-  page.on("pageerror", (err) => console.error("PAGE ERROR:", err.message));
+  page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
+  page.on("response", (res) => { if (res.status() >= 500) problems.push(`${res.status()} ${res.request().method()} ${res.url()}`); });
   return page;
 }
 
@@ -64,9 +52,11 @@ const shot = async (name, target = page) => {
 };
 try {
   await flow({ page, shot, openAs });
+  if (problems.length) throw new Error(problems.splice(0).join("\n"));
   ok = true;
 } catch (err) {
   console.error("FAIL:", err?.stack || err);
+  for (const problem of problems) console.error("ALSO:", problem);
   await shot("failure").catch(() => {});
 } finally {
   for (const [i, context] of contexts.entries()) {

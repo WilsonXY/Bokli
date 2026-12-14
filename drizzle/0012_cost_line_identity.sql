@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX `uq_cost_lines_sheet_category_note` ON `cost_lines` (`daily_sheet_id`,`category`,`note`) WHERE "cost_lines"."note" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX `uq_cost_lines_sheet_category_null_note` ON `cost_lines` (`daily_sheet_id`,`category`) WHERE "cost_lines"."note" IS NULL;

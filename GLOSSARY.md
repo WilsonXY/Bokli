@@ -48,6 +48,14 @@ _Avoid_: month end, closing, freeze
 Fixed label for a Cost Line, e.g. restock, gas, transport, other.
 _Avoid_: expense type, cost tag
 
+**Month Tile**:
+One month's summary on the dashboard: revenue, Daily Costs, Operating Expenses, Gross and Net Profit, and whether the month is open, closed or reopened. A closed month shows its **Month Close** snapshot.
+_Avoid_: month card, month summary
+
 **Operator**:
 Family member who records daily, primarily mom.
 _Avoid_: user, bookkeeper
+
+**Admin**:
+Family member who reviews the books and is the only one who can reopen a **Month Close**.
+_Avoid_: owner, superuser

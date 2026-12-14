@@ -1,17 +1,3 @@
-/**
- * The single Cost Line merge rule, shared by the Daily Sheet form (client) and
- * `replaceCostLines` (server).
- *
- * Identity: Cost Category + trimmed note. A null, missing, empty or
- * whitespace-only note all mean "no note" and group together. Groups keep
- * first-seen order and sum their amounts exactly; a sum that leaves the safe
- * integer range throws `CostLineAmountOverflowError` instead of clamping, so a
- * merge can never silently change what the Operator entered.
- *
- * Pure and dependency-free so it is safe in the client bundle. Callers own
- * validation (category, note type, positive amounts) and error mapping.
- */
-
 export interface GroupableCostLine {
   category: string;
   note?: unknown;
@@ -20,21 +6,12 @@ export interface GroupableCostLine {
 
 export interface CostLineGroup<T extends GroupableCostLine> {
   category: T["category"];
-  /** Trimmed note of the first member; null when it has none. */
   note: string | null;
-  /** Exact sum of the members' amounts (a safe integer). */
   amountSen: number;
-  /** Members in input order; `members[0]` is the first-seen line. */
   members: T[];
-  /** Input positions of the members, parallel to `members`. */
   indexes: number[];
 }
 
-/**
- * Thrown when an input amount is not a non-negative safe integer, or when a
- * group's summed amount would exceed Number.MAX_SAFE_INTEGER.
- * `index` is the input position of the line that could not be added.
- */
 export class CostLineAmountOverflowError extends RangeError {
   constructor(public readonly index: number, message: string) {
     super(message);

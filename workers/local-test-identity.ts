@@ -1,13 +1,6 @@
 import worker from "./index";
 import type { WorkerEnv } from "./auth";
 
-/**
- * Local automated tests only, used by `scripts/cloud-local.mjs --test-identity`.
- * Answers the JWKS fetch for one synthetic issuer with a key the test script
- * generated, so it can sign its own Access JWTs. Not deployable: the deployed
- * entry is index.ts (workers/wrangler.json), and this refuses any other issuer
- * or APP_VERSION.
- */
 const LOCAL_TEST_ISSUER = "https://bokli-local-test.cloudflareaccess.com";
 const realFetch = globalThis.fetch;
 

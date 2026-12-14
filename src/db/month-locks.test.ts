@@ -7,7 +7,6 @@ import path from "node:path";
 import { afterAll, afterEach, beforeEach } from "vitest";
 import { monthLockCases, type LockDb } from "./month-lock-cases";
 
-// A test-owned baseline folder lets the real native migrator apply 0000–0008.
 const baseline = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-lock-baseline-"));
 fs.mkdirSync(path.join(baseline, "meta"));
 const journal = JSON.parse(fs.readFileSync("drizzle/meta/_journal.json", "utf8"));

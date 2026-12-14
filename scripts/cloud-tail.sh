@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Record every request a deployed cloud Worker handles (CPU ms, wall ms, outcome,
-# URL, status) for the $0 soak test. Reconnects if the tail drops.
-#   bash scripts/cloud-tail.sh <worker-name> <out-dir>
-# Reads the token/account from ~/.config/bokli/ (never from the command line).
 set -u
 worker="${1:?worker name}"; out="${2:?out dir}"
 mkdir -p "$out" && chmod 700 "$out"

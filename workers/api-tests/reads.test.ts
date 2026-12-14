@@ -15,10 +15,10 @@ it("loads an absent Daily Sheet as null through the real Worker and D1",async()=
   expect(await response.json()).toEqual({date:"2026-01-02",todayKl:getTodayInKualaLumpur(),isClosed:false,data:null});
 });
 
-const cases = JSON.parse(env.TEST_READ_CASES) as import("./legacy-reference").ReferenceCase[];
+interface ReferenceCase {name:string;sql:string[];reads:{path:string;expected:unknown}[];referenceNow?:string}
+const cases = JSON.parse(env.TEST_READ_CASES) as ReferenceCase[];
 for (const fixture of cases) {
-  it(`matches current SQLite page consumers: ${fixture.name}`,async()=>{
-    // Anchor both real service implementations to the reference's captured clock, including midnight.
+  it(`matches the frozen SQLite reference: ${fixture.name}`,async()=>{
     vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date(cases[0].referenceNow!));
     for (const statement of fixture.sql) await env.BOKLI_DB.prepare(statement).run();
     const jwt=await token(key);
@@ -30,6 +30,31 @@ for (const fixture of cases) {
     }
   },60000);
 }
+it("lists the dates of a month that have a saved Daily Sheet, for Operator and Admin",async()=>{
+  await env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id,date,cash_sen,tng_sen) VALUES (1,'2026-01-31',0,0),(2,'2026-01-02',500,0),(3,'2026-02-01',100,0),(4,'2025-12-31',100,0)").run();
+  await env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES (2,100,'gas'),(2,200,'restock')").run();
+  for(const claims of [{},{email:"admin@example.invalid",sub:"synthetic-admin"}]){
+    jwks([key]);
+    const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/sheet-dates?month=2026-01",{headers:{"Cf-Access-Jwt-Assertion":await token(key,claims)}});
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({month:"2026-01",dates:["2026-01-02","2026-01-31"]});
+  }
+  jwks([key]);
+  const empty=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/sheet-dates?month=2026-03",{headers:{"Cf-Access-Jwt-Assertion":await token(key)}});
+  expect(await empty.json()).toEqual({month:"2026-03",dates:[]});
+});
+it("refuses a saved-dates read without one well-formed month",async()=>{
+  const jwt=await token(key);
+  for(const path of ["sheet-dates","sheet-dates?month=","sheet-dates?month=2026-1","sheet-dates?month=2026-13","sheet-dates?month=2026-01-02","sheet-dates?month=2026-%25","sheet-dates?month=2026-01&month=2026-02","sheet-dates?month=2026-01&date=2026-01-02"]){
+    jwks([key]);
+    const response=await SELF.fetch(`https://synthetic.invalid/api/cloud-v1/${path}`,{headers:{"Cf-Access-Jwt-Assertion":jwt}});
+    expect(response.status,path).toBe(400);
+    expect(await response.json(),path).toEqual({code:"invalidQuery"});
+  }
+  jwks([key]);
+  const write=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/sheet-dates?month=2026-01",{method:"POST",headers:{"Cf-Access-Jwt-Assertion":jwt,"Origin":"https://synthetic.invalid","Sec-Fetch-Site":"same-origin"}});
+  expect(write.status).toBe(405);
+});
 it("rejects duplicate, unknown and oversized query parameters",async()=>{
   const jwt=await token(key);
   for(const path of ["dashboard?month=2026-01&month=2026-02","sheets?date=2026-01-02&date=2026-01-03","identity?email=admin@example.invalid","history?role=Admin","expenses?month="+"x".repeat(11),"close?sql=DROP"]){

@@ -1,3 +1,4 @@
+import type { Actor } from "../writes";
 import { env, fetchMock } from "cloudflare:test";
 export const issuer = "https://bokli-synthetic.cloudflareaccess.com";
 const algorithm = {name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"};
@@ -20,7 +21,11 @@ export async function token(key: SigningKey, claims: Record<string,unknown> = {}
 export function jwks(keys: SigningKey[],status=200) {
   fetchMock.get(issuer).intercept({method:"GET",path:"/cdn-cgi/access/certs"}).reply(status,JSON.stringify({keys:keys.map(k=>k.jwk)}),{headers:{"content-type":"application/json"}});
 }
+export const momActor: Actor = {identity:{id:1,role:"Operator"},email:"mom@example.invalid"};
+export const adminActor: Actor = {identity:{id:2,role:"Admin"},email:"admin@example.invalid"};
 export async function seedIdentity() {
-  await env.BOKLI_DB.prepare("INSERT INTO users(id,username,password_hash,role) VALUES (1,'synthetic-mom','retained-hash','Operator'),(2,'synthetic-admin','retained-admin-hash','Admin')").run();
-  await env.BOKLI_DB.prepare("INSERT INTO user_emails(email,user_id) VALUES ('mom@example.invalid',1),('admin@example.invalid',2)").run();
+  await env.BOKLI_DB.prepare("INSERT INTO users(id,username,password_hash,role) VALUES (?,'synthetic-mom','retained-hash',?),(?,'synthetic-admin','retained-admin-hash',?)")
+    .bind(momActor.identity.id,momActor.identity.role,adminActor.identity.id,adminActor.identity.role).run();
+  await env.BOKLI_DB.prepare("INSERT INTO user_emails(email,user_id) VALUES (?,?),(?,?)")
+    .bind(momActor.email,momActor.identity.id,adminActor.email,adminActor.identity.id).run();
 }
