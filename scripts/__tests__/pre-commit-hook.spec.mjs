@@ -96,6 +96,14 @@ describe("pre-commit hook", { timeout: 60_000 }, () => {
     expect(commit().status).not.toBe(0);
   });
 
+  it("fixes and commits tracked changes with commit -a", () => {
+    write("old.ts", "let b = 1;\nexport default b;\n");
+    const r = spawnSync("git", ["commit", "-qam", "all"], { cwd: dir, encoding: "utf8" });
+    expect(r.status).toBe(0);
+    expect(committed("old.ts")).toContain("const b = 1;");
+    expect(git("status", "--porcelain")).toBe("");
+  });
+
   it("only checks, never fixes, when committing named paths", () => {
     write("old.ts", "let b = 1;\nexport default b;\n");
     const r = spawnSync("git", ["commit", "-qm", "named", "old.ts"], { cwd: dir, encoding: "utf8" });
