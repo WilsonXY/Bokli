@@ -3,7 +3,7 @@ export GIT_LITERAL_PATHSPECS=1
 fully_staged=() partly_staged=()
 while IFS= read -r -d '' f; do
   case "$f" in *.js|*.jsx|*.mjs|*.cjs|*.ts|*.tsx|*.mts|*.cts) ;; *) continue ;; esac
-  [ "$(git ls-files -s -- "$f" | cut -c1-6)" = 120000 ] && continue
+  case "$(git ls-files -s -- "$f")" in 100644\ *|100755\ *) ;; *) continue ;; esac
   if git diff --quiet -- "$f"; then fully_staged+=("$f"); else partly_staged+=("$f"); fi
 done < <(git diff --cached --name-only -z --diff-filter=ACMRT)
 

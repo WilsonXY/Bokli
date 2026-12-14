@@ -77,7 +77,10 @@ describe("pre-commit hook", { timeout: 60_000 }, () => {
   });
 
   it("lets through comments listed in eslint-suppressions.json", () => {
-    write("eslint-suppressions.json", JSON.stringify({ "kept.ts": { "local/no-comments": { count: 1 } } }));
+    write(
+      "eslint-suppressions.json",
+      JSON.stringify({ "kept.ts": { "local/no-comments": { count: 1 } }, "elsewhere.ts": { "local/no-comments": { count: 3 } } }),
+    );
     write("kept.ts", "// kept\nexport const k = 1;\n");
     git("add", "eslint-suppressions.json", "kept.ts");
     expect(commit().status).toBe(0);
@@ -123,10 +126,20 @@ describe("pre-commit hook", { timeout: 60_000 }, () => {
     write("bad.ts", "let y = 1;\nexport default y;\n");
     git("add", "bad.ts");
     rmSync(path.join(dir, "bad.ts"));
-    symlinkSync("old.ts", path.join(dir, "bad.ts"));
+    write("fixable.ts", "let f = 1;\nexport default f;\n");
+    symlinkSync("fixable.ts", path.join(dir, "bad.ts"));
     const r = commit();
+    expect(r.status).toBe(0);
     expect(r.out).toContain("skipped bad.ts");
-    expect(read("old.ts")).toBe("export const a = 1;\n");
+    expect(read("fixable.ts")).toContain("let f = 1;");
+  });
+
+  it("never lints into a staged submodule whose name looks like a JS file", () => {
+    mkdirSync(path.join(dir, "chart.js"));
+    write("chart.js/inner.ts", "let i = 1;\nexport default i;\n");
+    git("update-index", "--add", "--cacheinfo", `160000,${git("rev-parse", "HEAD").trim()},chart.js`);
+    expect(commit().status).toBe(0);
+    expect(read("chart.js/inner.ts")).toContain("let i = 1;");
   });
 
   it("lints a symlink replaced by a regular file", () => {
