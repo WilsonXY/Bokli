@@ -17,6 +17,7 @@ const expectStored = async (page, want) => {
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
 const costs = (page) => page.getByRole("region", { name: "Daily Costs", exact: true });
+const categoryFocusedAfterAdd = (page) => costs(page).locator('button[aria-pressed="true"]:focus').waitFor();
 const costRows = (page) => costs(page).locator("[aria-expanded]");
 const expectRows = async (page, want) => {
   let got;
@@ -108,6 +109,7 @@ export default async function flow({ page, shot }) {
 
   await expectRows(page, "RM80.00 RM12.50");
   await page.getByRole("button", { name: "Add Cost Line" }).click();
+  await categoryFocusedAfterAdd(page);
   const amount = costs(page).locator('input[inputmode="decimal"]');
   await amount.pressSequentially("1");
   await expectRows(page, "RM80.00 RM12.50 RM1.00");
