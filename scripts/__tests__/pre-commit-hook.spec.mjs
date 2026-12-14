@@ -4,8 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-// Runs the real .githooks/pre-commit in a throwaway repo that shares this checkout's
-// eslint.config.mjs and node_modules.
 const root = path.resolve(import.meta.dirname, "../..");
 const hook = path.join(root, ".githooks/pre-commit");
 let dir;
@@ -67,15 +65,22 @@ describe("pre-commit hook", { timeout: 60_000 }, () => {
     expect(commit().status).toBe(0);
   });
 
-  it("checks but never auto-stages a partially staged file", () => {
+  it("skips a partially staged file with a note, committing only its staged part", () => {
     write("old.ts", "let b = 1;\nexport default b;\n");
     git("add", "old.ts");
-    write("old.ts", "let b = 1;\nexport default b;\n// unstaged\n");
+    write("old.ts", "let b = 1;\nexport default b;\nexport const later = 2;\n");
     const r = commit();
-    expect(r.status).not.toBe(0);
-    expect(r.out).toContain("unstaged changes");
-    expect(git("diff", "--cached")).not.toContain("unstaged");
-    expect(read("old.ts")).toContain("let b = 1;");
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("old.ts");
+    expect(committed("old.ts")).not.toContain("later");
+    expect(read("old.ts")).toContain("later");
+  });
+
+  it("lets through comments listed in eslint-suppressions.json", () => {
+    write("eslint-suppressions.json", JSON.stringify({ "kept.ts": { "local/no-comments": { count: 1 } } }));
+    write("kept.ts", "// kept\nexport const k = 1;\n");
+    git("add", "eslint-suppressions.json", "kept.ts");
+    expect(commit().status).toBe(0);
   });
 
   it("commits a partially staged file whose staged part is clean", () => {
@@ -104,12 +109,14 @@ describe("pre-commit hook", { timeout: 60_000 }, () => {
     expect(read("target.ts")).toContain("let t = 1;");
   });
 
-  it("lints a staged regular file whose working copy is now a symlink", () => {
-    write("bad.ts", "export const y: any = 1;\n");
+  it("skips with a note a staged regular file whose working copy is now a symlink", () => {
+    write("bad.ts", "let y = 1;\nexport default y;\n");
     git("add", "bad.ts");
     rmSync(path.join(dir, "bad.ts"));
     symlinkSync("old.ts", path.join(dir, "bad.ts"));
-    expect(commit().status).not.toBe(0);
+    const r = commit();
+    expect(r.out).toContain("skipped bad.ts");
+    expect(read("old.ts")).toBe("export const a = 1;\n");
   });
 
   it("lints a symlink replaced by a regular file", () => {

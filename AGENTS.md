@@ -30,7 +30,7 @@ npm run test:deploy    # Worker bundle + migration folder: when touching workers
 npm run build          # static pages into out/
 ```
 
-Commits run `.githooks/pre-commit`: `eslint --fix` on staged JS/TS files, blocking on any error or warning left (`npm ci` turns it on).
+Commits run `.githooks/pre-commit`: `eslint --fix` on fully staged JS/TS files, blocking on any error or warning left; partly staged files are skipped and left to CI (`npm ci` turns it on).
 
 UI or user-visible changes also need proof of the changed interaction:
 `node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile]`. It builds, starts
