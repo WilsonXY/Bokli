@@ -206,5 +206,10 @@ it("logs why the Access signing keys could not be read",async()=>{
     fetchMock.get(env.ACCESS_ISSUER).intercept({method:"GET",path:"/cdn-cgi/access/certs"}).reply(200,"not-json");
     expect((await worker.fetch(await request(),env as never)).status).toBe(503);
     expect(logged).toHaveBeenCalledWith(expect.objectContaining({name:"SyntaxError"}));
+    for(const [body,message] of [[JSON.stringify({keys:[]}),"Access signing keys list is missing, empty or over 20 keys"],[JSON.stringify({keys:[key.jwk,key.jwk]}),"Access signing keys have a missing or duplicate kid"]] as const){
+      fetchMock.get(env.ACCESS_ISSUER).intercept({method:"GET",path:"/cdn-cgi/access/certs"}).reply(200,body);
+      expect((await worker.fetch(await request(),env as never)).status).toBe(503);
+      expect(logged).toHaveBeenCalledWith(expect.objectContaining({message}));
+    }
   } finally { logged.mockRestore(); }
 });
