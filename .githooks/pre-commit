@@ -19,7 +19,7 @@ if [ ! -x "$eslint" ]; then
 fi
 
 fix=(--fix)
-case "$GIT_INDEX_FILE" in */next-index-*.lock)
+case "${GIT_INDEX_FILE##*/}" in next-index-*.lock)
   fix=()
   echo "ℹ️  pre-commit: committing named paths, so ESLint only checks; use git add then git commit to auto-fix."
 esac

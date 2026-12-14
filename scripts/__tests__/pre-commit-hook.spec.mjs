@@ -104,6 +104,16 @@ describe("pre-commit hook", { timeout: 60_000 }, () => {
     expect(git("status", "--porcelain")).toBe("");
   });
 
+  it("still fixes with commit -a in a worktree whose name contains next-index-", () => {
+    git("worktree", "add", "-q", "next-index-wt");
+    const wt = path.join(dir, "next-index-wt");
+    symlinkSync(path.join(root, "node_modules"), path.join(wt, "node_modules"));
+    writeFileSync(path.join(wt, "old.ts"), "let b = 1;\nexport default b;\n");
+    const r = spawnSync("git", ["commit", "-qam", "wt"], { cwd: wt, encoding: "utf8" });
+    expect(r.status).toBe(0);
+    expect(readFileSync(path.join(wt, "old.ts"), "utf8")).toContain("const b = 1;");
+  });
+
   it("only checks, never fixes, when committing named paths", () => {
     write("old.ts", "let b = 1;\nexport default b;\n");
     const r = spawnSync("git", ["commit", "-qm", "named", "old.ts"], { cwd: dir, encoding: "utf8" });
