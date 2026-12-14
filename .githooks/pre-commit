@@ -18,8 +18,14 @@ if [ ! -x "$eslint" ]; then
   exit 1
 fi
 
+fix=(--fix)
+case "$GIT_INDEX_FILE" in *next-index-*)
+  fix=()
+  echo "ℹ️  pre-commit: committing named paths, so ESLint only checks; use git add then git commit to auto-fix."
+esac
+
 status=0
-"$eslint" --fix --no-warn-ignored --max-warnings=0 -- "${fully_staged[@]}" || status=1
-git add -- "${fully_staged[@]}" || exit 1
+"$eslint" "${fix[@]}" --no-warn-ignored --max-warnings=0 -- "${fully_staged[@]}" || status=1
+[ ${#fix[@]} -eq 0 ] || git add -- "${fully_staged[@]}" || exit 1
 [ $status -eq 0 ] || echo "❌ pre-commit: ESLint problems remain (see above). Fix them and commit again."
 exit $status

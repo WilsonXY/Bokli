@@ -83,12 +83,22 @@ describe("pre-commit hook", { timeout: 60_000 }, () => {
     expect(commit().status).toBe(0);
   });
 
-  it("commits a partially staged file whose staged part is clean", () => {
-    write("old.ts", "export const a = 2;\n");
-    git("add", "old.ts");
-    write("old.ts", "export const a = 2;\n// unstaged\n");
-    expect(commit().status).toBe(0);
-    expect(committed("old.ts")).not.toContain("unstaged");
+  it("blocks when an allowed comment is removed but eslint-suppressions.json is not pruned", () => {
+    write("eslint-suppressions.json", JSON.stringify({ "kept.ts": { "local/no-comments": { count: 2 } } }));
+    write("kept.ts", "// one\n// two\nexport const k = 1;\n");
+    git("add", ".");
+    git("commit", "-qm", "kept", "--no-verify");
+    write("kept.ts", "// one\nexport const k = 1;\n");
+    git("add", "kept.ts");
+    expect(commit().status).not.toBe(0);
+  });
+
+  it("only checks, never fixes, when committing named paths", () => {
+    write("old.ts", "let b = 1;\nexport default b;\n");
+    const r = spawnSync("git", ["commit", "-qm", "named", "old.ts"], { cwd: dir, encoding: "utf8" });
+    expect(r.status).not.toBe(0);
+    expect(read("old.ts")).toContain("let b = 1;");
+    expect(git("status", "--porcelain")).toBe(" M old.ts\n");
   });
 
   it("treats filenames literally: no glob expansion, no option parsing", () => {
