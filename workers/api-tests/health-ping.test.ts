@@ -14,9 +14,13 @@ it("pings the health check after the database answers",async()=>{
   fetchMock.get(ping).intercept({method:"GET",path:"/check-id"}).reply(200,"OK");
   await run({HEALTHCHECK_URL:`${ping}/check-id`});
 });
-it("reports a failure when the database does not answer",async()=>{
+it("reports and logs a failure when the database does not answer",async()=>{
   fetchMock.get(ping).intercept({method:"GET",path:"/check-id/fail"}).reply(200,"OK");
-  await run({HEALTHCHECK_URL:`${ping}/check-id`,BOKLI_DB:{prepare:()=>{throw new Error("down");}}});
+  const logged=vi.spyOn(console,"error").mockImplementation(()=>{});
+  try {
+    await run({HEALTHCHECK_URL:`${ping}/check-id`,BOKLI_DB:{prepare:()=>{throw new Error("down");}}});
+    expect(logged).toHaveBeenCalledWith(expect.objectContaining({message:"down"}));
+  } finally { logged.mockRestore(); }
 });
 it("does nothing without a configured health check (staging, tests)",async()=>{
   // The Worker swallows ping errors, so a stray fetch would not fail on its own.

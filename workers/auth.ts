@@ -65,17 +65,17 @@ export async function verifyAccess(request: Request, env: WorkerEnv): Promise<Re
     let response: Response;
     try {
       response = await fetch(`${env.ACCESS_ISSUER}/cdn-cgi/access/certs`,{redirect:"manual",signal:AbortSignal.timeout(5000)});
-      if (!response.ok) throw new Error();
-    } catch { throw new ApiError(503,"identityUnavailable"); }
+      if (!response.ok) throw new Error(`Access signing keys answered ${response.status}`);
+    } catch (error) { console.error(error); throw new ApiError(503,"identityUnavailable"); }
     let keys: (JsonWebKey & {kid?:string})[];
     try {
       const body = await response.text();
-      if (body.length > 65536) throw new Error();
+      if (body.length > 65536) throw new Error("Access signing keys response is over 64 KiB");
       const jwks = JSON.parse(body);
-      if (!Array.isArray(jwks.keys) || jwks.keys.length === 0 || jwks.keys.length > 20) throw new Error();
+      if (!Array.isArray(jwks.keys) || jwks.keys.length === 0 || jwks.keys.length > 20) throw new Error("Access signing keys list is missing, empty or over 20 keys");
       keys = jwks.keys;
-      if (keys.some(k=>!k || typeof k !== "object" || typeof k.kid !== "string") || new Set(keys.map(k=>k.kid)).size !== keys.length) throw new Error();
-    } catch { throw new ApiError(503,"identityUnavailable"); }
+      if (keys.some(k=>!k || typeof k !== "object" || typeof k.kid !== "string") || new Set(keys.map(k=>k.kid)).size !== keys.length) throw new Error("Access signing keys have a missing or duplicate kid");
+    } catch (error) { console.error(error); throw new ApiError(503,"identityUnavailable"); }
     const key = keys.find(k=>k.kid===header.kid);
     if (!key || key.kty !== "RSA" || (key.alg !== undefined && key.alg !== "RS256") || (key.use !== undefined && key.use !== "sig") ||
       key.d !== undefined || !key.n || decode(key.n).length < 256 || (key.key_ops !== undefined && !key.key_ops.includes("verify"))) throw new Error();

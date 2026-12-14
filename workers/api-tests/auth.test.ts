@@ -196,3 +196,20 @@ it("rejects Unicode case-fold aliases of an approved Admin email",async()=>{
     if(status===200) expect(await response.json()).toEqual({id:3,role:"Admin"});
   }
 });
+it("logs why the Access signing keys could not be read",async()=>{
+  const logged=vi.spyOn(console,"error").mockImplementation(()=>{});
+  const request=async()=>new Request("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key)}});
+  try {
+    jwks([key],502);
+    expect((await worker.fetch(await request(),env as never)).status).toBe(503);
+    expect(logged).toHaveBeenCalledWith(expect.objectContaining({message:"Access signing keys answered 502"}));
+    fetchMock.get(env.ACCESS_ISSUER).intercept({method:"GET",path:"/cdn-cgi/access/certs"}).reply(200,"not-json");
+    expect((await worker.fetch(await request(),env as never)).status).toBe(503);
+    expect(logged).toHaveBeenCalledWith(expect.objectContaining({name:"SyntaxError"}));
+    for(const [body,message] of [[JSON.stringify({keys:[]}),"Access signing keys list is missing, empty or over 20 keys"],[JSON.stringify({keys:[key.jwk,key.jwk]}),"Access signing keys have a missing or duplicate kid"]] as const){
+      fetchMock.get(env.ACCESS_ISSUER).intercept({method:"GET",path:"/cdn-cgi/access/certs"}).reply(200,body);
+      expect((await worker.fetch(await request(),env as never)).status).toBe(503);
+      expect(logged).toHaveBeenCalledWith(expect.objectContaining({message}));
+    }
+  } finally { logged.mockRestore(); }
+});
