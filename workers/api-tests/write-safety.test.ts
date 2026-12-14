@@ -1,5 +1,5 @@
 import { env,fetchMock } from "cloudflare:test";
-import { beforeEach,afterEach,expect,it } from "vitest";
+import { beforeEach,afterEach,expect,it,vi } from "vitest";
 import { writeFixture,daily,expense,records,instrument } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;
 beforeEach(async()=>{f=await writeFixture();});
@@ -123,4 +123,15 @@ it("rejects cross-origin, missing CSRF, bad content type, service writes and uns
     expect((await f.send("sheets","POST",daily,"security",f.mom,env.BOKLI_DB,extra)).status).toBeGreaterThanOrEqual(400);
   for(const method of ["PUT","PATCH"] ) expect((await f.send("sheets",method,daily,"security")).status).toBe(405);
   expect(await records()).toEqual(before);
+});
+it("logs the cause of a 503 for Workers Logs, and not an ordinary 4xx",async()=>{
+  const logged=vi.spyOn(console,"error").mockImplementation(()=>{});
+  try {
+    const lost=instrument(env.BOKLI_DB,undefined,()=>{throw new Error("test transport lost after commit");});
+    expect((await f.send("expenses","POST",expense,"logged",f.mom,lost.binding)).status).toBe(503);
+    expect(logged).toHaveBeenCalledWith(expect.objectContaining({message:"test transport lost after commit"}));
+    logged.mockClear();
+    expect((await f.send("expenses","POST",{...expense,amountSen:1},"logged")).status).toBe(400);
+    expect(logged).not.toHaveBeenCalled();
+  } finally { logged.mockRestore(); }
 });

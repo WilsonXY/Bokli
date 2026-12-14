@@ -14,7 +14,7 @@ const worker = {
   async scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     if (!env.HEALTHCHECK_URL) return;
     let ok = false;
-    try { await env.BOKLI_DB.prepare("SELECT 1").first(); ok = true; } catch {}
+    try { await env.BOKLI_DB.prepare("SELECT 1").first(); ok = true; } catch (error) { console.error(error); }
     ctx.waitUntil(fetch(ok ? env.HEALTHCHECK_URL : `${env.HEALTHCHECK_URL}/fail`, { signal: AbortSignal.timeout(10_000) }).then(() => undefined, () => undefined));
   },
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
@@ -60,9 +60,11 @@ const worker = {
       // The supported adapter preserves D1's integer-overflow error as the query cause.
       const cause = error instanceof DrizzleQueryError ? error.cause : error;
       const integerOverflow = cause instanceof Error && /^D1_ERROR: integer overflow(?:: SQLITE_ERROR)?$/.test(cause.message);
-      if (error instanceof WriteError) return json({error:error.error,code:error.code},error.status);
-      if (error instanceof MoneyRangeError || integerOverflow) return json({code:"moneyRange" satisfies ApiErrorCode},422);
-      return json({code:error instanceof ApiError ? error.code : request.method === "GET" ? "readUnavailable" satisfies ApiErrorCode : "outcomeUnknown" satisfies ApiErrorCode},error instanceof ApiError ? error.status : 503);
+      const response = error instanceof WriteError ? json({error:error.error,code:error.code},error.status)
+        : error instanceof MoneyRangeError || integerOverflow ? json({code:"moneyRange" satisfies ApiErrorCode},422)
+        : json({code:error instanceof ApiError ? error.code : request.method === "GET" ? "readUnavailable" satisfies ApiErrorCode : "outcomeUnknown" satisfies ApiErrorCode},error instanceof ApiError ? error.status : 503);
+      if (response.status >= 500) console.error(cause ?? error);
+      return response;
     }
   },
 };
