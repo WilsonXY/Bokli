@@ -54,7 +54,43 @@ async function save(page) {
   await page.getByText("Daily Sheet saved successfully").filter({ visible: true }).first().waitFor();
 }
 
-export default async function flow({ page, shot }) {
+async function refusedDeleteTakesOtherDevicesFigures({ page, shot, openAs }) {
+  await page.locator("#cash-input").fill("100");
+  await page.getByRole("button", { name: "Add Cost Line" }).click();
+  await costs(page).locator('input[inputmode="decimal"]').fill("80");
+  const refreshed = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === "/api/cloud-v1/sheets");
+  await save(page);
+  await (await refreshed).finished();
+  const row = costRows(page).first();
+  for (let i = 0; i < 10; i++) {
+    if ((await row.getAttribute("aria-expanded")) !== "false") throw new Error("the refresh after a save opened the Cost Line");
+    await page.waitForTimeout(100);
+  }
+  await row.click();
+  await costs(page).locator('[aria-expanded="true"]').waitFor();
+
+  const other = await openAs("katte");
+  await setLanguage(other, "en");
+  await other.goto("/");
+  await expectValue(other.locator("#cash-input"), "100");
+  await other.locator("#cash-input").fill("250");
+  await save(other);
+
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByText("This day's record was changed elsewhere").waitFor();
+  await dialog.getByText(/RM\s?250\.00/).waitFor();
+  await shot("delete-refused");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expectValue(page.locator("#cash-input"), "250");
+  if (!(await page.getByRole("button", { name: "Save Sheet" }).isDisabled())) throw new Error("Save Sheet enabled with nothing typed");
+  await shot("delete-refused-cancelled");
+  await page.getByTitle("Prev Day").click();
+  await page.waitForURL(/\?date=/);
+}
+
+export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
   await page.goto("/");
   const firstRead = sheetDatesRead(page);
@@ -148,4 +184,5 @@ export default async function flow({ page, shot }) {
   await expectValue(page.locator("#cash-input"), "");
   if (await page.getByRole("button", { name: "Delete Daily Sheet" }).count()) throw new Error("sheet still there");
   await shot("deleted");
+  await refusedDeleteTakesOtherDevicesFigures({ page, shot, openAs });
 };

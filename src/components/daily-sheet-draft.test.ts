@@ -81,6 +81,31 @@ describe("new page data", () => {
     expect(draft).toMatchObject({ cashInput: "120.0", baseline: saved });
   });
 
+  it("after a save, a refresh shows another device's figures: nothing typed is left to keep", () => {
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: snapshot("120.00", "20.00", [line(500, "ice", 1)]) },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ ...fresh, baseline: fresh });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("after a save, a refresh keeps formatting retyped during the flight", () => {
+    const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "edited", field: "cash", value: "120.00" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ cashInput: "120.00", baseline: fresh });
+  });
+
   it("keeps the in-flight window open when the same day reloads mid-save", () => {
     const saved = snapshot("100.00", "20.00", [line(500, "ice", 1)]);
     const draft = run(
