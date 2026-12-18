@@ -43,6 +43,7 @@ async function expectSavedDot(page, today, saved) {
   const dots = await today.locator("[data-saved-dot]").count();
   if (heard !== (saved ? "Saved" : "") || dots !== (saved ? 1 : 0)) throw new Error(`today: dots ${dots}, heard "${heard}", want saved=${saved}`);
 }
+const sheetRead = (page) => page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheets") && r.request().method() === "GET");
 const sheetDatesRead = (page) => page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheet-dates?month="));
 async function expectRead(response, date, saved) {
   const { dates } = await (await response).json();
@@ -54,7 +55,7 @@ async function save(page) {
   await page.getByText("Daily Sheet saved successfully").filter({ visible: true }).first().waitFor();
 }
 
-export default async function flow({ page, shot }) {
+export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
   await page.goto("/");
   const firstRead = sheetDatesRead(page);
@@ -69,8 +70,13 @@ export default async function flow({ page, shot }) {
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.locator('input[inputmode="decimal"]').nth(2).fill("80");
   await shot("draft");
+  const afterFirstSave = sheetRead(page);
   await save(page);
+  await afterFirstSave;
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
+  if ((await costRows(page).first().getAttribute("aria-expanded")) !== "false") {
+    throw new Error("single cost line reopened after save");
+  }
   await shot("added");
   today = await openCalendar(page);
   await expectSavedDot(page, today, true);
@@ -122,9 +128,46 @@ export default async function flow({ page, shot }) {
   await costRows(page).first().click();
   await expectRows(page, "RM90.00 RM12.50");
   await shot("merged-on-open");
+  const afterMergeSave = sheetRead(page);
   await save(page);
+  await afterMergeSave;
   await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
-  await page.reload();
+  await costRows(page).first().click();
+  await costRows(page).first().click();
+  const other = await openAs("katte");
+  await setLanguage(other, "en");
+  await other.goto("/");
+  await expectValue(other.locator("#cash-input"), "500");
+  await other.locator("#cash-input").fill("650");
+  await save(other);
+  await expectStored(other, "cash 65000, tng 12050, costs other:1250:ice,restock:9000:");
+
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  const deleteDialog = page.getByRole("dialog", { name: "Delete this Daily Sheet?" });
+  const afterConflict = sheetRead(page);
+  await deleteDialog.getByRole("button", { name: "Delete" }).click();
+  await afterConflict;
+  await deleteDialog
+    .getByText("This day's record was changed elsewhere, so nothing was deleted. Please review it again.")
+    .waitFor();
+  await deleteDialog.getByText(/RM\s?770\.50/).waitFor();
+  await shot("delete-conflict");
+  await deleteDialog.getByRole("button", { name: "Cancel" }).click();
+  await deleteDialog.waitFor({ state: "hidden" });
+  await expectValue(page.locator("#cash-input"), "650");
+  await page.getByText("Saved", { exact: true }).filter({ visible: true }).first().waitFor();
+  if (await page.getByText("Unsaved changes").filter({ visible: true }).count()) {
+    throw new Error("unexpected Unsaved changes badge after delete conflict cancel");
+  }
+  if (!(await page.getByRole("button", { name: "Save Sheet" }).isDisabled())) {
+    throw new Error("Save Sheet re-enabled after delete conflict cancel");
+  }
+  await page.getByRole("link", { name: "Overview" }).first().click();
+  await page.waitForURL("**/dashboard**");
+  if (await page.getByText("Discard unsaved changes?").count()) {
+    throw new Error("unexpected Discard unsaved changes modal when leaving after delete conflict cancel");
+  }
+  await page.goto("/");
   await expectRows(page, "RM90.00 RM12.50");
 
   // This page load knows the month (today has its dot) before the delete...
