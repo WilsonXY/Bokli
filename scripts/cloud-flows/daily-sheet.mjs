@@ -100,7 +100,10 @@ async function newFiguresCloseCostLineDelete({ page, other }) {
   let release;
   const held = new Promise((r) => { release = r; });
   const sheetReads = (url) => url.pathname === "/api/cloud-v1/sheets";
-  await page.route(sheetReads, async (route) => { await held; await route.continue(); });
+  await page.route(sheetReads, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
   await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
   const deleteSheet = page.getByRole("dialog", { name: "Delete this Daily Sheet?" });
   await deleteSheet.getByRole("button", { name: "Delete" }).click();
