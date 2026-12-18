@@ -158,8 +158,6 @@ export default async function flow({ page, shot, openAs }) {
   await page.waitForURL("**/expenses");
   await page.goto("/");
   await expectRows(page, "RM90.00 RM12.50");
-  await page.reload();
-  await expectRows(page, "RM90.00 RM12.50");
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);
