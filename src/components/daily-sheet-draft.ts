@@ -115,16 +115,21 @@ export function consolidateCostLines(lines: CostLineItem[]): CostLineItem[] {
   for (const group of groups) groupAt.set(positiveIdx[group.indexes[0]], group);
 
   const result: CostLineItem[] = [];
+  let merged = false;
   lines.forEach((line, i) => {
     if (line.amountSen <= 0) {
       result.push(line);
       return;
     }
     const group = groupAt.get(i);
-    if (!group) return;
+    if (!group) {
+      merged = true;
+      return;
+    }
+    if (group.members.length > 1) merged = true;
     result.push(group.members.length === 1 ? line : toMergedCostLine(group));
   });
-  return result;
+  return merged ? result : lines;
 }
 
 function normalizeLoadedCostLine(line: CostLineItem): CostLineItem {
@@ -420,6 +425,18 @@ export function isDraftModified(draft: DraftFigures & { baseline: DraftFigures }
 
 export function loadKeepsDraft(draft: DailySheetDraft, date: string): boolean {
   return date === draft.date && (draft.touched || isDraftModified(draft));
+}
+
+export function nextExpandedIndexOnLoad(
+  prev: number | null,
+  costLines: CostLineItem[],
+  dateChanged: boolean
+): number | null {
+  if (!dateChanged) {
+    return prev !== null && prev < costLines.length ? prev : null;
+  }
+  const zeroIdx = costLines.findIndex((l) => l.amountSen === 0);
+  return zeroIdx !== -1 ? zeroIdx : (costLines.length === 1 ? 0 : null);
 }
 
 export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySheetDraft {

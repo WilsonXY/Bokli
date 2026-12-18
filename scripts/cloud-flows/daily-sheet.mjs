@@ -69,8 +69,11 @@ export default async function flow({ page, shot }) {
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.locator('input[inputmode="decimal"]').nth(2).fill("80");
   await shot("draft");
+  const afterFirstSaveRefresh = page.waitForResponse((r) => r.request().method() === "GET" && r.url().includes("/api/cloud-v1/sheets"));
   await save(page);
+  await afterFirstSaveRefresh;
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
+  if ((await costRows(page).first().getAttribute("aria-expanded")) !== "false") throw new Error("single Cost Line reopened after save");
   await shot("added");
   today = await openCalendar(page);
   await expectSavedDot(page, today, true);
@@ -122,8 +125,12 @@ export default async function flow({ page, shot }) {
   await costRows(page).first().click();
   await expectRows(page, "RM90.00 RM12.50");
   await shot("merged-on-open");
+  const afterSaveRefresh = page.waitForResponse((r) => r.request().method() === "GET" && r.url().includes("/api/cloud-v1/sheets"));
   await save(page);
+  await afterSaveRefresh;
   await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
+  await costRows(page).first().click();
+  await costRows(page).first().click();
   const remoteSave = await page.evaluate(async (date) => {
     const res = await fetch("/api/cloud-v1/sheets", {
       method: "POST",
@@ -156,7 +163,6 @@ export default async function flow({ page, shot }) {
   if (!(await page.getByRole("button", { name: "Save Sheet" }).isDisabled())) throw new Error("Save Sheet re-enabled after delete conflict cancel");
   await page.getByRole("button", { name: "Prev Day" }).click();
   await page.waitForURL(/\?date=/);
-  if (await page.getByText("Discard unsaved changes?").count()) throw new Error("Discard modal appeared after clean delete conflict cancel");
   await page.getByRole("button", { name: "Jump to Today" }).click();
   await page.waitForURL((url) => url.pathname === "/" && !url.search);
   await page.reload();

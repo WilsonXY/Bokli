@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftReducer, isDraftModified, newDraft, type CostLineItem, type DailySheetDraft, type DraftEvent } from "./daily-sheet-draft";
+import { draftReducer, isDraftModified, newDraft, nextExpandedIndexOnLoad, toggleCostLineExpansion, type CostLineItem, type DailySheetDraft, type DraftEvent } from "./daily-sheet-draft";
 
 const day = "2026-05-15";
 const line = (amountSen: number, note?: string, id?: number): CostLineItem =>
@@ -174,5 +174,24 @@ describe("delete and revert", () => {
       { type: "loaded", date: day, snapshot: fresh },
     );
     expect(draft).toMatchObject({ cashInput: "130.00", baseline: fresh });
+  });
+});
+
+describe("cost line expansion on reload and toggle", () => {
+  it("keeps a single Cost Line collapsed on a same-date refresh, clamps removed rows, and expands on date change", () => {
+    const oneLine = [line(500, "ice", 1)];
+    expect(nextExpandedIndexOnLoad(null, oneLine, false)).toBeNull();
+    expect(nextExpandedIndexOnLoad(0, oneLine, false)).toBe(0);
+    expect(nextExpandedIndexOnLoad(1, oneLine, false)).toBeNull();
+    expect(nextExpandedIndexOnLoad(null, oneLine, true)).toBe(0);
+    expect(nextExpandedIndexOnLoad(null, [line(500, "ice", 1), line(0, "gas")], true)).toBe(1);
+    expect(nextExpandedIndexOnLoad(null, [line(500, "ice", 1), line(300, "gas", 2)], true)).toBeNull();
+  });
+
+  it("returns the same lines reference when toggling a Cost Line merges nothing", () => {
+    const lines = [line(500, "ice", 1), line(300, "gas", 2)];
+    const opened = toggleCostLineExpansion(lines, 0, null);
+    expect(opened.expandedIndex).toBe(0);
+    expect(opened.lines).toBe(lines);
   });
 });

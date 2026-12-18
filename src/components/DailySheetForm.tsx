@@ -28,6 +28,7 @@ import {
   loadKeepsDraft,
   mergeCostLines,
   newDraft,
+  nextExpandedIndexOnLoad,
   senToDecimalStr,
   toggleCostLineExpansion,
   type CostLineItem,
@@ -357,10 +358,10 @@ export function DailySheetForm({
       tngInput: initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen),
       costLines: mergeCostLines(initialCostLines),
     };
+    const dateChanged = date !== draftRef.current.date;
     dateRef.current = date;
     if (!loadKeepsDraft(draftRef.current, date)) {
-      const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
-      setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
+      setExpandedIndex((prev) => nextExpandedIndexOnLoad(prev, snapshot.costLines, dateChanged));
       setShowDiscardDraftModal(false);
       setErrorMessage(null);
     }
@@ -468,7 +469,9 @@ export function DailySheetForm({
       noteErrorIndex,
       costAmountErrorIndex,
     });
-    dispatch({ type: "edited", field: "costLines", lines: result.lines });
+    if (result.lines !== costLines) {
+      dispatch({ type: "edited", field: "costLines", lines: result.lines });
+    }
     setExpandedIndex(result.expandedIndex);
     setNoteErrorIndex(result.noteErrorIndex);
     setCostAmountErrorIndex(result.costAmountErrorIndex);
