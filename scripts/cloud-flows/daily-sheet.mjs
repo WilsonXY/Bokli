@@ -124,7 +124,43 @@ export default async function flow({ page, shot }) {
   await shot("merged-on-open");
   await save(page);
   await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
+  const remoteSave = await page.evaluate(async (date) => {
+    const res = await fetch("/api/cloud-v1/sheets", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Bokli-Api-Generation": "cloud-v1",
+        "Idempotency-Key": "remote-sheet-change",
+      },
+      body: JSON.stringify({
+        date,
+        cashSen: 65000,
+        tngSen: 12050,
+        costLines: [
+          { category: "restock", amountSen: 9000 },
+          { category: "other", amountSen: 1250, note: "ice" },
+        ],
+      }),
+    });
+    return res.status;
+  }, todayDate);
+  if (remoteSave !== 201) throw new Error(`remote save returned ${remoteSave}`);
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByText("This day's record was changed elsewhere, so nothing was deleted. Please review it again.").waitFor();
+  await page.getByRole("dialog").getByText(/RM\s?770\.50/).waitFor();
+  await shot("delete-conflict");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expectValue(page.locator("#cash-input"), "650");
+  await page.getByText("Saved", { exact: true }).filter({ visible: true }).first().waitFor();
+  if (!(await page.getByRole("button", { name: "Save Sheet" }).isDisabled())) throw new Error("Save Sheet re-enabled after delete conflict cancel");
+  await page.getByRole("button", { name: "Prev Day" }).click();
+  await page.waitForURL(/\?date=/);
+  if (await page.getByText("Discard unsaved changes?").count()) throw new Error("Discard modal appeared after clean delete conflict cancel");
+  await page.getByRole("button", { name: "Jump to Today" }).click();
+  await page.waitForURL((url) => url.pathname === "/" && !url.search);
   await page.reload();
+  await expectValue(page.locator("#cash-input"), "650");
   await expectRows(page, "RM90.00 RM12.50");
 
   // This page load knows the month (today has its dot) before the delete...

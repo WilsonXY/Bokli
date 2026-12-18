@@ -68,6 +68,36 @@ describe("a save in flight", () => {
 });
 
 describe("new page data", () => {
+  it("after a clean save, a refresh replaces the draft with newer figures", () => {
+    const saved = snapshot("100", "20.00", [line(500, "ice", 1)]);
+    const changedElsewhere = snapshot("250", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "100" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: saved },
+      { type: "loaded", date: day, snapshot: changedElsewhere },
+    );
+    expect(draft).toMatchObject({ ...changedElsewhere, baseline: changedElsewhere, touched: false });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("after a save with a mid-flight edit matching the saved value, a refresh still keeps her draft", () => {
+    const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
+    const changedElsewhere = snapshot("250.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "edited", field: "cash", value: "120.00" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: changedElsewhere },
+    );
+    expect(draft).toMatchObject({ cashInput: "120.00", baseline: changedElsewhere, touched: true });
+    expect(isDraftModified(draft)).toBe(true);
+  });
+
   it("after a save, a refresh keeps her retyped formatting", () => {
     const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
     const draft = run(
