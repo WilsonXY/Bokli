@@ -361,6 +361,7 @@ export function DailySheetForm({
     if (!loadKeepsDraft(draftRef.current, date)) {
       const figuresChanged = isDraftModified({ ...draftRef.current, baseline: snapshot });
       if (figuresChanged) {
+        setPendingDeleteIndex(null);
         const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
         setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
       }

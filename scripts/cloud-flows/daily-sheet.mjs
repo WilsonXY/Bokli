@@ -85,7 +85,7 @@ export default async function flow({ page, shot, openAs }) {
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.locator('input[inputmode="decimal"]').nth(2).fill("80");
   await shot("draft");
-  const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/cloud-v1/sheets"));
+  const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/cloud-v1/sheets") && r.request().method() === "GET");
   await save(page);
   await (await refreshed).finished();
   await page.waitForTimeout(500);
@@ -158,6 +158,26 @@ export default async function flow({ page, shot, openAs }) {
   await expectValue(page.locator("#cash-input"), "250");
   await costRows(page).first().click();
   await refusedDeleteShowsOtherDevice(page, other, "300", shot);
+
+  let releaseRefresh;
+  const held = new Promise((resolve) => { releaseRefresh = resolve; });
+  await page.route("**/api/cloud-v1/sheets", async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  await page.locator("#cash-input").fill("310");
+  await save(page);
+  await other.goto("/");
+  await expectValue(other.locator("#cash-input"), "310");
+  await costs(other).getByRole("button", { name: /^Delete.*Restock/ }).click();
+  await other.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await save(other);
+  await costs(page).getByRole("button", { name: /^Delete.*Restock/ }).click();
+  await page.getByRole("dialog").waitFor();
+  releaseRefresh();
+  await expectRows(page, "RM12.50");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.unroute("**/api/cloud-v1/sheets");
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);
