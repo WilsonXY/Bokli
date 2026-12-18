@@ -379,7 +379,7 @@ export interface DailySheetDraft extends DraftFigures {
   baseline: DraftFigures;
   touchedDuringSave: ReadonlySet<DraftField> | null;
   /**
-   * Edited at all since `date` loaded or was reverted. A refresh then only
+   * Edited at all since `date` loaded, was saved or was reverted. A refresh then only
    * updates the baseline: "unsaved" alone misses an edit that lands back on the
    * baseline (retyping "12.50" over "12.5").
    */
@@ -389,7 +389,7 @@ export interface DailySheetDraft extends DraftFigures {
 export type DraftEvent =
   | { type: "edited"; field: "cash" | "tng"; value: string }
   | { type: "edited"; field: "costLines"; lines: CostLineItem[] | ((lines: CostLineItem[]) => CostLineItem[]) }
-  /** The save gate merged the rows: not an edit by the Operator. */
+  /** The save gate, or opening a row, merged the rows: not an edit by the Operator. */
   | { type: "tidied"; costLines: CostLineItem[] }
   | { type: "saveStarted" }
   | { type: "saveEnded" }
@@ -448,6 +448,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
         tngInput: touched.has("tng") ? draft.tngInput : snapshot.tngInput,
         costLines: rebaseCostLinesAfterSave(draft.costLines, snapshot.costLines, touched.has("costLines")),
         touchedDuringSave: null,
+        touched: touched.size > 0,
       };
     }
     case "deleted":

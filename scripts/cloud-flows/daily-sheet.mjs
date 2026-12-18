@@ -54,7 +54,45 @@ async function save(page) {
   await page.getByText("Daily Sheet saved successfully").filter({ visible: true }).first().waitFor();
 }
 
-export default async function flow({ page, shot }) {
+async function expectRowsStayClosed(page) {
+  for (let i = 0; i < 10; i++) {
+    if (await costs(page).locator('[aria-expanded="true"]').count()) throw new Error("a cost row opened by itself after the save");
+    await page.waitForTimeout(100);
+  }
+}
+const savedTng = 120.5;
+async function refusedDeleteShowsNewFigures({ page, other, shot, cash, newCash, name, afterSave }) {
+  await page.locator("#cash-input").fill(cash);
+  const reread = page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheets") && r.request().method() === "GET");
+  await save(page);
+  await reread;
+  await expectRowsStayClosed(page);
+  await afterSave?.();
+  await other.goto("/");
+  await expectValue(other.locator("#cash-input"), cash);
+  await other.locator("#cash-input").fill(newCash);
+  await save(other);
+
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByRole("alert").waitFor();
+  await dialog.getByText((Number(newCash) + savedTng).toFixed(2)).waitFor();
+  await shot(`${name}-refused`);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await shot(`${name}-cancelled`);
+  await expectValue(page.locator("#cash-input"), newCash);
+  if (await page.getByRole("button", { name: "Save Sheet" }).isEnabled()) throw new Error("Save Sheet enabled with nothing typed");
+  const today = page.url();
+  await page.getByRole("button", { name: "Prev Day" }).click();
+  await page.waitForURL(/\?date=/);
+  if (await page.getByText("Discard unsaved changes?").count()) throw new Error("asked to discard with nothing typed");
+  await page.goto(today);
+  await expectValue(page.locator("#cash-input"), newCash);
+}
+
+export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
   await page.goto("/");
   const firstRead = sheetDatesRead(page);
@@ -69,7 +107,10 @@ export default async function flow({ page, shot }) {
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.locator('input[inputmode="decimal"]').nth(2).fill("80");
   await shot("draft");
+  const reread = page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheets") && r.request().method() === "GET");
   await save(page);
+  await reread;
+  await expectRowsStayClosed(page);
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await shot("added");
   today = await openCalendar(page);
@@ -126,6 +167,14 @@ export default async function flow({ page, shot }) {
   await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
   await page.reload();
   await expectRows(page, "RM90.00 RM12.50");
+
+  const other = await openAs("mom");
+  await setLanguage(other, "en");
+  await refusedDeleteShowsNewFigures({ page, other, shot, cash: "100", newCash: "250", name: "conflict" });
+  await refusedDeleteShowsNewFigures({
+    page, other, shot, cash: "110", newCash: "260", name: "conflict-row-opened",
+    afterSave: () => costRows(page).first().click(),
+  });
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);
