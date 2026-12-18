@@ -94,6 +94,32 @@ async function refusedDeleteShowsOtherDevicesSave({ page, openAs, shot }) {
   await page.getByRole("button", { name: "Prev Day" }).click();
   await page.getByRole("button", { name: "Jump to Today" }).click();
   await expectValue(page.locator("#cash-input"), "250");
+  return other;
+}
+async function refreshClosesCostLineDeleteDialog({ page, other }) {
+  await other.locator("#cash-input").fill("260");
+  await save(other);
+  await expectStored(page, "cash 26000, tng 12050, costs other:1250:ice,restock:9000:");
+
+  let releaseRefresh;
+  const released = new Promise((resolve) => { releaseRefresh = resolve; });
+  const isSheetRead = (url) => url.pathname === "/api/cloud-v1/sheets";
+  await page.route(isSheetRead, async (route) => {
+    if (route.request().method() === "GET") await released;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByText("changed elsewhere, so nothing was deleted").waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await costs(page).getByRole("button", { name: /^Delete Other/ }).click();
+  const costLineDialog = page.getByRole("dialog", { name: "Delete this Cost Line?" });
+  await costLineDialog.waitFor();
+  releaseRefresh();
+  await expectValue(page.locator("#cash-input"), "260");
+  await costLineDialog.waitFor({ state: "hidden" });
+  await page.unroute(isSheetRead);
 }
 
 export default async function flow({ page, shot, openAs }) {
@@ -172,7 +198,8 @@ export default async function flow({ page, shot, openAs }) {
   await page.reload();
   await expectRows(page, "RM90.00 RM12.50");
 
-  await refusedDeleteShowsOtherDevicesSave({ page, openAs, shot });
+  const other = await refusedDeleteShowsOtherDevicesSave({ page, openAs, shot });
+  await refreshClosesCostLineDeleteDialog({ page, other });
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);
