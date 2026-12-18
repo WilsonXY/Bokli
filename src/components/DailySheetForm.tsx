@@ -363,6 +363,7 @@ export function DailySheetForm({
       if (!figuresUnchanged) {
         const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
         setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
+        setPendingDeleteIndex(null);
       }
       setShowDiscardDraftModal(false);
       setErrorMessage(null);

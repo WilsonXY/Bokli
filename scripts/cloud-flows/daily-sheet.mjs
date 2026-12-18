@@ -81,6 +81,24 @@ async function conflictAfterSave(page, openAs, shot) {
   await page.waitForURL(/\?date=/);
   await page.goBack();
   await expectValue(page.locator("#cash-input"), "250");
+
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const holdRefresh = async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  };
+  await page.route(/\/api\/cloud-v1\/sheets(\?|$)/, holdRefresh);
+  await page.locator("#cash-input").fill("260");
+  await save(page);
+  await other.locator("#cash-input").fill("270");
+  await save(other);
+  await costs(page).getByRole("button", { name: /^Delete / }).first().click();
+  await dialog.waitFor();
+  release();
+  await expectValue(page.locator("#cash-input"), "270");
+  await dialog.waitFor({ state: "detached" });
+  await page.unroute(/\/api\/cloud-v1\/sheets(\?|$)/, holdRefresh);
 }
 
 export default async function flow({ page, shot, openAs }) {
