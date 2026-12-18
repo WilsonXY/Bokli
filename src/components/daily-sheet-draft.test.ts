@@ -68,6 +68,35 @@ describe("a save in flight", () => {
 });
 
 describe("new page data", () => {
+  it("after a save with no edits since, a refresh replaces the draft with the new figures", () => {
+    const saved = snapshot("100", "", []);
+    const remote = snapshot("250", "", []);
+    const draft = run(
+      { type: "edited", field: "cash", value: "100" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: remote },
+    );
+    expect(draft).toMatchObject({ ...remote, baseline: remote, touched: false });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("after a save with a mid-flight edit, a refresh keeps the draft and only moves the baseline", () => {
+    const saved = snapshot("100", "", []);
+    const remote = snapshot("250", "", []);
+    const draft = run(
+      { type: "edited", field: "cash", value: "100" },
+      { type: "saveStarted" },
+      { type: "edited", field: "cash", value: "100" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: remote },
+    );
+    expect(draft).toMatchObject({ cashInput: "100", baseline: remote, touched: true });
+    expect(isDraftModified(draft)).toBe(true);
+  });
+
   it("after a save, a refresh keeps her retyped formatting", () => {
     const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
     const draft = run(
