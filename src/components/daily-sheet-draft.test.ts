@@ -94,6 +94,30 @@ describe("new page data", () => {
 
   const fresh = snapshot("130.00", "20.00", [line(500, "ice", 1)]);
 
+  it("replaces a draft she has not touched since it was saved", () => {
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: snapshot("120.00", "20.00", [line(500, "ice", 1)]) },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ ...fresh, baseline: fresh });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("keeps what she retyped during the save, even when it equals the saved value", () => {
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saved", date: day, snapshot: snapshot("120", "20.00", [line(500, "ice", 1)]) },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ cashInput: "120", baseline: fresh });
+  });
+
   it("replaces an untouched draft", () => {
     expect(run({ type: "loaded", date: day, snapshot: fresh })).toMatchObject({ ...fresh, baseline: fresh });
   });

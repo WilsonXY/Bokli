@@ -359,8 +359,11 @@ export function DailySheetForm({
     };
     dateRef.current = date;
     if (!loadKeepsDraft(draftRef.current, date)) {
-      const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
-      setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
+      const figuresUnchanged = date === draftRef.current.date && !isDraftModified({ ...draftRef.current, baseline: snapshot });
+      if (!figuresUnchanged) {
+        const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
+        setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
+      }
       setShowDiscardDraftModal(false);
       setErrorMessage(null);
     }
@@ -468,7 +471,7 @@ export function DailySheetForm({
       noteErrorIndex,
       costAmountErrorIndex,
     });
-    dispatch({ type: "edited", field: "costLines", lines: result.lines });
+    dispatch({ type: "tidied", costLines: result.lines });
     setExpandedIndex(result.expandedIndex);
     setNoteErrorIndex(result.noteErrorIndex);
     setCostAmountErrorIndex(result.costAmountErrorIndex);
