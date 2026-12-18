@@ -360,8 +360,9 @@ export function DailySheetForm({
     dateRef.current = date;
     const current = draftRef.current;
     if (!loadKeepsDraft(current, date)) {
-      const figuresChanged = date !== current.date || isDraftModified({ ...current, baseline: snapshot });
+      const figuresChanged = isDraftModified({ ...current, baseline: snapshot });
       if (figuresChanged) {
+        setPendingDeleteIndex(null);
         const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
         setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
       }

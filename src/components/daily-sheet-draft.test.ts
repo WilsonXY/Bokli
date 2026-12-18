@@ -68,6 +68,8 @@ describe("a save in flight", () => {
 });
 
 describe("new page data", () => {
+  const fresh = snapshot("130.00", "20.00", [line(500, "ice", 1)]);
+
   it("after a save, a refresh keeps her retyped formatting", () => {
     const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
     const draft = run(
@@ -116,8 +118,6 @@ describe("new page data", () => {
     );
     expect(draft).toMatchObject({ tngInput: "30", baseline: saved });
   });
-
-  const fresh = snapshot("130.00", "20.00", [line(500, "ice", 1)]);
 
   it("replaces an untouched draft", () => {
     expect(run({ type: "loaded", date: day, snapshot: fresh })).toMatchObject({ ...fresh, baseline: fresh });

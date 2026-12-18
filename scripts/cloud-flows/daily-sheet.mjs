@@ -88,6 +88,26 @@ async function refusedDeleteTakesOtherDevicesFigures({ page, shot, openAs }) {
   await shot("delete-refused-cancelled");
   await page.getByTitle("Prev Day").click();
   await page.waitForURL(/\?date=/);
+  await page.goto("/");
+
+  let releaseRefresh;
+  const held = new Promise((resolve) => (releaseRefresh = resolve));
+  const sheetReads = (url) => url.pathname === "/api/cloud-v1/sheets";
+  await expectValue(page.locator("#cash-input"), "250");
+  await page.route(sheetReads, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  await page.locator("#cash-input").fill("300");
+  await save(page);
+  await costs(page).getByRole("button", { name: /^Delete Restock/ }).click();
+  await dialog.getByText("Delete this Cost Line?").waitFor();
+  await other.locator("#cash-input").fill("350");
+  await save(other);
+  releaseRefresh();
+  await expectValue(page.locator("#cash-input"), "350");
+  await dialog.waitFor({ state: "detached" });
+  await page.unroute(sheetReads);
 }
 
 export default async function flow({ page, shot, openAs }) {
