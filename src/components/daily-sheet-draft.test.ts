@@ -81,6 +81,34 @@ describe("new page data", () => {
     expect(draft).toMatchObject({ cashInput: "120.0", baseline: saved });
   });
 
+  it("after a save she did not type over, a refresh shows figures changed on another device", () => {
+    const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
+    const elsewhere = snapshot("250.00", "20.00", [line(500, "ice", 2)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: saved },
+      { type: "loaded", date: day, snapshot: elsewhere },
+    );
+    expect(draft).toMatchObject({ ...elsewhere, baseline: elsewhere });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("after a save, a refresh keeps what she retyped during the flight", () => {
+    const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "edited", field: "cash", value: "120.0" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: saved },
+    );
+    expect(draft).toMatchObject({ cashInput: "120.0", baseline: saved });
+  });
+
   it("keeps the in-flight window open when the same day reloads mid-save", () => {
     const saved = snapshot("100.00", "20.00", [line(500, "ice", 1)]);
     const draft = run(
