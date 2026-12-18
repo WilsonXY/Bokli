@@ -54,7 +54,49 @@ async function save(page) {
   await page.getByText("Daily Sheet saved successfully").filter({ visible: true }).first().waitFor();
 }
 
-export default async function flow({ page, shot }) {
+const sheetRead = (page) => page.waitForResponse((r) => r.request().method() === "GET" && r.url().includes("/api/cloud-v1/sheets"));
+async function expectOpenRowStays(page, want) {
+  for (let i = 0; i < 10; i++) {
+    const open = await costRows(page).evaluateAll((rows) => rows.findIndex((r) => r.getAttribute("aria-expanded") === "true"));
+    if (open !== want) throw new Error(`open Cost Line ${open}, want ${want}`);
+    await page.waitForTimeout(100);
+  }
+}
+async function refusedDeleteShowsOtherDevicesSave({ page, openAs, shot }) {
+  await page.locator("#cash-input").fill("100");
+  const refreshed = sheetRead(page);
+  await save(page);
+  await refreshed;
+  await costRows(page).nth(1).click();
+  await expectOpenRowStays(page, 1);
+  await shot("conflict-1-saved-100");
+
+  const other = await openAs("katte");
+  await setLanguage(other, "en");
+  await other.goto("/");
+  await expectValue(other.locator("#cash-input"), "100");
+  await other.locator("#cash-input").fill("250");
+  await save(other);
+  await expectStored(page, "cash 25000, tng 12050, costs other:1250:ice,restock:9000:");
+
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByText("changed elsewhere, so nothing was deleted").waitFor();
+  await dialog.getByText(/RM\s?370\.50/).waitFor();
+  await shot("conflict-2-refused");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await shot("conflict-3-after-cancel");
+  await expectValue(page.locator("#cash-input"), "250");
+  if (await page.getByText(/^Unsaved/).filter({ visible: true }).count()) throw new Error("marked unsaved after the refused delete");
+  if (await page.getByRole("button", { name: "Save Sheet" }).isEnabled()) throw new Error("Save Sheet enabled with nothing to save");
+  await page.getByRole("button", { name: "Prev Day" }).click();
+  await page.getByRole("button", { name: "Jump to Today" }).click();
+  await expectValue(page.locator("#cash-input"), "250");
+}
+
+export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
   await page.goto("/");
   const firstRead = sheetDatesRead(page);
@@ -69,7 +111,10 @@ export default async function flow({ page, shot }) {
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.locator('input[inputmode="decimal"]').nth(2).fill("80");
   await shot("draft");
+  const refreshed = sheetRead(page);
   await save(page);
+  await refreshed;
+  await expectOpenRowStays(page, -1);
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await shot("added");
   today = await openCalendar(page);
@@ -126,6 +171,8 @@ export default async function flow({ page, shot }) {
   await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
   await page.reload();
   await expectRows(page, "RM90.00 RM12.50");
+
+  await refusedDeleteShowsOtherDevicesSave({ page, openAs, shot });
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);
