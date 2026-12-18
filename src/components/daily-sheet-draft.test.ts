@@ -92,6 +92,30 @@ describe("new page data", () => {
     expect(draft).toMatchObject({ tngInput: "30", baseline: saved });
   });
 
+  it("after a save, shows figures changed on another device when she typed nothing since", () => {
+    const changed = snapshot("250.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: snapshot("120.00", "20.00", [line(500, "ice", 1)]) },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: changed },
+    );
+    expect(draft).toMatchObject({ ...changed, baseline: changed });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("keeps a value retyped mid-save even when it equals the saved one", () => {
+    const draft = run(
+      { type: "saveStarted" },
+      { type: "edited", field: "cash", value: "100.0" },
+      { type: "saved", date: day, snapshot: loaded.baseline },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ cashInput: "100.0", baseline: fresh });
+  });
+
   const fresh = snapshot("130.00", "20.00", [line(500, "ice", 1)]);
 
   it("replaces an untouched draft", () => {
