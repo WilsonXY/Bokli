@@ -81,6 +81,32 @@ describe("new page data", () => {
     expect(draft).toMatchObject({ cashInput: "120.0", baseline: saved });
   });
 
+  it("after a save she has not typed over, shows what another device saved since", () => {
+    const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
+    const elsewhere = snapshot("250.00", "20.00", [line(500, "ice", 2)]);
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: elsewhere },
+    );
+    expect(draft).toMatchObject({ ...elsewhere, baseline: elsewhere });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("after a save, keeps what she retyped during it even when it equals the saved figure", () => {
+    const saved = snapshot("120.00", "20.00", [line(500, "ice", 1)]);
+    const draft = run(
+      { type: "saveStarted" },
+      { type: "edited", field: "tng", value: "20.00" },
+      { type: "saved", date: day, snapshot: saved },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: snapshot("120.00", "30.00", []) },
+    );
+    expect(draft.tngInput).toBe("20.00");
+  });
+
   it("keeps the in-flight window open when the same day reloads mid-save", () => {
     const saved = snapshot("100.00", "20.00", [line(500, "ice", 1)]);
     const draft = run(
