@@ -57,6 +57,10 @@ async function showsElsewhereFiguresAfterRefusedDelete({ page, shot, openAs }) {
   await page.locator("#cash-input").fill("100");
   await save(page);
   await expectStored(page, "cash 10000, tng 12050, costs other:1250:ice,restock:9000:");
+  await costRows(page).first().click();
+  await costs(page).locator('[aria-expanded="true"]').waitFor();
+  await costRows(page).first().click();
+  await costs(page).locator('[aria-expanded="true"]').waitFor({ state: "detached" });
   await other.reload();
   await expectValue(other.locator("#cash-input"), "100");
   await other.locator("#cash-input").fill("250");
@@ -73,10 +77,29 @@ async function showsElsewhereFiguresAfterRefusedDelete({ page, shot, openAs }) {
   await page.getByText("Unsaved", { exact: false }).filter({ visible: true }).first().waitFor({ state: "hidden" });
   if (await page.getByRole("button", { name: "Save Sheet" }).isEnabled()) throw new Error("Save Sheet enabled with nothing typed");
   await shot("delete-refused-cancelled");
+
+  await other.locator("#cash-input").fill("300");
+  await save(other);
+  let releaseRefresh;
+  const held = new Promise((resolve) => { releaseRefresh = resolve; });
+  await page.route(/\/api\/cloud-v1\/sheets(\?|$)/, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByText("This day's record was changed elsewhere").waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: /^Delete Restock/ }).click();
+  await dialog.waitFor();
+  releaseRefresh();
+  await expectValue(page.locator("#cash-input"), "300");
+  await dialog.waitFor({ state: "detached" });
+  await page.unrouteAll({ behavior: "wait" });
   await page.getByRole("link", { name: "Expenses" }).filter({ visible: true }).first().click();
   await page.waitForURL(/\/expenses/);
   await page.goto("/");
-  await expectValue(page.locator("#cash-input"), "250");
+  await expectValue(page.locator("#cash-input"), "300");
 }
 async function save(page) {
   await page.getByRole("button", { name: "Save Sheet" }).click();

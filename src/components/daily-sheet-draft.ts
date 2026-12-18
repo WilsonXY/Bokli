@@ -389,7 +389,7 @@ export interface DailySheetDraft extends DraftFigures {
 export type DraftEvent =
   | { type: "edited"; field: "cash" | "tng"; value: string }
   | { type: "edited"; field: "costLines"; lines: CostLineItem[] | ((lines: CostLineItem[]) => CostLineItem[]) }
-  /** The save gate merged the rows: not an edit by the Operator. */
+  /** Saving, or opening or closing a row, merged the rows: not an edit by the Operator. */
   | { type: "tidied"; costLines: CostLineItem[] }
   | { type: "saveStarted" }
   | { type: "saveEnded" }
