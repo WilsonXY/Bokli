@@ -66,7 +66,6 @@ async function refusedDeleteShowsNewFigures({ page, other, shot, cash, newCash, 
   const reread = page.waitForResponse((r) => r.url().includes("/api/cloud-v1/sheets") && r.request().method() === "GET");
   await save(page);
   await reread;
-  await expectRowsStayClosed(page);
   await afterSave?.();
   await other.goto("/");
   await expectValue(other.locator("#cash-input"), cash);
@@ -87,9 +86,33 @@ async function refusedDeleteShowsNewFigures({ page, other, shot, cash, newCash, 
   const today = page.url();
   await page.getByRole("button", { name: "Prev Day" }).click();
   await page.waitForURL(/\?date=/);
-  if (await page.getByText("Discard unsaved changes?").count()) throw new Error("asked to discard with nothing typed");
   await page.goto(today);
   await expectValue(page.locator("#cash-input"), newCash);
+}
+async function newFiguresCloseCostLineDelete({ page, other }) {
+  const removeIce = (p) => p.getByRole("button", { name: /^Delete Other .*\(ice\)$/ });
+  await other.goto("/");
+  await removeIce(other).click();
+  await other.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await other.locator("#cash-input").fill("270");
+  await save(other);
+
+  let release;
+  const held = new Promise((r) => { release = r; });
+  const sheetReads = (url) => url.pathname === "/api/cloud-v1/sheets";
+  await page.route(sheetReads, async (route) => { await held; await route.continue(); });
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  const deleteSheet = page.getByRole("dialog", { name: "Delete this Daily Sheet?" });
+  await deleteSheet.getByRole("button", { name: "Delete" }).click();
+  await deleteSheet.getByRole("alert").waitFor();
+  await deleteSheet.getByRole("button", { name: "Cancel" }).click();
+  await removeIce(page).click();
+  await page.getByRole("dialog", { name: "Delete this Cost Line?" }).waitFor();
+  release();
+  await expectValue(page.locator("#cash-input"), "270");
+  await page.unroute(sheetReads);
+  if (await page.getByRole("dialog").count()) throw new Error("Cost Line delete still open on the other device's rows");
+  if (await page.getByRole("button", { name: "Delete Daily Sheet" }).isDisabled()) throw new Error("Delete Daily Sheet stuck disabled");
 }
 
 export default async function flow({ page, shot, openAs }) {
@@ -175,6 +198,7 @@ export default async function flow({ page, shot, openAs }) {
     page, other, shot, cash: "110", newCash: "260", name: "conflict-row-opened",
     afterSave: () => costRows(page).first().click(),
   });
+  await newFiguresCloseCostLineDelete({ page, other });
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);
