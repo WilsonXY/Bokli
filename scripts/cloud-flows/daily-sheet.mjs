@@ -57,7 +57,9 @@ async function save(page) {
 const sheetRead = (page) => page.waitForResponse((r) => /\/api\/cloud-v1\/sheets(\?|$)/.test(r.url()) && r.request().method() === "GET");
 async function changedElsewhere(page, openAs, shot) {
   const cash = page.locator("#cash-input");
+  const unsaved = page.getByText(/^Unsaved( changes)?$/).filter({ visible: true });
   await cash.fill("100");
+  await unsaved.first().waitFor();
   const refreshed = sheetRead(page);
   await save(page);
   await refreshed;
@@ -78,7 +80,7 @@ async function changedElsewhere(page, openAs, shot) {
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await shot("after-conflict-cancel");
   await expectValue(cash, "250");
-  if (await page.getByText("Unsaved changes").filter({ visible: true }).count()) throw new Error("unsaved after a conflict, nothing typed");
+  if (await unsaved.count()) throw new Error("unsaved after a conflict, nothing typed");
   if (await page.getByRole("button", { name: "Save Sheet" }).isEnabled()) throw new Error("Save enabled after a conflict, nothing typed");
   await page.locator('[data-period-control="prev"]').click();
   await page.waitForURL(/date=/);
@@ -103,8 +105,8 @@ export default async function flow({ page, shot, openAs }) {
   await shot("draft");
   const firstRefresh = sheetRead(page);
   await save(page);
-  await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await firstRefresh;
+  await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await page.waitForTimeout(300);
   if ((await costRows(page).first().getAttribute("aria-expanded")) !== "false") throw new Error("the refresh after a save opened the Cost Line");
   await shot("added");
