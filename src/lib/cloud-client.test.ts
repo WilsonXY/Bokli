@@ -30,6 +30,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -245,7 +246,6 @@ it.each([
   expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
   expect(timeout).toHaveBeenLastCalledWith(READ_DEADLINE_MS);
   expect(pending()).toMatchObject([{ key: sent[0].key }]);
-  timeout.mockRestore();
 });
 
 it("keeps the key when the resend after a not-saved answer loses its reply too", async () => {
