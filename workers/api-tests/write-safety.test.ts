@@ -19,6 +19,14 @@ it("gives every save of a day a strictly later timestamp",async()=>{
   expect(stamps.slice(1)).toEqual([...new Set(stamps.slice(1))].sort());
   expect(new Set(stamps).size).toBe(4);
 });
+it("refuses a save that still shows a day deleted and entered again within the same second",async()=>{
+  const first=(await (await f.send("sheets","POST",daily,"first")).json() as any).sheet;
+  expect((await f.send(`sheets?${new URLSearchParams({date:daily.date,id:String(first.id),updatedAt:first.updatedAt})}`,"DELETE",undefined,"delete")).status).toBe(200);
+  expect((await f.send("sheets","POST",{...daily,cashSen:5000},"again")).status).toBe(201);
+  const stale=await f.send("sheets","POST",{...daily,updatedAt:first.updatedAt,cashSen:100},"stale");
+  expect([stale.status,(await stale.json() as any).code]).toEqual([409,"sheetChanged"]);
+  expect(await env.BOKLI_DB.prepare("SELECT cash_sen FROM daily_sheets").first("cash_sen")).toBe(5000);
+});
 it("normalizes receipt payloads and rejects changed-body reuse without writes",async()=>{
   const original=await f.send("expenses","POST",{...expense,note:"  rent  "},"normalized");
   expect(original.status).toBe(201);
