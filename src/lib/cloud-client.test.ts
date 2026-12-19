@@ -182,20 +182,21 @@ it("never lets an older unconfirmed save answer for a later save of the same rec
   const { save } = await page();
   replies.push(lost, lost);
   await save("sheet.save", sheet(100));
-  replies.push(() => Response.json({ saved: false }), () => Response.json({ sheet: { id: 1 } }, { status: 201 }));
+  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   await save("sheet.save", sheet(150));
   replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   expect((await save("sheet.save", sheet(100))).saved).toBe(true);
-  expect(sent[4]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" });
-  expect(sent[4].key).not.toBe(sent[0].key);
+  expect(sent[3]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" });
+  expect(sent[3].key).not.toBe(sent[0].key);
 });
 
 it("sends nothing while it can't tell whether the save being corrected went through", async () => {
-  const { save } = await page();
+  const { saveSheet } = await page();
   replies.push(lost, lost);
-  await save("sheet.save", sheet(100));
+  const { unconfirmed } = await saveSheet(sheet(100), null);
+  expect(unconfirmed).toEqual(sheet(100));
   replies.push(lost);
-  expect(await save("sheet.save", sheet(150))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect(await saveSheet(sheet(150), unconfirmed)).toMatchObject({ reply: { saved: false, error: { code: "outcomeUnknown" } }, updatedAt: null, unconfirmed });
   expect(sent[2]).toMatchObject(status(sent[0].key));
   expect(sent).toHaveLength(3);
   expect(pending()).toMatchObject([{ key: sent[0].key }]);

@@ -48,7 +48,6 @@ const LEGACY_EXPENSE_KEY = "bokli.pendingExpenseAdds";
 const PENDING_SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 let unstored: PendingSave[] = [];
 const settled = new Set<string>();
-const askedByThisPage = new Map<string, string>();
 
 function parse(text: string | null | undefined): unknown[] {
   try {
@@ -104,11 +103,6 @@ function record(operation: CloudOperation, input: string): string | null {
   return null;
 }
 
-function showsSameSheet(a: string, b: string): boolean {
-  const [x, y] = [a, b].map((input) => JSON.parse(input) as SaveInput<"sheet.save">);
-  return x.date === y.date && x.updatedAt === y.updatedAt;
-}
-
 function settle(key: string) {
   settled.add(key);
   store(load());
@@ -139,12 +133,11 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
   try {
     const actor = String((await cloudIdentity()).id);
     const [method, page] = routes[operation];
-    const asked = JSON.stringify(input);
+    const body = JSON.stringify(input);
     const now = Date.now();
     const entries = load(now);
-    const prior = entries.find((e) => e.operation === operation && (askedByThisPage.get(e.key) ?? e.input) === asked);
+    const prior = entries.find((e) => e.operation === operation && e.input === body);
     const key = prior?.key ?? newKey();
-    let body = prior?.input ?? asked;
     if (prior) {
       const status = await lookup(operation, key, actor);
       if (!status) return outcomeUnknown;
@@ -162,19 +155,9 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
         return { saved: true, result: status.result as Saves[O]["result"] };
       }
     } else {
-      const corrected = operation === "sheet.save" && entries.find((e) => {
-        const before = e.operation === operation && askedByThisPage.get(e.key);
-        return before && showsSameSheet(before, asked);
-      });
-      if (corrected) {
-        const status = await lookup(operation, corrected.key, actor);
-        if (!status) return outcomeUnknown;
-        if (status.saved) body = JSON.stringify({ ...(input as SaveInput<"sheet.save">), updatedAt: (status.result as Saves["sheet.save"]["result"]).sheet.updatedAt });
-      }
-      askedByThisPage.set(key, asked);
       const replaced = record(operation, body);
       store([
-        ...load(now).filter((e) => replaced === null || record(e.operation, e.input) !== replaced),
+        ...entries.filter((e) => replaced === null || record(e.operation, e.input) !== replaced),
         { operation, input: body, key, createdAt: now },
       ]);
     }
@@ -195,6 +178,32 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
     const { message, code } = err as { message?: string; code?: string };
     return { saved: false, error: { error: message, code } };
   }
+}
+
+export type SheetSave = SaveInput<"sheet.save">;
+
+async function versionAfter(unconfirmed: SheetSave): Promise<string | null | undefined> {
+  const entry = load().find((e) => e.operation === "sheet.save" && e.input === JSON.stringify(unconfirmed));
+  if (!entry) return unconfirmed.updatedAt;
+  const actor = await cloudIdentity().then((i) => String(i.id), () => null);
+  const status = actor && (await lookup("sheet.save", entry.key, actor));
+  if (!status) return undefined;
+  return status.saved ? (status.result as Saves["sheet.save"]["result"]).sheet.updatedAt : unconfirmed.updatedAt;
+}
+
+export async function saveSheet(
+  input: SheetSave,
+  unconfirmed: SheetSave | null,
+): Promise<{ reply: SaveOutcome<"sheet.save">; updatedAt: string | null; unconfirmed: SheetSave | null }> {
+  let { updatedAt } = input;
+  if (unconfirmed && JSON.stringify(unconfirmed) !== JSON.stringify(input)) {
+    const version = await versionAfter(unconfirmed);
+    if (version === undefined) return { reply: outcomeUnknown, updatedAt, unconfirmed };
+    updatedAt = version;
+  }
+  const sent = { ...input, updatedAt };
+  const reply = await save("sheet.save", sent);
+  return { reply, updatedAt, unconfirmed: !reply.saved && reply.error.code === "outcomeUnknown" ? sent : null };
 }
 
 export async function checkUnconfirmed<O extends CloudOperation>(

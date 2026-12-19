@@ -7,8 +7,8 @@ Two devices can have the same record open. The last write used to win, so a Dail
 - Adding an Operating Expense only adds, and a Month Close recalculates from the latest figures, so neither names a version.
 - Saving again after a refusal is refused too (Katte, 2026-12-19). The screen still shows the typed figures, so she cannot see what she would replace. She reloads, sees the other device's figures, and enters hers again if they are right.
 - The version belongs to the figures on screen, not to the latest data fetched. A background refresh that keeps her typing ([ADR-0010](0010-operator-typing-wins.md)) moves the baseline but not the draft's `updatedAt` (`src/components/daily-sheet-draft.ts`), so it cannot make an outdated save work.
-- Her own save is not another device. When a save's reply was lost and she then corrects the figures, the client first asks whether that save went through and, if so, names its version. It does this only for saves sent by the same page load: another tab never showed them.
-- A Daily Sheet save without `updatedAt` gets `sheetChanged`, not a validation error. It comes from a page loaded before this rule, and that message tells her to reload, which fixes it.
+- Her own save is not another device. When a save's reply was lost and she then corrects the figures, the client first asks whether that save went through and names the version it left. The draft holds that unconfirmed save, so it is forgotten as soon as other figures are on screen, and another tab cannot use it.
+- A Daily Sheet save without `updatedAt` gets `sheetChanged`, not a validation error. It comes from a page loaded before this rule, and that message tells her to reload, which fixes it. An Operating Expense delete from such a page gets the general error instead, because the old page has no text that fits.
 - Both refusals raise the database guard `BOKLI_SHEET_CHANGED`; the Worker reports it as `expenseChanged` for an Operating Expense. The guard trigger knows only its registered codes, and a new one would need a migration of the production database.
 
 ## Considered Options

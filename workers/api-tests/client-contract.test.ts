@@ -2,6 +2,7 @@ import { env, fetchMock } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../index";
 import { jwks } from "./jwt-fixtures";
+import { draftReducer, newDraft } from "@/components/daily-sheet-draft";
 import { close, daily, expense, records, shown, writeFixture } from "./write-fixtures";
 
 // The screens' real save client against the real Worker. The stub adds only what
@@ -216,46 +217,90 @@ describe("two devices with the same record open", () => {
 });
 
 describe("after a save whose reply was lost", () => {
-  it("lets her correct the figures without blaming another device, also when the correction's reply is lost", async () => {
-    const fx = await writeFixture();
-    let lossy = true;
-    const page = await openPage(fx, fx.mom, { lose: (r) => {
-      if (r.method === "POST") lossy = true;
-      return lossy && saveOrStatus(r);
-    } });
-    expect(await page.save("sheet.save", { ...daily, updatedAt: null })).toMatchObject(changed("outcomeUnknown"));
-    lossy = false;
-    const corrected = { ...daily, cashSen: 2000, updatedAt: null };
-    expect(await page.save("sheet.save", corrected)).toMatchObject(changed("outcomeUnknown"));
-    lossy = false;
-    expect(await page.save("sheet.save", corrected)).toMatchObject({ saved: true });
-    expect(await shownDay(page)).toMatchObject({ cashSen: 2000 });
+  type Net = "ok" | "reply lost" | "correction never sent" | "correction reply lost";
+  async function screen(fx: Fixture, storage = new Map<string, string>()) {
+    let net: Net = "ok";
+    let cut = false;
+    const page = await openPage(fx, fx.mom, {
+      storage,
+      offline: () => cut,
+      lose: (r) => {
+        cut = net === "correction never sent" && r.url.includes("operations/status");
+        if (r.method === "POST" && net === "correction reply lost") net = "reply lost";
+        return net === "reply lost" && saveOrStatus(r);
+      },
+    });
+    const open = async () => {
+      const updatedAt = (await shownDay(page))?.updatedAt ?? null;
+      return newDraft(daily.date, { updatedAt, cashInput: "", tngInput: "", costLines: [] });
+    };
+    let draft = await open();
+    return {
+      page,
+      reopen: async () => { draft = await open(); },
+      press: async (figures: Partial<typeof daily>, during: Net = "ok") => {
+        page.switchTo();
+        [net, cut] = [during, false];
+        const { reply, ...sent } = await page.saveSheet({ ...daily, ...figures, updatedAt: draft.updatedAt }, draft.unconfirmed);
+        [net, cut] = ["ok", false];
+        draft = draftReducer(draft, { type: "sent", date: daily.date, ...sent });
+        return reply;
+      },
+    };
+  }
+
+  it.each<Net>(["reply lost", "correction never sent", "correction reply lost"])("lets her correct the figures twice without blaming another device (%s)", async (second) => {
+    const { page, press } = await screen(await writeFixture());
+    expect(await press({ cashSen: 100 }, "reply lost")).toMatchObject(changed("outcomeUnknown"));
+    expect(await press({ cashSen: 150 }, second)).toMatchObject(changed("outcomeUnknown"));
+    expect(await press({ cashSen: 200 })).toMatchObject({ saved: true });
+    expect(await shownDay(page)).toMatchObject({ cashSen: 200 });
   });
 
-  it("still refuses the corrected figures when another device changed the day in between", async () => {
-    const fx = await writeFixture();
-    let lossy = true;
-    const a = await openPage(fx, fx.mom, { lose: (r) => lossy && saveOrStatus(r) });
-    await a.save("sheet.save", { ...daily, updatedAt: null });
-    lossy = false;
-    const b = await openPage(fx, fx.mom);
-    await saved(b.save("sheet.save", { ...daily, cashSen: 25000, updatedAt: (await shownDay(b))!.updatedAt }));
+  it("stores a correction once when it is pressed again after its own reply was lost", async () => {
+    const { press } = await screen(await writeFixture());
+    await press({ cashSen: 100 }, "reply lost");
+    const loseOnlyTheCorrection = await press({ cashSen: 150 }, "correction reply lost");
+    expect(loseOnlyTheCorrection).toMatchObject(changed("outcomeUnknown"));
+    const before = await records();
+    expect(before.daily_sheets).toMatchObject([{ cash_sen: "150" }]);
+    expect(await press({ cashSen: 150 })).toMatchObject({ saved: true });
+    expect(await records()).toEqual(before);
+  });
 
-    a.switchTo();
-    expect(await a.save("sheet.save", { ...daily, cashSen: 2000, updatedAt: null })).toMatchObject(changed("sheetChanged"));
-    expect(await shownDay(a)).toMatchObject({ cashSen: 25000 });
+  it("lets her correct the figures again after the first correction was refused", async () => {
+    const { press } = await screen(await writeFixture());
+    await press({ cashSen: 100 }, "reply lost");
+    const tooBig = { cashSen: Number.MAX_SAFE_INTEGER, tngSen: 1, costLines: [{ category: "gas", amountSen: 1, note: null }] };
+    expect(await press(tooBig)).toMatchObject(changed("moneyRange"));
+    expect(await press({ cashSen: 200 })).toMatchObject({ saved: true });
+  });
+
+  it("still refuses the correction when another device changed the day in between", async () => {
+    const fx = await writeFixture();
+    const { page, press } = await screen(fx);
+    await press({ cashSen: 100 }, "reply lost");
+    await saved((await openPage(fx, fx.mom)).save("sheet.save", { ...daily, ...(await shown()), cashSen: 25000 }));
+    expect(await press({ cashSen: 200 })).toMatchObject(changed("sheetChanged"));
+    expect(await shownDay(page)).toMatchObject({ cashSen: 25000 });
+  });
+
+  it("forgets that save once the day is opened again, here after another device deleted it", async () => {
+    const fx = await writeFixture();
+    const { page, press, reopen } = await screen(fx);
+    await press({ cashSen: 100 }, "reply lost");
+    const { id, updatedAt } = (await shownDay(page))!;
+    await saved((await openPage(fx, fx.mom)).save("sheet.delete", { date: daily.date, id, updatedAt }));
+    page.switchTo();
+    await reopen();
+    expect(await press({ cashSen: 200 })).toMatchObject({ saved: true });
   });
 
   it("refuses another tab of the same browser that never showed that save", async () => {
     const fx = await writeFixture();
     const storage = new Map<string, string>();
-    const otherTab = await openPage(fx, fx.mom, { storage });
-    expect(await shownDay(otherTab)).toBeNull();
-    const lost = await openPage(fx, fx.mom, { storage, lose: saveOrStatus });
-    await lost.save("sheet.save", { ...daily, updatedAt: null });
-
-    otherTab.switchTo();
-    expect(await otherTab.save("sheet.save", { ...daily, cashSen: 2000, updatedAt: null })).toMatchObject(changed("sheetChanged"));
-    expect(await shownDay(otherTab)).toMatchObject({ cashSen: daily.cashSen });
+    const otherTab = await screen(fx, storage);
+    await (await screen(fx, storage)).press({ cashSen: 100 }, "reply lost");
+    expect(await otherTab.press({ cashSen: 200 })).toMatchObject(changed("sheetChanged"));
   });
 });

@@ -1,3 +1,4 @@
+import type { SheetSave } from "@/lib/cloud-client";
 import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
 import {
   CostLineAmountOverflowError,
@@ -378,6 +379,7 @@ export interface DraftFigures {
 export interface DailySheetDraft extends DraftFigures {
   date: string;
   baseline: DraftFigures;
+  unconfirmed: SheetSave | null;
   touchedDuringSave: ReadonlySet<DraftField> | null;
   /**
    * Edited at all since `date` loaded, was saved or was reverted. A refresh then only
@@ -394,13 +396,14 @@ export type DraftEvent =
   | { type: "tidied"; costLines: CostLineItem[] }
   | { type: "saveStarted" }
   | { type: "saveEnded" }
+  | { type: "sent"; date: string; updatedAt: string | null; unconfirmed: SheetSave | null }
   | { type: "saved"; date: string; snapshot: DraftFigures }
   | { type: "deleted"; date: string }
   | { type: "loaded"; date: string; snapshot: DraftFigures }
   | { type: "reverted" };
 
 export function newDraft(date: string, snapshot: DraftFigures): DailySheetDraft {
-  return { date, ...snapshot, baseline: snapshot, touchedDuringSave: null, touched: false };
+  return { date, ...snapshot, baseline: snapshot, unconfirmed: null, touchedDuringSave: null, touched: false };
 }
 
 export function isDraftModified(draft: DraftFigures & { baseline: DraftFigures }): boolean {
@@ -438,6 +441,8 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
       return { ...draft, touchedDuringSave: new Set() };
     case "saveEnded":
       return { ...draft, touchedDuringSave: null };
+    case "sent":
+      return event.date === draft.date ? { ...draft, updatedAt: event.updatedAt, unconfirmed: event.unconfirmed } : draft;
     case "saved": {
       if (event.date !== draft.date) return { ...draft, touchedDuringSave: null };
       const touched = draft.touchedDuringSave ?? new Set<DraftField>();
@@ -462,6 +467,6 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
     case "reverted":
       // Back on the saved figures: nothing typed is left for a refresh to keep.
       // touchedDuringSave is left alone: Discard is disabled while a save is in flight.
-      return { ...draft, ...draft.baseline, touched: false };
+      return { ...draft, ...draft.baseline, unconfirmed: null, touched: false };
   }
 }

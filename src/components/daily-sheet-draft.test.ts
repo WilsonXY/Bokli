@@ -185,6 +185,15 @@ describe("the version of the day the draft is based on", () => {
     expect(run(typed, load, { type: "reverted" })).toMatchObject({ cashInput: "130.00", updatedAt: "v2" });
   });
 
+  it("remembers a save of unknown outcome until other figures are on screen", () => {
+    const unconfirmed = { date: day, updatedAt: "v1", costLines: [] };
+    const sent: DraftEvent = { type: "sent", date: day, updatedAt: "v1", unconfirmed };
+    expect(run(typed, sent, load)).toMatchObject({ updatedAt: "v1", unconfirmed });
+    expect(run(typed, sent, load, { type: "reverted" })).toMatchObject({ updatedAt: "v2", unconfirmed: null });
+    expect(run(typed, sent, { type: "sent", date: day, updatedAt: "v2", unconfirmed: null })).toMatchObject({ updatedAt: "v2", unconfirmed: null });
+    expect(run({ ...sent, date: "2026-05-16" })).toBe(loaded);
+  });
+
   it("follows her own save, also when she typed during it, and her own delete", () => {
     const saved: DraftEvent = { type: "saved", date: day, snapshot: otherDevice };
     expect(run({ type: "saveStarted" }, typed, saved)).toMatchObject({ cashInput: "5", updatedAt: "v2" });

@@ -3,7 +3,7 @@
 import React, { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
-import { save } from "@/lib/cloud-client";
+import { save, saveSheet } from "@/lib/cloud-client";
 import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
 import { useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
@@ -540,7 +540,7 @@ export function DailySheetForm({
     };
 
     try {
-      const reply = await save("sheet.save", {
+      const { reply, ...sent } = await saveSheet({
         date,
         updatedAt: draft.updatedAt,
         cashSen: Number(cashSen),
@@ -552,7 +552,8 @@ export function DailySheetForm({
             amountSen: l.amountSen,
             note: (l.note || "").trim() || undefined,
           })),
-      });
+      }, draft.unconfirmed);
+      dispatch({ type: "sent", date: savedDate, ...sent });
       if (!reply.saved) {
         if (reply.error.code === "sheetChanged") {
           datesBlockedUntilPageReload.add(savedDate);
