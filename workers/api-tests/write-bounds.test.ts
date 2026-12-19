@@ -1,6 +1,6 @@
 import { env,fetchMock } from "cloudflare:test";
 import { beforeEach,afterEach,expect,it } from "vitest";
-import { writeFixture,daily,expense,close,records,instrument } from "./write-fixtures";
+import { writeFixture,shown,daily,expense,close,records,instrument } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;
 beforeEach(async()=>{f=await writeFixture();});
 afterEach(()=>{fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();});
@@ -41,7 +41,7 @@ it("rejects unsafe revenue totals even when costs would cancel the final profit"
 it("checks unsafe stored IDs and signed int64 components before publishing a response",async()=>{
   await env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id,date,cash_sen,tng_sen) VALUES (9007199254740993,'2026-01-02',1,0)").run();
   const before=await records();
-  expect((await f.send("sheets","POST",daily,"id-overflow")).status).toBe(422);expect(await records()).toEqual(before);
+  expect((await f.send("sheets","POST",{...daily,...await shown()},"id-overflow")).status).toBe(422);expect(await records()).toEqual(before);
   await env.BOKLI_DB.prepare("UPDATE daily_sheets SET cash_sen=9223372036854775807 WHERE date='2026-01-02'").run();
   expect((await f.send("close","POST",close,"int64-close")).status).toBe(422);
 });
@@ -63,9 +63,10 @@ it("detects SQL SUM int64 overflow and unsafe reconciliation intermediates",asyn
 });
 it("accepts at most 50 bulk IDs and retains strict ID parsing",async()=>{
   const before=await records();
-  for(const ids of [Array.from({length:51},(_,n)=>n+1),[" 1"],["1e2"],[true],[0]]) expect((await f.send("expenses","DELETE",{ids},"ids-invalid")).status).toBe(400);
+  const all=(ids:unknown[])=>({expenses:ids.map(id=>({id,amountSen:1}))});
+  for(const ids of [Array.from({length:51},(_,n)=>n+1),[" 1"],["1e2"],[true],[0]]) expect((await f.send("expenses","DELETE",all(ids),"ids-invalid")).status).toBe(400);
   expect(await records()).toEqual(before);
-  expect((await f.send("expenses","DELETE",{ids:Array.from({length:50},(_,n)=>n+1)},"50")).status).toBe(200);
+  expect((await f.send("expenses","DELETE",all(Array.from({length:50},(_,n)=>n+1)),"50")).status).toBe(200);
 },30000);
 it("records actual authenticated write/status/replay/error statement and parameter bounds",async()=>{
   for(let n=0;n<50;n++) await f.send("expenses","POST",{...expense,note:`expense-${n}`},`seed-${n}`);
@@ -73,7 +74,7 @@ it("records actual authenticated write/status/replay/error statement and paramet
     ["sheets","POST",{...daily,costLines:Array.from({length:30},(_,n)=>({category:"gas",amountSen:n+1,note:`line-${n}`}))},"max-save",f.mom,201],
     ["expenses","POST",expense,"add",f.mom,201],["expenses","POST",expense,"merge",f.mom,200],["expenses","POST",expense,"add",f.mom,200],
     ["expenses?idempotencyKey=add","GET",undefined,undefined,f.mom,200],
-    ["expenses","DELETE",{ids:Array.from({length:50},(_,n)=>n+1)},"max-delete",f.mom,200],
+    ["expenses","DELETE",{expenses:Array.from({length:50},(_,n)=>({id:n+1,amountSen:expense.amountSen}))},"max-delete",f.mom,200],
     ["close","POST",{...close,note:"reconciliation"},"close",f.mom,201],
     ["close/reopen","POST",{month:"2026-01",reason:"correct"},"reopen",f.admin,200],
     ["sheets","POST",{...daily,costLines:[]},"max-save",f.mom,409],

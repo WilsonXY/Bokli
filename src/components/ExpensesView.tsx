@@ -34,7 +34,7 @@ export interface MergedExpenseItem {
   type: OperatingExpenseItem["type"];
   note: string | null;
   amountSen: number;
-  ids: number[];
+  records: { id: number; amountSen: number }[];
 }
 
 export function formatDeleteModalRecordCount(
@@ -59,14 +59,14 @@ export function mergeOperatingExpenses(items: OperatingExpenseItem[]): MergedExp
     );
     if (existing) {
       existing.amountSen += item.amountSen;
-      existing.ids.push(item.id);
+      existing.records.push({ id: item.id, amountSen: item.amountSen });
     } else {
       merged.push({
         key: `${item.type}_${normNote}_${item.id}`,
         type: item.type,
         note: normNote || null,
         amountSen: item.amountSen,
-        ids: [item.id],
+        records: [{ id: item.id, amountSen: item.amountSen }],
       });
     }
   }
@@ -477,7 +477,7 @@ export function ExpensesView({
     }
   }
 
-  async function handleDeleteExpense(key: string, ids: number[]): Promise<boolean> {
+  async function handleDeleteExpense(key: string, records: MergedExpenseItem["records"]): Promise<boolean> {
     if (isClosed || deletingKey !== null) return false;
     setInlineError(null);
     setDeleteExpenseError(null);
@@ -487,7 +487,7 @@ export function ExpensesView({
 
     // One request for the whole card: the server deletes every id in a single
     // transaction, so a failure leaves nothing half-deleted.
-    const reply = await save("expense.delete", { ids });
+    const reply = await save("expense.delete", { expenses: records });
     setDeletingKey(null);
     if (!reply.saved) {
       setDeleteExpenseError(translateApiError(reply.error, t));
@@ -496,7 +496,7 @@ export function ExpensesView({
       });
       return false;
     }
-    setExpenses((prev) => prev.filter((item) => !ids.includes(item.id)));
+    setExpenses((prev) => prev.filter((item) => !records.some(({ id }) => id === item.id)));
     showSuccessBanner(t.deleteExpenseSuccess);
     startTransition(() => {
       refresh();
@@ -714,9 +714,9 @@ export function ExpensesView({
                           <span className="text-sm font-semibold text-ink-primary truncate">
                             {getCategoryLabel(item.type)}
                           </span>
-                          {item.ids.length > 1 && (
+                          {item.records.length > 1 && (
                             <span className="text-[0.6875rem] font-bold px-1.5 py-0.5 rounded-full bg-surface-subtle text-ink-muted border border-surface-border num-tabular shrink-0">
-                              ×{item.ids.length}
+                              ×{item.records.length}
                             </span>
                           )}
                         </div>
@@ -990,7 +990,7 @@ export function ExpensesView({
                   {t.confirmDeleteItemTitle}
                 </h3>
                 <p id="confirm-delete-expense-desc" className="text-xs text-ink-muted mt-0.5">
-                  {formatDeleteModalRecordCount(pendingDeleteExpense.ids.length, t)} · {t.confirmDeleteItemDesc}
+                  {formatDeleteModalRecordCount(pendingDeleteExpense.records.length, t)} · {t.confirmDeleteItemDesc}
                 </p>
               </div>
             </div>
@@ -1068,7 +1068,7 @@ export function ExpensesView({
                 onClick={async () => {
                   const ok = await handleDeleteExpense(
                     pendingDeleteExpense.key,
-                    pendingDeleteExpense.ids
+                    pendingDeleteExpense.records
                   );
                   if (ok) {
                     setDeleteExpenseError(null);

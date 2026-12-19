@@ -21,7 +21,9 @@ export async function writeFixture() {
     },
   };
 }
-export const daily = {date:"2026-01-02",cashSen:1200,tngSen:300,costLines:[{category:"gas",amountSen:250,note:null}]};
+export const daily = {date:"2026-01-02",updatedAt:null as string|null,cashSen:1200,tngSen:300,costLines:[{category:"gas",amountSen:250,note:null}]};
+export const shown = async (date=daily.date,binding=env.BOKLI_DB) =>
+  ({updatedAt:await binding.prepare("SELECT updated_at FROM daily_sheets WHERE date=?").bind(date).first<string>("updated_at")});
 export const expense = {month:"2026-01",type:"rental",amountSen:1200,note:null};
 export const close = {month:"2026-01",cashOnHandSen:1250,tngOnHandSen:0,note:null};
 export const tables = ["users","user_emails","daily_sheets","cost_lines","operating_expenses","month_closes","month_close_events",

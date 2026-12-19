@@ -369,6 +369,7 @@ export function rebaseCostLinesAfterSave(
 
 
 export interface DraftFigures {
+  updatedAt: string | null;
   cashInput: string;
   tngInput: string;
   costLines: CostLineItem[];
@@ -377,6 +378,7 @@ export interface DraftFigures {
 export interface DailySheetDraft extends DraftFigures {
   date: string;
   baseline: DraftFigures;
+  unconfirmedKey: string | null;
   touchedDuringSave: ReadonlySet<DraftField> | null;
   /**
    * Edited at all since `date` loaded, was saved or was reverted. A refresh then only
@@ -393,13 +395,14 @@ export type DraftEvent =
   | { type: "tidied"; costLines: CostLineItem[] }
   | { type: "saveStarted" }
   | { type: "saveEnded" }
+  | { type: "sent"; date: string; updatedAt: string | null; unconfirmedKey: string | null }
   | { type: "saved"; date: string; snapshot: DraftFigures }
   | { type: "deleted"; date: string }
   | { type: "loaded"; date: string; snapshot: DraftFigures }
   | { type: "reverted" };
 
 export function newDraft(date: string, snapshot: DraftFigures): DailySheetDraft {
-  return { date, ...snapshot, baseline: snapshot, touchedDuringSave: null, touched: false };
+  return { date, ...snapshot, baseline: snapshot, unconfirmedKey: null, touchedDuringSave: null, touched: false };
 }
 
 export function isDraftModified(draft: DraftFigures & { baseline: DraftFigures }): boolean {
@@ -437,6 +440,8 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
       return { ...draft, touchedDuringSave: new Set() };
     case "saveEnded":
       return { ...draft, touchedDuringSave: null };
+    case "sent":
+      return event.date === draft.date ? { ...draft, updatedAt: event.updatedAt, unconfirmedKey: event.unconfirmedKey } : draft;
     case "saved": {
       if (event.date !== draft.date) return { ...draft, touchedDuringSave: null };
       const touched = draft.touchedDuringSave ?? new Set<DraftField>();
@@ -444,6 +449,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
       return {
         ...draft,
         baseline: snapshot,
+        updatedAt: snapshot.updatedAt,
         cashInput: touched.has("cash") ? draft.cashInput : snapshot.cashInput,
         tngInput: touched.has("tng") ? draft.tngInput : snapshot.tngInput,
         costLines: rebaseCostLinesAfterSave(draft.costLines, snapshot.costLines, touched.has("costLines")),
@@ -452,7 +458,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
       };
     }
     case "deleted":
-      return event.date === draft.date ? newDraft(draft.date, { cashInput: "", tngInput: "", costLines: [] }) : draft;
+      return event.date === draft.date ? newDraft(draft.date, { updatedAt: null, cashInput: "", tngInput: "", costLines: [] }) : draft;
     case "loaded":
       return loadKeepsDraft(draft, event.date)
         ? { ...draft, baseline: event.snapshot }
@@ -460,6 +466,6 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
     case "reverted":
       // Back on the saved figures: nothing typed is left for a refresh to keep.
       // touchedDuringSave is left alone: Discard is disabled while a save is in flight.
-      return { ...draft, ...draft.baseline, touched: false };
+      return { ...draft, ...draft.baseline, unconfirmedKey: null, touched: false };
   }
 }

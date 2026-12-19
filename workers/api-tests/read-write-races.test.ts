@@ -1,7 +1,7 @@
 import { env,fetchMock } from "cloudflare:test";
 import { beforeEach,afterEach,expect,it } from "vitest";
 import type { D1Database,D1PreparedStatement } from "@cloudflare/workers-types";
-import { writeFixture,daily,expense } from "./write-fixtures";
+import { writeFixture,daily,expense,shown } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;
 beforeEach(async()=>{f=await writeFixture();});
 afterEach(()=>{fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();});
@@ -27,7 +27,7 @@ function betweenReads(pattern:RegExp,change:()=>Promise<void>) {
 }
 it("returns one complete Daily Sheet version during a concurrent replacement",async()=>{
   await f.send("sheets","POST",daily,"old");
-  const race=betweenReads(/FROM \(SELECT .* AS date\)/s,async()=>{expect((await f.send("sheets","POST",{...daily,cashSen:2000,costLines:[{category:"gas",amountSen:700,note:null}]},"new")).status).toBe(201);});
+  const race=betweenReads(/FROM \(SELECT .* AS date\)/s,async()=>{expect((await f.send("sheets","POST",{...daily,...await shown(),cashSen:2000,costLines:[{category:"gas",amountSen:700,note:null}]},"new")).status).toBe(201);});
   const reply=await f.send("sheets?date=2026-01-02","GET",undefined,undefined,f.mom,race.binding);
   expect(reply.status).toBe(200);const {data}=await reply.json() as any;
   expect([[1200,250],[2000,700]]).toContainEqual([data.sheet.cashSen,data.totalCostSen]);
@@ -36,7 +36,7 @@ it("returns one complete Daily Sheet version during a concurrent replacement",as
 it.each(["expenses","dashboard"])("keeps %s totals and detail rows from the same committed snapshot",async(page)=>{
   await f.send("sheets","POST",daily,"sheet");await f.send("expenses","POST",expense,"expense");
   const race=betweenReads(/WITH sheets AS/,async()=>{
-    const route=page==="expenses"?"expenses":"sheets",body=page==="expenses"?expense:{...daily,cashSen:2000,costLines:[{category:"gas",amountSen:700,note:null}]};
+    const route=page==="expenses"?"expenses":"sheets",body=page==="expenses"?expense:{...daily,...await shown(),cashSen:2000,costLines:[{category:"gas",amountSen:700,note:null}]};
     expect([200,201]).toContain((await f.send(route,"POST",body,"changed")).status);
   });
   const response=await f.send(`${page}?month=2026-01`,"GET",undefined,undefined,f.mom,race.binding);expect(response.status).toBe(200);

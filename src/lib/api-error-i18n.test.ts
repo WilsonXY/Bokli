@@ -15,6 +15,7 @@ describe("error codes: code -> i18n key mapping record", () => {
     ["reopenReasonRequired", "reopenReasonRequired"],
     ["invalidAmount", "invalidAmount"],
     ["sheetChanged", "sheetChangedError"],
+    ["expenseChanged", "expenseChangedError"],
     ["notFound", "saveError"],
     ["futureDate", "saveError"],
     ["saveError", "saveError"],
