@@ -219,6 +219,35 @@ it.each([
   expect(pending()).toMatchObject([{ key: sent[0].key }]);
 });
 
+it("refuses when the day was deleted and entered again within the same second", async () => {
+  const { save } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  const day = (id: number) => ({ sheet: { id, updatedAt: "2026-10-01 01:00:00" } });
+  replies.push(() => Response.json({ saved: true, status: 201, result: day(1) }), () => Response.json({ data: day(2) }));
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "sheetChanged" } });
+});
+
+const savedAnswer = () => Response.json({ saved: true, status: 201, result: { sheet: { id: 1, updatedAt: "t1" } } });
+it.each([
+  ["status check", []],
+  ["day read", [savedAnswer]],
+])("gives up on a stalled %s at the read deadline and keeps the key", async (_, before) => {
+  const { save, READ_DEADLINE_MS } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  const deadline = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+  replies.push(...before, (r) => new Promise((_resolve, reject) => {
+    r.signal.addEventListener("abort", () => reject(r.signal.reason));
+    deadline.abort();
+  }));
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect(timeout).toHaveBeenLastCalledWith(READ_DEADLINE_MS);
+  expect(pending()).toMatchObject([{ key: sent[0].key }]);
+  timeout.mockRestore();
+});
+
 it("keeps the key when the resend after a not-saved answer loses its reply too", async () => {
   const { save } = await page();
   replies.push(lost, lost);
