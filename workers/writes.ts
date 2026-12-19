@@ -123,7 +123,7 @@ const closeJson = sql`json_object('id',c.id,'month',c.month,'revenueSen',c.reven
   'note',c.note,'closedAt',c.closed_at,'reopenedAt',c.reopened_at,'reopenReason',c.reopen_reason)`;
 const guardErrors: Record<string,[number,ApiErrorCode]> = {
   BOKLI_MONTH_LOCKED:[409,"monthClosed"], BOKLI_MAINTENANCE:[503,"maintenance"], BOKLI_FORBIDDEN:[403,"forbidden"], BOKLI_MONEY_RANGE:[422,"moneyRange"],
-  BOKLI_NOT_FOUND:[404,"notFound"], BOKLI_SHEET_CHANGED:[409,"sheetChanged"], BOKLI_LEGACY_SCOPE:[409,"legacyReceiptUnscoped"],
+  BOKLI_NOT_FOUND:[404,"notFound"], BOKLI_SHEET_CHANGED:[409,"sheetChanged"], BOKLI_EXPENSE_CHANGED:[409,"expenseChanged"], BOKLI_LEGACY_SCOPE:[409,"legacyReceiptUnscoped"],
   BOKLI_ALREADY_OPEN:[400,"saveError"], BOKLI_STALE_CLOSE:[409,"closeChanged"], BOKLI_EMPTY_MONTH:[400,"saveError"], BOKLI_VARIANCE_NOTE:[400,"varianceNoteRequired"],
   BOKLI_RESULT_MISSING:[503,"outcomeUnknown"], BOKLI_OPERATION_CONFLICT:[409,"operationConflict"],
   BOKLI_EXPENSE_OVERFLOW:[400,"invalidAmount"],
@@ -264,12 +264,10 @@ const deleteExpenses: Run = async (db, {identity, email}, key, body) => {
     return {id:id.id,amountSen:amount(value.amountSen)};
   }).sort((a,b)=>a.id-b.id));
   return commit(db,identity,email,"expense.delete",key,shown,(pending,guard) => [
-    guard(sql`EXISTS(SELECT 1 FROM json_each(${shown}) s JOIN operating_expenses e ON e.id=s.value->>'id' WHERE e.amount_sen<>s.value->>'amountSen')`,"BOKLI_SHEET_CHANGED"),
+    guard(sql`EXISTS(SELECT 1 FROM json_each(${shown}) s JOIN operating_expenses e ON e.id=s.value->>'id' WHERE e.amount_sen<>s.value->>'amountSen')`,"BOKLI_EXPENSE_CHANGED"),
     sql`DELETE FROM operating_expenses WHERE id IN (SELECT value->>'id' FROM json_each(${shown})) AND ${pending}`,
     sql`UPDATE cloud_operation_receipts SET status=200,result=json_object('deleted',changes()) WHERE actor_user_id=${identity.id} AND operation='expense.delete' AND operation_id=${key} AND ${pending}`,
-  ]).catch((error: unknown) => {
-    throw writeGuardError(error)?.code === "sheetChanged" ? new WriteError(409,"expenseChanged","Operating Expense changed since it was shown") : error;
-  });
+  ]);
 };
 
 const closeMonth: Run = async (db, {identity, email}, key, body) => {
