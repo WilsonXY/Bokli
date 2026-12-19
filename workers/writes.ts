@@ -192,8 +192,12 @@ const saveSheet: Run = async (db, {identity, email}, key, body) => {
   const tng = body.tngSen === undefined ? null : amount(body.tngSen);
   const totalCost = Number(sumSen(lines.map(l => BigInt(l.amountSen))));
   if (cash !== null && tng !== null) subSen(sumSen([BigInt(cash),BigInt(tng)]), BigInt(totalCost));
-  const payload = JSON.stringify({ date: businessDate, cashSen: cash, tngSen: tng, costLines: lines });
+  const {updatedAt} = body;
+  if (updatedAt === undefined) throw new WriteError(409,"sheetChanged","Save does not say which Daily Sheet it replaces");
+  if (updatedAt !== null && (typeof updatedAt !== "string" || !updatedAt || updatedAt.length>100)) invalid("updatedAt must be a string, or null for a new Daily Sheet");
+  const payload = JSON.stringify({ date: businessDate, cashSen: cash, tngSen: tng, costLines: lines, updatedAt });
   const response = await commit(db,identity,email,"sheet.save",key,payload,(pending,guard) => [
+    guard(sql`(SELECT updated_at FROM daily_sheets WHERE date=${businessDate}) IS NOT ${updatedAt}`,"BOKLI_SHEET_CHANGED"),
     sql`INSERT INTO daily_sheets(date,cash_sen,tng_sen) SELECT ${businessDate},COALESCE(${cash},0),COALESCE(${tng},0) WHERE ${pending}
       ON CONFLICT(date) DO UPDATE SET cash_sen=COALESCE(${cash},cash_sen),tng_sen=COALESCE(${tng},tng_sen),
       updated_at=max(${new Date().toISOString()},coalesce(strftime('%Y-%m-%dT%H:%M:%fZ',updated_at,'+0.001 seconds'),${new Date().toISOString()}))`,
@@ -254,15 +258,18 @@ const addExpense: Run = async (db, {identity, email}, key, body) => {
 };
 
 const deleteExpenses: Run = async (db, {identity, email}, key, body) => {
-  if (!Array.isArray(body.ids) || body.ids.length<1 || body.ids.length>50) invalid("ids must contain 1 to 50 IDs");
-  const ids = [...new Set(body.ids.map(value => {
-    const id = parsePositiveId(value,"ids entry"); if (!id.ok) invalid(id.error); return id.id;
-  }))].sort((a,b)=>a-b);
-  const inIds = sql`id IN (${sql.join(ids.map(id=>sql`${id}`),sql`,`)})`;
-  return commit(db,identity,email,"expense.delete",key,JSON.stringify({ids}),(pending) => [
-    sql`DELETE FROM operating_expenses WHERE ${inIds} AND ${pending}`,
+  if (!Array.isArray(body.expenses) || body.expenses.length<1 || body.expenses.length>50) invalid("expenses must contain 1 to 50 Operating Expenses");
+  const shown = JSON.stringify(body.expenses.map(value => {
+    const id = parsePositiveId(value?.id,"expenses id"); if (!id.ok) invalid(id.error);
+    return {id:id.id,amountSen:amount(value.amountSen)};
+  }).sort((a,b)=>a.id-b.id));
+  return commit(db,identity,email,"expense.delete",key,shown,(pending,guard) => [
+    guard(sql`EXISTS(SELECT 1 FROM json_each(${shown}) s JOIN operating_expenses e ON e.id=s.value->>'id' WHERE e.amount_sen<>s.value->>'amountSen')`,"BOKLI_SHEET_CHANGED"),
+    sql`DELETE FROM operating_expenses WHERE id IN (SELECT value->>'id' FROM json_each(${shown})) AND ${pending}`,
     sql`UPDATE cloud_operation_receipts SET status=200,result=json_object('deleted',changes()) WHERE actor_user_id=${identity.id} AND operation='expense.delete' AND operation_id=${key} AND ${pending}`,
-  ]);
+  ]).catch((error: unknown) => {
+    throw writeGuardError(error)?.code === "sheetChanged" ? new WriteError(409,"expenseChanged","Operating Expense changed since it was shown") : error;
+  });
 };
 
 const closeMonth: Run = async (db, {identity, email}, key, body) => {

@@ -142,6 +142,9 @@ mapped actor and one Idempotency-Key per unconfirmed save, kept in browser stora
 day and reused while the input is unchanged (also after a reload), and asks
 `operations/status` before resending an unknown outcome. If that Daily Sheet save went
 through but the day has changed since, `save` answers `sheetChanged` instead of saved.
+A Daily Sheet save carries the `updatedAt` on screen (`null` for a new day) and an
+Operating Expense delete carries each amount shown; the Worker refuses an outdated one
+(`sheetChanged`, `expenseChanged`, [ADR-0016](../docs/adr/0016-writes-name-what-they-replace.md)).
 Today's date comes from the Worker per request. Sign Out goes to
 `/cdn-cgi/access/logout`. Next uses `.next` as scratch space for the export.
 

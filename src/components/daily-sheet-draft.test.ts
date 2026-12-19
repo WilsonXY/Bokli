@@ -4,9 +4,9 @@ import { draftReducer, isDraftModified, newDraft, type CostLineItem, type DailyS
 const day = "2026-05-15";
 const line = (amountSen: number, note?: string, id?: number): CostLineItem =>
   ({ category: "restock", amountSen, note, ...(id ? { id, ids: [id] } : {}) });
-const loaded = newDraft(day, { cashInput: "100.00", tngInput: "20.00", costLines: [line(500, "ice", 1)] });
+const loaded = newDraft(day, { updatedAt: "v1", cashInput: "100.00", tngInput: "20.00", costLines: [line(500, "ice", 1)] });
 const run = (...events: DraftEvent[]) => events.reduce(draftReducer, loaded);
-const snapshot = (cashInput: string, tngInput: string, costLines: CostLineItem[]) => ({ cashInput, tngInput, costLines });
+const snapshot = (cashInput: string, tngInput: string, costLines: CostLineItem[], updatedAt: string | null = "v2") => ({ updatedAt, cashInput, tngInput, costLines });
 
 describe("a save in flight", () => {
   it("takes the saved figures when she typed nothing meanwhile", () => {
@@ -142,7 +142,7 @@ describe("new page data", () => {
 describe("delete and revert", () => {
   it("empties the day after a delete", () => {
     const draft = run({ type: "edited", field: "cash", value: "5" }, { type: "deleted", date: day });
-    expect(draft).toEqual<DailySheetDraft>(newDraft(day, snapshot("", "", [])));
+    expect(draft).toEqual<DailySheetDraft>(newDraft(day, snapshot("", "", [], null)));
   });
 
   it("ignores a delete that returns after she moved to another date", () => {
@@ -168,5 +168,26 @@ describe("delete and revert", () => {
       { type: "loaded", date: day, snapshot: fresh },
     );
     expect(draft).toMatchObject({ cashInput: "130.00", baseline: fresh });
+  });
+});
+
+describe("the version of the day the draft is based on", () => {
+  const otherDevice = snapshot("130.00", "20.00", [line(500, "ice", 1)], "v2");
+  const load: DraftEvent = { type: "loaded", date: day, snapshot: otherDevice };
+  const typed: DraftEvent = { type: "edited", field: "cash", value: "5" };
+
+  it("stays on the figures she saw when a refresh keeps what she typed", () => {
+    expect(run(typed, load)).toMatchObject({ cashInput: "5", updatedAt: "v1", baseline: { updatedAt: "v2" } });
+  });
+
+  it("moves once the other device's figures are on screen", () => {
+    expect(run(load).updatedAt).toBe("v2");
+    expect(run(typed, load, { type: "reverted" })).toMatchObject({ cashInput: "130.00", updatedAt: "v2" });
+  });
+
+  it("follows her own save, also when she typed during it, and her own delete", () => {
+    const saved: DraftEvent = { type: "saved", date: day, snapshot: otherDevice };
+    expect(run({ type: "saveStarted" }, typed, saved)).toMatchObject({ cashInput: "5", updatedAt: "v2" });
+    expect(run({ type: "deleted", date: day }).updatedAt).toBeNull();
   });
 });

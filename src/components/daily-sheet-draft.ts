@@ -369,6 +369,7 @@ export function rebaseCostLinesAfterSave(
 
 
 export interface DraftFigures {
+  updatedAt: string | null;
   cashInput: string;
   tngInput: string;
   costLines: CostLineItem[];
@@ -444,6 +445,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
       return {
         ...draft,
         baseline: snapshot,
+        updatedAt: snapshot.updatedAt,
         cashInput: touched.has("cash") ? draft.cashInput : snapshot.cashInput,
         tngInput: touched.has("tng") ? draft.tngInput : snapshot.tngInput,
         costLines: rebaseCostLinesAfterSave(draft.costLines, snapshot.costLines, touched.has("costLines")),
@@ -452,7 +454,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
       };
     }
     case "deleted":
-      return event.date === draft.date ? newDraft(draft.date, { cashInput: "", tngInput: "", costLines: [] }) : draft;
+      return event.date === draft.date ? newDraft(draft.date, { updatedAt: null, cashInput: "", tngInput: "", costLines: [] }) : draft;
     case "loaded":
       return loadKeepsDraft(draft, event.date)
         ? { ...draft, baseline: event.snapshot }

@@ -23,7 +23,7 @@ const expectStored = async (page, want) => {
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
 
-export default async function flow({ page, shot }) {
+export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
   await page.goto(`/expenses?month=${month}`);
 
@@ -70,4 +70,26 @@ export default async function flow({ page, shot }) {
   await page.getByText(/RM\s?12\.34/).filter({ visible: true }).first().waitFor();
   if (await page.getByText(/RM\s?50\.00/).filter({ visible: true }).count()) throw new Error("Stall Rent still shown");
   await shot("deleted-one-card");
+
+  const other = await openAs("mom");
+  await setLanguage(other, "en");
+  await other.goto(`/expenses?month=${month}`);
+  await (await draft(other, "Utilities", "5")).click();
+  await added(other);
+  await page.getByRole("button", { name: /^Delete Utilities RM\s?12\.34/ }).click();
+  const dialog = page.getByRole("dialog");
+  for (let press = 0; press < 2; press++) {
+    const reply = page.waitForResponse((r) => r.request().method() === "DELETE");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    if ((await reply).status() !== 409) throw new Error(`delete of an outdated amount answered ${(await reply).status()}`);
+    await dialog.getByRole("alert").filter({ hasText: "changed elsewhere" }).waitFor();
+  }
+  await expectStored(page, "other:700:tape,utilities:1734:");
+  await shot("outdated-delete-refused");
+  await page.reload();
+  await page.getByRole("button", { name: /^Delete Utilities RM\s?17\.34/ }).click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await page.getByText("Expense deleted").filter({ visible: true }).first().waitFor();
+  await expectStored(page, "other:700:tape");
+  await shot("deleted-after-reload");
 };

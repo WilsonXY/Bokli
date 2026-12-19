@@ -1,19 +1,23 @@
 import { env,fetchMock } from "cloudflare:test";
 import { beforeEach,afterEach,expect,it,vi } from "vitest";
-import { writeFixture,daily,expense,records,instrument } from "./write-fixtures";
+import { writeFixture,shown,daily,expense,records,instrument } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;
 beforeEach(async()=>{f=await writeFixture();});
 afterEach(()=>{fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();});
-it("keeps three competing complete saves intact and timestamps strictly increasing",async()=>{
+it("accepts one of three competing first saves of a day and keeps it intact",async()=>{
   const submissions=[1,2,3].map(n=>({...daily,cashSen:n*1000,costLines:[{category:"gas",amountSen:n*100,note:`save-${n}`},{category:"restock",amountSen:n*200}]}));
   const replies=await Promise.all(submissions.map((b,n)=>f.send("sheets","POST",b,`save-${n}`)));
-  expect(replies.map(r=>r.status)).toEqual([201,201,201]);
-  const saved=await Promise.all(replies.map(r=>r.json())) as any[];
-  expect(new Set(saved.map(s=>s.sheet.id)).size).toBe(1);
-  expect(new Set(saved.map(s=>s.sheet.updatedAt)).size).toBe(3);
+  expect(replies.map(r=>r.status).sort()).toEqual([201,409,409]);
+  const bodies=await Promise.all(replies.map(r=>r.json())) as any[];
+  expect(bodies.filter(b=>b.code==="sheetChanged")).toHaveLength(2);
   const current=await (await f.send("sheets?date="+daily.date)).json() as any;
-  const winner=saved.find(s=>s.sheet.updatedAt===current.data.sheet.updatedAt);
-  expect(current.data).toEqual(winner);
+  expect(current.data).toEqual(bodies.find(b=>b.sheet));
+});
+it("gives every save of a day a strictly later timestamp",async()=>{
+  const stamps:string[]=[];
+  for(let n=0;n<4;n++) stamps.push((await (await f.send("sheets","POST",{...daily,...await shown(),cashSen:n},`stamp-${n}`)).json() as any).sheet.updatedAt);
+  expect(stamps.slice(1)).toEqual([...new Set(stamps.slice(1))].sort());
+  expect(new Set(stamps).size).toBe(4);
 });
 it("normalizes receipt payloads and rejects changed-body reuse without writes",async()=>{
   const original=await f.send("expenses","POST",{...expense,note:"  rent  "},"normalized");
@@ -85,7 +89,7 @@ it("keeps a scoped accepted expense result if an older unscoped key is later imp
 it("checks maintenance at commit and keeps status/replays usable during maintenance",async()=>{
   await f.send("sheets","POST",daily,"before-maintenance");
   const proxy=instrument(env.BOKLI_DB,async(s)=>{await env.BOKLI_DB.prepare("UPDATE cloud_write_guard SET maintenance=1 WHERE id=1").run();return s;});
-  expect((await f.send("sheets","POST",{...daily,cashSen:5000},"race-maintenance",f.mom,proxy.binding)).status).toBe(503);
+  expect((await f.send("sheets","POST",{...daily,...await shown(),cashSen:5000},"race-maintenance",f.mom,proxy.binding)).status).toBe(503);
   expect(await env.BOKLI_DB.prepare("SELECT cash_sen FROM daily_sheets").first("cash_sen")).toBe(1200);
   expect(await (await f.send("operations/status?operation=sheet.save&operationId=race-maintenance")).json()).toEqual({saved:false});
   expect((await f.send("sheets","POST",daily,"before-maintenance")).status).toBe(201);

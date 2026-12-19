@@ -39,7 +39,7 @@ async function page() {
   return import("./cloud-client");
 }
 const lost = () => { throw new TypeError("Failed to fetch"); };
-const sheet = (cashSen: number) => ({ date: "2026-10-01", cashSen, costLines: [] });
+const sheet = (cashSen: number) => ({ date: "2026-10-01", updatedAt: null as string | null, cashSen, costLines: [] });
 const status = (key: string | null, operation = "sheet.save") =>
   ({ method: "GET", url: `/api/cloud-v1/operations/status?operation=${operation}&operationId=${key}` });
 const pending = () => JSON.parse(stored.get("bokli.pendingSaves") ?? "[]");
@@ -109,7 +109,7 @@ it("sends a Daily Sheet delete as a query with no body", async () => {
 it("turns a failure before sending into a translatable error", async () => {
   vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
   const { save } = await page();
-  expect(await save("expense.delete", { ids: [1] })).toEqual({ saved: false, error: { error: "Failed to fetch", code: undefined } });
+  expect(await save("expense.delete", { expenses: [{ id: 1, amountSen: 100 }] })).toEqual({ saved: false, error: { error: "Failed to fetch", code: undefined } });
 });
 
 it("tells the Expenses screen once which unconfirmed adds went through", async () => {
@@ -182,12 +182,23 @@ it("never lets an older unconfirmed save answer for a later save of the same rec
   const { save } = await page();
   replies.push(lost, lost);
   await save("sheet.save", sheet(100));
-  replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
+  replies.push(() => Response.json({ saved: false }), () => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   await save("sheet.save", sheet(150));
   replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   expect((await save("sheet.save", sheet(100))).saved).toBe(true);
-  expect(sent[3]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" });
-  expect(sent[3].key).not.toBe(sent[0].key);
+  expect(sent[4]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" });
+  expect(sent[4].key).not.toBe(sent[0].key);
+});
+
+it("sends nothing while it can't tell whether the save being corrected went through", async () => {
+  const { save } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  replies.push(lost);
+  expect(await save("sheet.save", sheet(150))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect(sent[2]).toMatchObject(status(sent[0].key));
+  expect(sent).toHaveLength(3);
+  expect(pending()).toMatchObject([{ key: sent[0].key }]);
 });
 
 it("keeps every unconfirmed Operating Expense add: each one adds", async () => {

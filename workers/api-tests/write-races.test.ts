@@ -1,12 +1,12 @@
 import { env,fetchMock } from "cloudflare:test";
 import { beforeEach,afterEach,expect,it } from "vitest";
-import { writeFixture,daily,expense,close,records,instrument } from "./write-fixtures";
+import { writeFixture,shown,daily,expense,close,records,instrument } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;
 beforeEach(async()=>{f=await writeFixture();});
 afterEach(()=>{fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();});
 it.each([false,true])("rolls back every statement boundary of a 30-line save (existing=%s)",async(existing)=>{
   if(existing) await f.send("sheets","POST",daily,"initial");
-  const body={...daily,cashSen:9999,costLines:Array.from({length:30},(_,n)=>({category:"gas",amountSen:n+1,note:`line-${n}`}))};
+  const body={...daily,...await shown(),cashSen:9999,costLines:Array.from({length:30},(_,n)=>({category:"gas",amountSen:n+1,note:`line-${n}`}))};
   let length=0;
   const counting=instrument(env.BOKLI_DB,async(s)=>{length=s.length;throw new Error("test count without commit");});
   expect((await f.send("sheets","POST",body,"count",f.mom,counting.binding)).status).toBe(503);
@@ -21,7 +21,7 @@ it.each([false,true])("rolls back every statement boundary of a 30-line save (ex
 },120000);
 it("serializes close versus save and two competing closes",async()=>{
   await f.send("sheets","POST",daily,"first");
-  const replies=await Promise.all([f.send("close","POST",{...close,note:"race reconciliation"},"close-race"),f.send("sheets","POST",{...daily,cashSen:2000},"save-race")]);
+  const replies=await Promise.all([f.send("close","POST",{...close,note:"race reconciliation"},"close-race"),f.send("sheets","POST",{...daily,...await shown(),cashSen:2000},"save-race")]);
   expect(replies[0].status).toBe(201);expect([201,409]).toContain(replies[1].status);
   const live=await env.BOKLI_DB.prepare("SELECT cash_sen FROM daily_sheets").first<number>("cash_sen");
   const saved=await (await f.send("close?month=2026-01")).json() as any;
@@ -63,15 +63,16 @@ it("stops stale snapshot retries at three and leaves no receipt or audit",async(
 });
 it("serializes two reopens and a save against the closed month",async()=>{
   await f.send("sheets","POST",daily,"initial");await f.send("close","POST",close,"close");
+  const edit={...daily,...await shown(),cashSen:1700};
   const responses=await Promise.all([
     f.send("close/reopen","POST",{month:"2026-01",reason:"first"},"first-open",f.admin),
     f.send("close/reopen","POST",{month:"2026-01",reason:"second"},"second-open",f.admin),
-    f.send("sheets","POST",{...daily,cashSen:1700},"reopen-save"),
+    f.send("sheets","POST",edit,"reopen-save"),
   ]);
   expect(responses.slice(0,2).map(r=>r.status).sort()).toEqual([200,400]);
   expect([201,409]).toContain(responses[2].status);
   expect(await env.BOKLI_DB.prepare("SELECT count(*) FROM month_close_events").first("count(*)")).toBe(2);
-  expect((await f.send("sheets","POST",{...daily,cashSen:1700},"reopen-save")).status).toBe(201);
+  expect((await f.send("sheets","POST",edit,"reopen-save")).status).toBe(201);
 });
 it.each(["expense.add","expense.delete","sheet.delete","month.reopen"])("rolls back each batch boundary for %s",async(operation)=>{
   const s=await (await f.send("sheets","POST",daily,"initial-sheet")).json() as any;
@@ -79,7 +80,7 @@ it.each(["expense.add","expense.delete","sheet.delete","month.reopen"])("rolls b
   if(operation==="month.reopen") await f.send("close","POST",{...close,note:"rent"},"initial-close");
   const path=operation==="sheet.delete"?`sheets?date=${daily.date}&id=${s.sheet.id}&updatedAt=${encodeURIComponent(s.sheet.updatedAt)}`:operation==="month.reopen"?"close/reopen":"expenses";
   const method=operation.endsWith("delete")?"DELETE":"POST";
-  const body=operation==="expense.add"?expense:operation==="expense.delete"?{ids:[e.expense.id]}:operation==="month.reopen"?{month:"2026-01",reason:"fault"}:undefined;
+  const body=operation==="expense.add"?expense:operation==="expense.delete"?{expenses:[e.expense]}:operation==="month.reopen"?{month:"2026-01",reason:"fault"}:undefined;
   const identity=operation==="month.reopen"?f.admin:f.mom;
   let length=0;
   const count=instrument(env.BOKLI_DB,async(statements)=>{length=statements.length;throw new Error("count only");});
@@ -108,6 +109,6 @@ it("refuses a bulk expense deletion spanning locked and open months without part
   const b=await (await f.send("expenses","POST",{...expense,month:"2026-02"},"expense-b")).json() as any;
   await f.send("close","POST",{month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:"rent",confirmEmpty:true},"close-expense");
   const before=await records();
-  expect((await f.send("expenses","DELETE",{ids:[a.expense.id,b.expense.id]},"bulk-locked")).status).toBe(409);
+  expect((await f.send("expenses","DELETE",{expenses:[a.expense,b.expense]},"bulk-locked")).status).toBe(409);
   expect(await records()).toEqual(before);
 });

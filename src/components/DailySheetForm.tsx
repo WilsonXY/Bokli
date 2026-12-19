@@ -107,7 +107,7 @@ export function DailySheetForm({
   const initCashStr = initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen);
   const initTngStr = initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen);
   const [draft, dispatch] = useReducer(draftReducer, null, () =>
-    newDraft(date, { cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) })
+    newDraft(date, { updatedAt: initialSavedSheet?.updatedAt ?? null, cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) })
   );
   const { cashInput, tngInput, costLines, baseline } = draft;
   const isModified = isDraftModified(draft);
@@ -354,6 +354,7 @@ export function DailySheetForm({
 
   useEffect(() => {
     const snapshot = {
+      updatedAt: savedSheetUpdatedAt,
       cashInput: initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen),
       tngInput: initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen),
       costLines: mergeCostLines(initialCostLines),
@@ -370,7 +371,7 @@ export function DailySheetForm({
       setErrorMessage(null);
     }
     dispatch({ type: "loaded", date, snapshot });
-  }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines]);
+  }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines, savedSheetUpdatedAt]);
 
   function handleRevert() {
     dispatch({ type: "reverted" });
@@ -541,6 +542,7 @@ export function DailySheetForm({
     try {
       const reply = await save("sheet.save", {
         date,
+        updatedAt: draft.updatedAt,
         cashSen: Number(cashSen),
         tngSen: Number(tngSen),
         costLines: consolidated
@@ -578,7 +580,7 @@ export function DailySheetForm({
         dispatch({
           type: "saved",
           date: savedDate,
-          snapshot: { cashInput: savedCash, tngInput: savedTng, costLines: savedCostLines },
+          snapshot: { updatedAt: data.sheet.updatedAt, cashInput: savedCash, tngInput: savedTng, costLines: savedCostLines },
         });
       }
 
