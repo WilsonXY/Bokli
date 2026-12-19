@@ -98,6 +98,30 @@ describe("new page data", () => {
     expect(run({ type: "loaded", date: day, snapshot: fresh })).toMatchObject({ ...fresh, baseline: fresh });
   });
 
+  it("replaces a draft she saved and has not touched since", () => {
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "saved", date: day, snapshot: snapshot("120", "20", [line(500, "ice", 1)]) },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ ...fresh, baseline: fresh });
+    expect(isDraftModified(draft)).toBe(false);
+  });
+
+  it("keeps what she typed during a save, even when it matches the saved figure", () => {
+    const draft = run(
+      { type: "edited", field: "cash", value: "120" },
+      { type: "saveStarted" },
+      { type: "edited", field: "cash", value: "120.0" },
+      { type: "saved", date: day, snapshot: snapshot("120.0", "20", [line(500, "ice", 1)]) },
+      { type: "saveEnded" },
+      { type: "loaded", date: day, snapshot: fresh },
+    );
+    expect(draft).toMatchObject({ cashInput: "120.0", baseline: fresh });
+  });
+
   it("only moves the baseline under a draft she has touched", () => {
     const draft = run({ type: "edited", field: "tng", value: "21" }, { type: "loaded", date: day, snapshot: fresh });
     expect(draft).toMatchObject({ cashInput: "100.00", tngInput: "21", baseline: fresh });
