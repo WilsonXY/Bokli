@@ -31,16 +31,16 @@ export interface CloudReads {
 }
 export interface CloudFailure { code: string }
 export type ApiErrorCode =
-  | "closeChanged" | "forbidden" | "futureDate" | "identityChanged" | "identityUnavailable" | "invalidAmount"
+  | "closeChanged" | "expenseChanged" | "forbidden" | "futureDate" | "identityChanged" | "identityUnavailable" | "invalidAmount"
   | "invalidConfiguration" | "invalidIdentity" | "invalidQuery" | "invalidRecord" | "legacyReceiptUnscoped" | "maintenance"
   | "monthClosed" | "moneyRange" | "mutationNotSupported" | "notFound" | "operationConflict" | "otherNoteRequired"
   | "outcomeUnknown" | "readUnavailable" | "reopenReasonRequired" | "saveError" | "sheetChanged" | "unknownIdentity"
   | "varianceNoteRequired";
 export type CloudMutation =
-  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: string; note?: string | null }[] }; result: Wire<DailySheetWithCosts> }
+  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; updatedAt: string | null; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: string; note?: string | null }[] }; result: Wire<DailySheetWithCosts> }
   | { method: "DELETE"; path: "/api/cloud-v1/sheets"; query: { date: string; id: number; updatedAt: string }; result: { deleted: true; date: string } }
   | { method: "POST"; path: "/api/cloud-v1/expenses"; body: { month: string; type: string; amountSen: number; note?: string | null }; result: { expense: AddOperatingExpenseResult; merged: boolean; alreadySaved: boolean } }
-  | { method: "DELETE"; path: "/api/cloud-v1/expenses"; body: { ids: number[] }; result: { deleted: number } }
+  | { method: "DELETE"; path: "/api/cloud-v1/expenses"; body: { expenses: { id: number; amountSen: number }[] }; result: { deleted: number } }
   | { method: "POST"; path: "/api/cloud-v1/close"; body: { month: string; cashOnHandSen: number; tngOnHandSen: number; note?: string | null; confirmEmpty?: boolean }; result: { close: MonthClose; balanced: boolean; differenceSen: number; expectedSen: number; actualSen: number; warning?: string } }
   | { method: "POST"; path: "/api/cloud-v1/close/reopen"; body: { month: string; reason: string }; result: { close: MonthClose; message: string } };
 export interface CloudMutationHeaders {

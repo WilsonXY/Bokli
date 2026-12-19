@@ -126,6 +126,73 @@ async function savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot) {
   await save(page);
   if (!(await stored(page)).startsWith("cash 32000,")) throw new Error(`save after reload not stored: ${await stored(page)}`);
 }
+const saveRefused = (page) => page.getByRole("alert").filter({ hasText: "so nothing was saved" });
+async function outdatedScreenCannotSaveEvenAfterARefresh(page, other, shot) {
+  await other.goto("/");
+  await other.locator("#cash-input").fill("340");
+  await save(other);
+  await page.locator("#cash-input").fill("350");
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  const dialog = page.getByRole("dialog");
+  const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/cloud-v1/sheets") && r.request().method() === "GET");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByRole("alert").waitFor();
+  await (await refreshed).finished();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await expectValue(page.locator("#cash-input"), "350");
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await saveRefused(page).waitFor();
+  if (!(await stored(page)).startsWith("cash 34000,")) throw new Error(`other device's cash lost: ${await stored(page)}`);
+  await shot("outdated-save-refused-after-refresh");
+  page.once("dialog", (d) => d.accept());
+  await page.reload();
+  await expectValue(page.locator("#cash-input"), "340");
+}
+async function correctionAfterLostReplyAndRefusedDeleteSaves(page, shot) {
+  const loseReply = async (route) => {
+    if (route.request().method() === "POST") await route.fetch();
+    await route.abort();
+  };
+  const lossy = (url) => url.pathname.endsWith("/operations/status") || url.pathname.endsWith("/sheets");
+  await page.locator("#cash-input").fill("341");
+  await page.route(lossy, loseReply);
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await page.getByRole("alert").filter({ hasText: "Not sure it saved" }).waitFor();
+  await page.unroute(lossy, loseReply);
+  const dialog = page.getByRole("dialog");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await dialog.getByRole("alert").waitFor();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.locator("#cash-input").fill("342");
+  await save(page);
+  if (!(await stored(page)).startsWith("cash 34200,")) throw new Error(`correction not stored: ${await stored(page)}`);
+  await shot("corrected-after-lost-reply");
+}
+async function emptyScreenCannotReplaceOtherDevicesDay(page, other, shot) {
+  await other.goto("/");
+  await other.locator("#cash-input").fill("250");
+  await save(other);
+  await page.locator("#cash-input").fill("100");
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await saveRefused(page).waitFor();
+  await expectStored(page, "cash 25000, tng 0, costs ");
+  await shot("empty-day-save-refused");
+  page.once("dialog", (d) => d.accept());
+  await page.reload();
+  await expectValue(page.locator("#cash-input"), "250");
+  await page.locator("#cash-input").fill("100");
+  await save(page);
+  await expectStored(page, "cash 10000, tng 0, costs ");
+  await shot("empty-day-saved-after-reload");
+}
 
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
@@ -237,6 +304,8 @@ export default async function flow({ page, shot, openAs }) {
   await page.unroute("**/api/cloud-v1/sheets");
 
   await savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot);
+  await outdatedScreenCannotSaveEvenAfterARefresh(page, other, shot);
+  await correctionAfterLostReplyAndRefusedDeleteSaves(page, shot);
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);
@@ -259,4 +328,5 @@ export default async function flow({ page, shot, openAs }) {
   await expectValue(page.locator("#cash-input"), "");
   if (await page.getByRole("button", { name: "Delete Daily Sheet" }).count()) throw new Error("sheet still there");
   await shot("deleted");
+  await emptyScreenCannotReplaceOtherDevicesDay(page, other, shot);
 };

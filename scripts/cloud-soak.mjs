@@ -60,13 +60,14 @@ async function day(round) {
     await call(page, { query, round });
   }
   const costLines = Array.from({ length: rand(5, 30) }, () => ({ amountSen: rand(100, 50000), category: CATEGORIES[rand(0, 4)] }));
-  await write("sheets", "POST", { date, cashSen: rand(10000, 90000), tngSen: rand(0, 30000), costLines }, "sheet.save", round);
+  const before = await call("sheets", { query: `?date=${date}`, round });
+  await write("sheets", "POST", { date, updatedAt: before.data?.data?.sheet.updatedAt ?? null, cashSen: rand(10000, 90000), tngSen: rand(0, 30000), costLines }, "sheet.save", round);
   const sheet = await call("sheets", { query: `?date=${date}`, round });
   const add = await write("expenses", "POST", { month: TEST_MONTH, type: "utilities", amountSen: rand(100, 9000), note: null }, "expense.add", round);
   const replay = await call("expenses", { method: "POST", key: add.key, round,
     body: { month: TEST_MONTH, type: "utilities", amountSen: add.data?.expense?.amountSen, note: null } });
   log.write(`${JSON.stringify({ check: "expense-replay", round, sameId: !!add.data?.expense?.id && replay.data?.expense?.id === add.data.expense.id })}\n`);
-  if (add.data?.expense?.id) await write("expenses", "DELETE", { ids: [add.data.expense.id] }, "expense.delete", round);
+  if (add.data?.expense?.id) await write("expenses", "DELETE", { expenses: [{ id: add.data.expense.id, amountSen: add.data.expense.amountSen }] }, "expense.delete", round);
   const close = await write("close", "POST", { month: TEST_MONTH, cashOnHandSen: rand(0, 90000), tngOnHandSen: rand(0, 30000), note: "soak test" }, "month.close", round);
   if (close.status === 200 || close.status === 201) {
     await write("close/reopen", "POST", { month: TEST_MONTH, reason: "soak test" }, "month.reopen", round);

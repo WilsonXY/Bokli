@@ -1,11 +1,11 @@
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { adminActor, momActor, operationFixture } from "./write-fixtures";
+import { adminActor, momActor, operationFixture, shown } from "./write-fixtures";
 import { createD1Adapter } from "../d1";
 import { readMonthPage } from "../reads";
 import type { CloudReads } from "../../src/lib/cloud-contract";
 
-const day = (date: string, costLines: unknown[] = [], cashSen = 1000, tngSen = 500) => ({date,cashSen,tngSen,costLines});
+const day = (date: string, costLines: unknown[] = [], cashSen = 1000, tngSen = 500) => ({date,updatedAt:null as string|null,cashSen,tngSen,costLines});
 const line = (category: string, amountSen: unknown, note: unknown = null) => ({category,amountSen,note});
 const count = async (table: string) => env.BOKLI_DB.prepare(`SELECT count(*) AS n FROM ${table}`).first("n");
 afterEach(() => { vi.useRealTimers(); });
@@ -54,10 +54,24 @@ describe("Daily Sheet save", () => {
   it("replaces the whole sheet and keeps revenue that a save leaves out", async () => {
     const f = await operationFixture();
     await f.run("sheet.save", day("2026-01-02", [line("gas",100)]));
-    const {body} = await f.run("sheet.save", {date:"2026-01-02",tngSen:50,costLines:[line("restock",30)]});
+    const {body} = await f.run("sheet.save", {date:"2026-01-02",...await shown("2026-01-02"),tngSen:50,costLines:[line("restock",30)]});
     expect(body.sheet).toMatchObject({cashSen:1000,tngSen:50});
     expect(body.costLines).toHaveLength(1);
     expect(await count("daily_sheets")).toBe(1);
+  });
+
+  it("refuses a save that names another version of the day, or none", async () => {
+    const f = await operationFixture();
+    const save = (updatedAt: unknown) => f.run("sheet.save", {...day("2026-01-02", [line("gas",1)], 7, 7), updatedAt});
+    await expect(save("2026-01-02T00:00:00.000Z")).rejects.toMatchObject({status:409,code:"sheetChanged"});
+    expect(await count("daily_sheets")).toBe(0);
+    await f.run("sheet.save", day("2026-01-02"));
+    for (const stale of [null, undefined, "2026-01-02T00:00:00.000Z"])
+      await expect(save(stale)).rejects.toMatchObject({status:409,code:"sheetChanged"});
+    for (const malformed of ["", 5, "x".repeat(101)])
+      await expect(save(malformed)).rejects.toMatchObject({status:400,code:"saveError"});
+    expect(await env.BOKLI_DB.prepare("SELECT cash_sen FROM daily_sheets").first("cash_sen")).toBe(1000);
+    expect(await count("cost_lines")).toBe(0);
   });
 });
 
@@ -192,18 +206,30 @@ describe("Operating Expense delete", () => {
     const f = await operationFixture();
     const a = await f.run("expense.add", {month:"2026-01",type:"rental",amountSen:1,note:null});
     const b = await f.run("expense.add", {month:"2026-01",type:"wages",amountSen:1,note:null});
-    expect((await f.run("expense.delete", {ids:[a.body.expense.id,b.body.expense.id,999]})).body).toEqual({deleted:2});
-    await expect(f.run("expense.delete", {ids:[]})).rejects.toMatchObject({status:400,code:"saveError"});
-    await expect(f.run("expense.delete", {ids:["abc"]})).rejects.toMatchObject({status:400,code:"saveError"});
+    expect((await f.run("expense.delete", {expenses:[a.body.expense,b.body.expense,{id:999,amountSen:1}]})).body).toEqual({deleted:2});
+    await expect(f.run("expense.delete", {expenses:[]})).rejects.toMatchObject({status:400,code:"saveError"});
+    await expect(f.run("expense.delete", {expenses:[{id:"abc",amountSen:1}]})).rejects.toMatchObject({status:400,code:"saveError"});
+    await expect(f.run("expense.delete", {expenses:[null]})).rejects.toMatchObject({status:400,code:"saveError"});
+    await expect(f.run("expense.delete", {expenses:[{id:a.body.expense.id}]})).rejects.toMatchObject({status:400,code:"invalidAmount"});
     await expect(f.run("expense.delete", {})).rejects.toMatchObject({status:400,code:"saveError"});
+  });
+
+  it("deletes none when any shown amount is out of date", async () => {
+    const f = await operationFixture();
+    const add = async (type: string) => (await f.run("expense.add", {month:"2026-01",type,amountSen:100,note:null})).body.expense;
+    const [rental, wages] = [await add("rental"), await add("wages")];
+    await add("rental");
+    await expect(f.run("expense.delete", {expenses:[rental,wages]})).rejects.toMatchObject({status:409,code:"expenseChanged"});
+    expect(await count("operating_expenses")).toBe(2);
+    expect((await f.run("expense.delete", {expenses:[{...rental,amountSen:200},wages]})).body).toEqual({deleted:2});
   });
 
   it("refuses rows in a closed month and deletes them after a reopen", async () => {
     const f = await operationFixture();
     const {body} = await f.run("expense.add", {month:"2026-01",type:"rental",amountSen:1,note:null});
     await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:"x",confirmEmpty:true});
-    await expect(f.run("expense.delete", {ids:[body.expense.id]})).rejects.toMatchObject({status:409,code:"monthClosed"});
+    await expect(f.run("expense.delete", {expenses:[body.expense]})).rejects.toMatchObject({status:409,code:"monthClosed"});
     await f.run("month.reopen", {month:"2026-01",reason:"fix"}, adminActor);
-    expect((await f.run("expense.delete", {ids:[body.expense.id]})).body).toEqual({deleted:1});
+    expect((await f.run("expense.delete", {expenses:[body.expense]})).body).toEqual({deleted:1});
   });
 });

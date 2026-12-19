@@ -1,6 +1,6 @@
 import { env,fetchMock } from "cloudflare:test";
 import { expect,it } from "vitest";
-import { writeFixture,daily,expense,close,records,tables } from "./write-fixtures";
+import { writeFixture,shown,daily,expense,close,records,tables } from "./write-fixtures";
 import type { D1Database } from "@cloudflare/workers-types";
 
 async function image(db:D1Database) {
@@ -16,7 +16,7 @@ it.each([1,10])("recovers actual consuming schema, records and behavior at %sx v
   try {
     await f.send("sheets","POST",daily,"actual-sheet");
     const add=await (await f.send("expenses","POST",expense,"actual-expense")).json() as any;
-    await f.send("expenses","DELETE",{ids:[add.expense.id]},"actual-delete");
+    await f.send("expenses","DELETE",{expenses:[add.expense]},"actual-delete");
     const removable=await (await f.send("sheets","POST",{...daily,date:"2026-02-02"},"actual-sheet-before-delete")).json() as any;
     await f.send(`sheets?date=2026-02-02&id=${removable.sheet.id}&updatedAt=${encodeURIComponent(removable.sheet.updatedAt)}`,"DELETE",undefined,"actual-sheet-delete");
     await f.send("close","POST",close,"actual-close");
@@ -52,7 +52,8 @@ it.each([1,10])("recovers actual consuming schema, records and behavior at %sx v
     const later={...daily,date:"2026-02-03",cashSen:9999};
     const laterResponse=await f.send("sheets","POST",later,"later-valid");expect(laterResponse.status).toBe(201);
     const laterSaved=await laterResponse.json() as any;
-    const laterEdited=await (await f.send("sheets","POST",{...daily,cashSen:2300},"later-edit")).json() as any;
+    const edit={...daily,...await shown(),cashSen:2300};
+    const laterEdited=await (await f.send("sheets","POST",edit,"later-edit")).json() as any;
     const laterImage=await image(env.BOKLI_DB),laterSha256=await digest(laterImage);
     const restored=env.BOKLI_RECOVERY_DB;
     for(const object of checkpoint.schema.filter(s=>s.type==="table")) await restored.prepare(object.sql).run();
@@ -95,12 +96,12 @@ it.each([1,10])("recovers actual consuming schema, records and behavior at %sx v
     (expectedLater.rows.cloud_write_guard as Record<string,string>[])[0].maintenance="1";
     expect(await image(restored)).toEqual(expectedLater);
     const replay=await f.send("sheets","POST",later,"later-valid",f.mom,restored);expect(replay.status).toBe(201);expect(await replay.json()).toEqual(laterSaved);
-    expect(await (await f.send("sheets","POST",{...daily,cashSen:2300},"later-edit",f.mom,restored)).json()).toEqual(laterEdited);
+    expect(await (await f.send("sheets","POST",edit,"later-edit",f.mom,restored)).json()).toEqual(laterEdited);
     expect(await image(restored)).toEqual(expectedLater);
     await restored.prepare("UPDATE cloud_write_guard SET maintenance=0 WHERE id=1").run();
     expect((await f.send("close","POST",{...close,note:"reconcile later valid write"},"after-recovery-close",f.mom,restored)).status).toBe(201);
     expect(await restored.prepare("SELECT CAST(MAX(id) AS TEXT) AS id FROM month_close_events").first("id")).toBe("9223372036854775807");
-    expect((await f.send("sheets","POST",daily,"locked-after-restore",f.mom,restored)).status).toBe(409);
+    expect((await f.send("sheets","POST",{...daily,...await shown(daily.date,restored)},"locked-after-restore",f.mom,restored)).status).toBe(409);
     console.log("STAGE4_RECOVERY_SUMMARY",JSON.stringify({scale,schemaObjects:checkpoint.schema.length,rowCounts:Object.fromEntries(Object.entries(checkpoint.rows).map(([k,v])=>[k,(v as unknown[]).length])),checkpointSha256:await digest(checkpoint),laterSha256,localD1Exact:true,laterReconciliationExact:true,reconciliationStatements:reconciliation.length,nativeRemote:false}));
   } finally {fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();}
 },300000);

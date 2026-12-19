@@ -61,12 +61,12 @@ describe("ExpensesView frontend review fixes", () => {
 
       const rentalMerged = merged.find((m) => m.type === "rental");
       expect(rentalMerged).toBeDefined();
-      expect(rentalMerged?.ids).toEqual([101, 102, 103]);
+      expect(rentalMerged?.records.map((r) => r.id)).toEqual([101, 102, 103]);
       expect(rentalMerged?.amountSen).toBe(10000);
 
       const utilsMerged = merged.find((m) => m.type === "utilities");
       expect(utilsMerged).toBeDefined();
-      expect(utilsMerged?.ids).toEqual([104]);
+      expect(utilsMerged?.records).toEqual([{ id: 104, amountSen: 1500 }]);
       expect(utilsMerged?.amountSen).toBe(1500);
     });
 
@@ -85,7 +85,7 @@ describe("ExpensesView frontend review fixes", () => {
         type: "rental" as const,
         note: "Main Stall",
         amountSen: 10000,
-        ids: [101, 102, 103],
+        records: [{ id: 101, amountSen: 5000 }, { id: 102, amountSen: 3000 }, { id: 103, amountSen: 2000 }],
       };
 
       const html = ReactDOMServer.renderToStaticMarkup(
@@ -278,7 +278,7 @@ describe("ExpensesView frontend review fixes", () => {
             type: "rental",
             note: "Warehouse",
             amountSen: 120000000,
-            ids: [1],
+            records: [{ id: 1, amountSen: 120000000 }],
           },
         }),
       );

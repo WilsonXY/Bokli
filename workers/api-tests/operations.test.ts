@@ -1,6 +1,6 @@
 import { env, fetchMock } from "cloudflare:test";
 import { expect, it } from "vitest";
-import { adminActor, daily, expense, operationFixture, writeFixture } from "./write-fixtures";
+import { adminActor, daily, expense, operationFixture, shown, writeFixture } from "./write-fixtures";
 
 it("saves a Daily Sheet once per key, replaying the stored result", async () => {
   const f = await operationFixture();
@@ -15,7 +15,7 @@ it("refuses a save into a closed month with the mapped guard error", async () =>
   const f = await operationFixture();
   await f.run("sheet.save", daily);
   await f.run("month.close", {month:"2026-01",cashOnHandSen:1250,tngOnHandSen:0,note:null});
-  await expect(f.run("sheet.save", {...daily,cashSen:1})).rejects.toMatchObject({status:409,code:"monthClosed"});
+  await expect(f.run("sheet.save", {...daily,cashSen:1,...await shown()})).rejects.toMatchObject({status:409,code:"monthClosed"});
 });
 
 it("lets only the Admin reopen a Month Close", async () => {

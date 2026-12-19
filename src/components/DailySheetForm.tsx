@@ -3,7 +3,7 @@
 import React, { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
-import { save } from "@/lib/cloud-client";
+import { save, saveSheet } from "@/lib/cloud-client";
 import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
 import { useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
@@ -107,7 +107,7 @@ export function DailySheetForm({
   const initCashStr = initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen);
   const initTngStr = initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen);
   const [draft, dispatch] = useReducer(draftReducer, null, () =>
-    newDraft(date, { cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) })
+    newDraft(date, { updatedAt: initialSavedSheet?.updatedAt ?? null, cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) })
   );
   const { cashInput, tngInput, costLines, baseline } = draft;
   const isModified = isDraftModified(draft);
@@ -354,6 +354,7 @@ export function DailySheetForm({
 
   useEffect(() => {
     const snapshot = {
+      updatedAt: savedSheetUpdatedAt,
       cashInput: initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen),
       tngInput: initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen),
       costLines: mergeCostLines(initialCostLines),
@@ -370,7 +371,7 @@ export function DailySheetForm({
       setErrorMessage(null);
     }
     dispatch({ type: "loaded", date, snapshot });
-  }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines]);
+  }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines, savedSheetUpdatedAt]);
 
   function handleRevert() {
     dispatch({ type: "reverted" });
@@ -539,8 +540,9 @@ export function DailySheetForm({
     };
 
     try {
-      const reply = await save("sheet.save", {
+      const { reply, ...sent } = await saveSheet({
         date,
+        updatedAt: draft.updatedAt,
         cashSen: Number(cashSen),
         tngSen: Number(tngSen),
         costLines: consolidated
@@ -550,7 +552,8 @@ export function DailySheetForm({
             amountSen: l.amountSen,
             note: (l.note || "").trim() || undefined,
           })),
-      });
+      }, draft.unconfirmedKey);
+      dispatch({ type: "sent", date: savedDate, ...sent });
       if (!reply.saved) {
         if (reply.error.code === "sheetChanged") {
           datesBlockedUntilPageReload.add(savedDate);
@@ -578,7 +581,7 @@ export function DailySheetForm({
         dispatch({
           type: "saved",
           date: savedDate,
-          snapshot: { cashInput: savedCash, tngInput: savedTng, costLines: savedCostLines },
+          snapshot: { updatedAt: data.sheet.updatedAt, cashInput: savedCash, tngInput: savedTng, costLines: savedCostLines },
         });
       }
 
