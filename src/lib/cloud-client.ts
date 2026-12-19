@@ -36,7 +36,7 @@ interface Saves {
 export type SaveInput<O extends CloudOperation> = Saves[O] extends { query: infer Q } ? Q : Saves[O] extends { body: infer B } ? B : never;
 export type SaveOutcome<O extends CloudOperation> =
   | { saved: true; result: Saves[O]["result"] }
-  | { saved: false; error: ApiErrorPayload };
+  | { saved: false; error: ApiErrorPayload; unconfirmedKey?: string };
 
 const routes = Object.fromEntries(
   Object.entries(cloudOperations).map(([route, operation]) => [operation, route.split(" ")]),
@@ -127,9 +127,11 @@ async function lookup(operation: CloudOperation, key: string, actor: string): Pr
   }
 }
 
-const outcomeUnknown = { saved: false, error: { code: "outcomeUnknown", error: "Save outcome unknown" } } as const;
+const unknownOutcome = (unconfirmedKey: string) =>
+  ({ saved: false, error: { code: "outcomeUnknown", error: "Save outcome unknown" }, unconfirmedKey }) as const;
 
 export async function save<O extends CloudOperation>(operation: O, input: SaveInput<O>): Promise<SaveOutcome<O>> {
+  let key = "";
   try {
     const actor = String((await cloudIdentity()).id);
     const [method, page] = routes[operation];
@@ -137,16 +139,16 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
     const now = Date.now();
     const entries = load(now);
     const prior = entries.find((e) => e.operation === operation && e.input === body);
-    const key = prior?.key ?? newKey();
+    key = prior?.key ?? newKey();
     if (prior) {
       const status = await lookup(operation, key, actor);
-      if (!status) return outcomeUnknown;
+      if (!status) return unknownOutcome(key);
       if (status.saved) {
         let dayChangedSinceThatSave = false;
         if (operation === "sheet.save") {
           const { date } = input as SaveInput<"sheet.save">;
           const day = await cloudRead("sheets", `?date=${date}`, AbortSignal.timeout(READ_DEADLINE_MS)).catch(() => null);
-          if (day?.data === undefined) return outcomeUnknown;
+          if (day?.data === undefined) return unknownOutcome(key);
           const savedSheet = (status.result as Saves["sheet.save"]["result"]).sheet;
           dayChangedSinceThatSave = day.data?.sheet.id !== savedSheet.id || day.data.sheet.updatedAt !== savedSheet.updatedAt;
         }
@@ -174,36 +176,26 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
     settle(key);
     return reply.ok ? { saved: true, result: data } : { saved: false, error: { error: data.error, code: data.code } };
   } catch (err) {
-    if (err instanceof CloudOutcomeUnknownError) return outcomeUnknown;
+    if (err instanceof CloudOutcomeUnknownError) return unknownOutcome(key);
     const { message, code } = err as { message?: string; code?: string };
     return { saved: false, error: { error: message, code } };
   }
 }
 
-export type SheetSave = SaveInput<"sheet.save">;
-
-async function versionAfter(unconfirmed: SheetSave): Promise<string | null | undefined> {
-  const entry = load().find((e) => e.operation === "sheet.save" && e.input === JSON.stringify(unconfirmed));
-  if (!entry) return unconfirmed.updatedAt;
-  const actor = await cloudIdentity().then((i) => String(i.id), () => null);
-  const status = actor && (await lookup("sheet.save", entry.key, actor));
-  if (!status) return undefined;
-  return status.saved ? (status.result as Saves["sheet.save"]["result"]).sheet.updatedAt : unconfirmed.updatedAt;
-}
-
 export async function saveSheet(
-  input: SheetSave,
-  unconfirmed: SheetSave | null,
-): Promise<{ reply: SaveOutcome<"sheet.save">; updatedAt: string | null; unconfirmed: SheetSave | null }> {
+  input: SaveInput<"sheet.save">,
+  unconfirmedKey: string | null,
+): Promise<{ reply: SaveOutcome<"sheet.save">; updatedAt: string | null; unconfirmedKey: string | null }> {
   let { updatedAt } = input;
-  if (unconfirmed && JSON.stringify(unconfirmed) !== JSON.stringify(input)) {
-    const version = await versionAfter(unconfirmed);
-    if (version === undefined) return { reply: outcomeUnknown, updatedAt, unconfirmed };
-    updatedAt = version;
+  const body = JSON.stringify(input);
+  if (unconfirmedKey && !load().some((e) => e.key === unconfirmedKey && e.input === body)) {
+    const actor = await cloudIdentity().then((i) => String(i.id), () => null);
+    const status = actor && (await lookup("sheet.save", unconfirmedKey, actor));
+    if (!status) return { reply: unknownOutcome(unconfirmedKey), updatedAt, unconfirmedKey };
+    if (status.saved) updatedAt = (status.result as Saves["sheet.save"]["result"]).sheet.updatedAt;
   }
-  const sent = { ...input, updatedAt };
-  const reply = await save("sheet.save", sent);
-  return { reply, updatedAt, unconfirmed: !reply.saved && reply.error.code === "outcomeUnknown" ? sent : null };
+  const reply = await save("sheet.save", { ...input, updatedAt });
+  return { reply, updatedAt, unconfirmedKey: (!reply.saved && reply.unconfirmedKey) || null };
 }
 
 export async function checkUnconfirmed<O extends CloudOperation>(

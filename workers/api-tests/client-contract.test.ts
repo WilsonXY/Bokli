@@ -241,7 +241,7 @@ describe("after a save whose reply was lost", () => {
       press: async (figures: Partial<typeof daily>, during: Net = "ok") => {
         page.switchTo();
         [net, cut] = [during, false];
-        const { reply, ...sent } = await page.saveSheet({ ...daily, ...figures, updatedAt: draft.updatedAt }, draft.unconfirmed);
+        const { reply, ...sent } = await page.saveSheet({ ...daily, ...figures, updatedAt: draft.updatedAt }, draft.unconfirmedKey);
         [net, cut] = ["ok", false];
         draft = draftReducer(draft, { type: "sent", date: daily.date, ...sent });
         return reply;
@@ -273,6 +273,26 @@ describe("after a save whose reply was lost", () => {
     await press({ cashSen: 100 }, "reply lost");
     const tooBig = { cashSen: Number.MAX_SAFE_INTEGER, tngSen: 1, costLines: [{ category: "gas", amountSen: 1, note: null }] };
     expect(await press(tooBig)).toMatchObject(changed("moneyRange"));
+    expect(await press({ cashSen: 200 })).toMatchObject({ saved: true });
+  });
+
+  it.each([["corrected", 200], ["unchanged", 150]])("saves the %s figures after a refused delete in between", async (_, cashSen) => {
+    const fx = await writeFixture();
+    const first = (await saved((await openPage(fx, fx.mom)).save("sheet.save", daily))).sheet;
+    const { page, press } = await screen(fx);
+    await press({ cashSen: 150 }, "reply lost");
+    expect(await page.save("sheet.delete", { date: daily.date, id: first.id, updatedAt: first.updatedAt })).toMatchObject(changed("sheetChanged"));
+    expect(await press({ cashSen })).toMatchObject({ saved: true });
+    expect(await shownDay(page)).toMatchObject({ cashSen });
+  });
+
+  it("lets her correct the figures after another tab was refused on the same day", async () => {
+    const fx = await writeFixture();
+    const storage = new Map<string, string>();
+    const otherTab = await screen(fx, storage);
+    const { press } = await screen(fx, storage);
+    await press({ cashSen: 100 }, "reply lost");
+    expect(await otherTab.press({ cashSen: 300 })).toMatchObject(changed("sheetChanged"));
     expect(await press({ cashSen: 200 })).toMatchObject({ saved: true });
   });
 

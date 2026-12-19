@@ -186,11 +186,10 @@ describe("the version of the day the draft is based on", () => {
   });
 
   it("remembers a save of unknown outcome until other figures are on screen", () => {
-    const unconfirmed = { date: day, updatedAt: "v1", costLines: [] };
-    const sent: DraftEvent = { type: "sent", date: day, updatedAt: "v1", unconfirmed };
-    expect(run(typed, sent, load)).toMatchObject({ updatedAt: "v1", unconfirmed });
-    expect(run(typed, sent, load, { type: "reverted" })).toMatchObject({ updatedAt: "v2", unconfirmed: null });
-    expect(run(typed, sent, { type: "sent", date: day, updatedAt: "v2", unconfirmed: null })).toMatchObject({ updatedAt: "v2", unconfirmed: null });
+    const sent: DraftEvent = { type: "sent", date: day, updatedAt: "v1", unconfirmedKey: "k" };
+    expect(run(typed, sent, load)).toMatchObject({ updatedAt: "v1", unconfirmedKey: "k" });
+    expect(run(typed, sent, load, { type: "reverted" })).toMatchObject({ updatedAt: "v2", unconfirmedKey: null });
+    expect(run(typed, sent, { type: "sent", date: day, updatedAt: "v2", unconfirmedKey: null })).toMatchObject({ updatedAt: "v2", unconfirmedKey: null });
     expect(run({ ...sent, date: "2026-05-16" })).toBe(loaded);
   });
 

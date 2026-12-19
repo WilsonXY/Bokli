@@ -47,7 +47,7 @@ const pending = () => JSON.parse(stored.get("bokli.pendingSaves") ?? "[]");
 it("keeps one key per input and asks status before resending an unknown save", async () => {
   const { save } = await page();
   replies.push(lost, lost);
-  expect(await save("sheet.save", sheet(100))).toEqual({ saved: false, error: { code: "outcomeUnknown", error: "Save outcome unknown" } });
+  expect(await save("sheet.save", sheet(100))).toEqual({ saved: false, error: { code: "outcomeUnknown", error: "Save outcome unknown" }, unconfirmedKey: sent[0].key });
   const key = sent[0].key;
   expect(key).toMatch(/^[0-9a-f]{32}$/);
   expect(sent.map((s) => s.actor)).toEqual(["7", "7"]);
@@ -193,10 +193,10 @@ it("never lets an older unconfirmed save answer for a later save of the same rec
 it("sends nothing while it can't tell whether the save being corrected went through", async () => {
   const { saveSheet } = await page();
   replies.push(lost, lost);
-  const { unconfirmed } = await saveSheet(sheet(100), null);
-  expect(unconfirmed).toEqual(sheet(100));
+  const { unconfirmedKey } = await saveSheet(sheet(100), null);
+  expect(unconfirmedKey).toBe(sent[0].key);
   replies.push(lost);
-  expect(await saveSheet(sheet(150), unconfirmed)).toMatchObject({ reply: { saved: false, error: { code: "outcomeUnknown" } }, updatedAt: null, unconfirmed });
+  expect(await saveSheet(sheet(150), unconfirmedKey)).toMatchObject({ reply: { saved: false, error: { code: "outcomeUnknown" } }, updatedAt: null, unconfirmedKey });
   expect(sent[2]).toMatchObject(status(sent[0].key));
   expect(sent).toHaveLength(3);
   expect(pending()).toMatchObject([{ key: sent[0].key }]);

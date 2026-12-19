@@ -552,7 +552,7 @@ export function DailySheetForm({
             amountSen: l.amountSen,
             note: (l.note || "").trim() || undefined,
           })),
-      }, draft.unconfirmed);
+      }, draft.unconfirmedKey);
       dispatch({ type: "sent", date: savedDate, ...sent });
       if (!reply.saved) {
         if (reply.error.code === "sheetChanged") {
