@@ -2,9 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Noto Sans SC Fallback";
+  src: local("Arial");
+  ascent-override: 110.73%;
+  descent-override: 27.49%;
+  line-gap-override: 0%;
+  size-adjust: 104.76%;
+}
+
 @layer base {
   :root {
     color-scheme: light;
+    --font-noto-sans-sc: "Noto Sans SC Variable", "Noto Sans SC Fallback";
     --mobile-nav-height: calc(4rem + env(safe-area-inset-bottom, 0px));
 
     /* Warm paper-porcelain surfaces (Bright Mode default) */
