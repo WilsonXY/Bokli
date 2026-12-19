@@ -30,6 +30,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -51,16 +52,17 @@ it("keeps one key per input and asks status before resending an unknown save", a
   expect(key).toMatch(/^[0-9a-f]{32}$/);
   expect(sent.map((s) => s.actor)).toEqual(["7", "7"]);
 
-  replies.push(() => Response.json({ saved: true, status: 201, result: { sheet: { id: 1 } } }));
-  expect(await save("sheet.save", sheet(100))).toEqual({ saved: true, result: { sheet: { id: 1 } } });
+  const stored = { sheet: { id: 1, updatedAt: "t1" } };
+  replies.push(() => Response.json({ saved: true, status: 201, result: stored }), () => Response.json({ data: stored }));
+  expect(await save("sheet.save", sheet(100))).toEqual({ saved: true, result: stored });
   expect(sent[2]).toMatchObject(status(key));
-  expect(sent).toHaveLength(3);
+  expect(sent.map((s) => s.method)).toEqual(["POST", "GET", "GET", "GET"]);
   expect(pending()).toEqual([]);
 
   replies.push(() => Response.json({ sheet: { id: 1 } }, { status: 201 }));
   await save("sheet.save", sheet(200));
-  expect(sent[3]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" });
-  expect(sent[3].key).not.toBe(key);
+  expect(sent[4]).toMatchObject({ method: "POST", url: "/api/cloud-v1/sheets" });
+  expect(sent[4].key).not.toBe(key);
 });
 
 it("sends the same key again for an unchanged input whose save was not stored", async () => {
@@ -203,6 +205,47 @@ it("treats a status answer of saved without a result as unknown", async () => {
   replies.push(() => Response.json({ saved: true }));
   expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
   expect(pending()).toHaveLength(1);
+});
+
+it.each([
+  ["cannot be read", lost],
+  ["arrives cut off", () => new Response('{"data":{"sheet"')],
+])("stays unknown and keeps the key when the day %s after a saved answer", async (_, dayReply) => {
+  const { save } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  replies.push(() => Response.json({ saved: true, status: 201, result: { sheet: { id: 1, updatedAt: "t1" } } }), dayReply);
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect(sent[3]).toMatchObject({ method: "GET", url: "/api/cloud-v1/sheets?date=2026-10-01" });
+  expect(pending()).toMatchObject([{ key: sent[0].key }]);
+});
+
+it("refuses when the day was deleted and entered again within the same second", async () => {
+  const { save } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  const day = (id: number) => ({ sheet: { id, updatedAt: "2026-10-01 01:00:00" } });
+  replies.push(() => Response.json({ saved: true, status: 201, result: day(1) }), () => Response.json({ data: day(2) }));
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "sheetChanged" } });
+});
+
+const savedAnswer = () => Response.json({ saved: true, status: 201, result: { sheet: { id: 1, updatedAt: "t1" } } });
+it.each([
+  ["status check", []],
+  ["day read", [savedAnswer]],
+])("gives up on a stalled %s at the read deadline and keeps the key", async (_, before) => {
+  const { save, READ_DEADLINE_MS } = await page();
+  replies.push(lost, lost);
+  await save("sheet.save", sheet(100));
+  const deadline = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+  replies.push(...before, (r) => new Promise((_resolve, reject) => {
+    r.signal.addEventListener("abort", () => reject(r.signal.reason));
+    deadline.abort();
+  }));
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  expect(timeout).toHaveBeenLastCalledWith(READ_DEADLINE_MS);
+  expect(pending()).toMatchObject([{ key: sent[0].key }]);
 });
 
 it("keeps the key when the resend after a not-saved answer loses its reply too", async () => {

@@ -2,8 +2,8 @@ import { CLOUD_API_PREFIX, cloudOperations, type CloudMutation, type CloudOperat
 import type { ApiErrorPayload } from "./i18n";
 import { CloudOutcomeUnknownError, sendCloudWrite } from "./cloud-write";
 
-async function getJson<T>(url: string, headers?: HeadersInit): Promise<T> {
-  const res = await fetch(url, { headers, cache: "no-store", credentials: "same-origin" });
+async function getJson<T>(url: string, headers?: HeadersInit, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { headers, signal, cache: "no-store", credentials: "same-origin" });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error ?? `HTTP ${res.status}`), { code: data.code });
   return data;
@@ -20,8 +20,8 @@ export function cloudIdentity(): Promise<CloudReads["identity"]> {
   return identity;
 }
 
-export function cloudRead<K extends Exclude<keyof CloudReads, "identity">>(page: K, query = ""): Promise<CloudReads[K]> {
-  return getJson(`${CLOUD_API_PREFIX}/${page}${query}`);
+export function cloudRead<K extends Exclude<keyof CloudReads, "identity">>(page: K, query = "", signal?: AbortSignal): Promise<CloudReads[K]> {
+  return getJson(`${CLOUD_API_PREFIX}/${page}${query}`, undefined, signal);
 }
 
 type Route<Method, Page extends string> = Extract<CloudMutation, { method: Method; path: `${typeof CLOUD_API_PREFIX}/${Page}` }>;
@@ -118,7 +118,7 @@ async function lookup(operation: CloudOperation, key: string, actor: string): Pr
   url.searchParams.set("operation", operation);
   url.searchParams.set("operationId", key);
   try {
-    const answer = await getJson<CloudOperationStatus>(url.href, { "X-Bokli-Actor-Id": actor });
+    const answer = await getJson<CloudOperationStatus>(url.href, { "X-Bokli-Actor-Id": actor }, AbortSignal.timeout(READ_DEADLINE_MS));
     const result = answer?.saved === true ? answer.result : null;
     const valid = answer?.saved === false || (typeof result === "object" && result !== null && !Array.isArray(result));
     return valid ? answer : null;
@@ -142,7 +142,16 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
       const status = await lookup(operation, key, actor);
       if (!status) return outcomeUnknown;
       if (status.saved) {
+        let dayChangedSinceThatSave = false;
+        if (operation === "sheet.save") {
+          const { date } = input as SaveInput<"sheet.save">;
+          const day = await cloudRead("sheets", `?date=${date}`, AbortSignal.timeout(READ_DEADLINE_MS)).catch(() => null);
+          if (day?.data === undefined) return outcomeUnknown;
+          const savedSheet = (status.result as Saves["sheet.save"]["result"]).sheet;
+          dayChangedSinceThatSave = day.data?.sheet.id !== savedSheet.id || day.data.sheet.updatedAt !== savedSheet.updatedAt;
+        }
         settle(key);
+        if (dayChangedSinceThatSave) return { saved: false, error: { code: "sheetChanged", error: "Daily Sheet changed since this save" } };
         return { saved: true, result: status.result as Saves[O]["result"] };
       }
     } else {

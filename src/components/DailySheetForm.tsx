@@ -55,6 +55,7 @@ export interface DailySheetFormProps {
 }
 
 const SUCCESS_BANNER_MS = 3500;
+const datesBlockedUntilPageReload = new Set<string>();
 
 // The delete-sheet modal may only open while no other confirmation is open:
 // the save and Cost Line delete confirmations render later at the same z-50,
@@ -377,7 +378,7 @@ export function DailySheetForm({
       prev !== null && prev < baseline.costLines.length ? prev : null
     );
     setShowDiscardDraftModal(false);
-    setErrorMessage(null);
+    setErrorMessage(datesBlockedUntilPageReload.has(date) ? t.sheetChangedSaveError : null);
     setNoteErrorIndex(null);
     setCostAmountErrorIndex(null);
   }
@@ -551,6 +552,12 @@ export function DailySheetForm({
           })),
       });
       if (!reply.saved) {
+        if (reply.error.code === "sheetChanged") {
+          datesBlockedUntilPageReload.add(savedDate);
+          setShowConfirmModal(false);
+          setErrorMessage(t.sheetChangedSaveError);
+          return false;
+        }
         showSaveError(translateApiError(reply.error, t));
         return false;
       }
@@ -746,6 +753,10 @@ export function DailySheetForm({
   };
 
   function handleSaveTrigger() {
+    if (datesBlockedUntilPageReload.has(date)) {
+      setErrorMessage(t.sheetChangedSaveError);
+      return;
+    }
     if (hasParseError || cashSen === null || tngSen === null) {
       setErrorMessage(t.invalidAmount);
       return;
