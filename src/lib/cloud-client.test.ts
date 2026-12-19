@@ -206,11 +206,14 @@ it("treats a status answer of saved without a result as unknown", async () => {
   expect(pending()).toHaveLength(1);
 });
 
-it("stays unknown and keeps the key when the day cannot be read after a saved answer", async () => {
+it.each([
+  ["cannot be read", lost],
+  ["arrives cut off", () => new Response('{"data":{"sheet"')],
+])("stays unknown and keeps the key when the day %s after a saved answer", async (_, dayReply) => {
   const { save } = await page();
   replies.push(lost, lost);
   await save("sheet.save", sheet(100));
-  replies.push(() => Response.json({ saved: true, status: 201, result: { sheet: { id: 1, updatedAt: "t1" } } }), lost);
+  replies.push(() => Response.json({ saved: true, status: 201, result: { sheet: { id: 1, updatedAt: "t1" } } }), dayReply);
   expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
   expect(sent[3]).toMatchObject({ method: "GET", url: "/api/cloud-v1/sheets?date=2026-10-01" });
   expect(pending()).toMatchObject([{ key: sent[0].key }]);

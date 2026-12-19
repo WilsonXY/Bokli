@@ -146,7 +146,7 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
         if (operation === "sheet.save") {
           const { date } = input as SaveInput<"sheet.save">;
           const day = await cloudRead("sheets", `?date=${date}`).catch(() => null);
-          if (!day) return outcomeUnknown;
+          if (day?.data === undefined) return outcomeUnknown;
           dayChangedSinceThatSave = day.data?.sheet.updatedAt !== (status.result as Saves["sheet.save"]["result"]).sheet.updatedAt;
         }
         settle(key);
