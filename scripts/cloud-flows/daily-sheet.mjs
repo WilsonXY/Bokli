@@ -93,11 +93,20 @@ async function savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot) {
   await alert.filter({ hasText: "so nothing was saved" }).waitFor();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await shot("save-refused-day-changed");
+  await alert.getByRole("button", { name: "Close" }).click();
+  await alert.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await alert.filter({ hasText: "so nothing was saved" }).waitFor();
+  if (await page.getByRole("dialog").count()) throw new Error("confirm dialog opened before a reload");
+  await shot("save-still-refused-before-reload");
   if (!(await stored(page)).startsWith("cash 33000,")) throw new Error(`other device's cash lost: ${await stored(page)}`);
   page.once("dialog", (d) => d.accept());
   await page.reload();
   await expectValue(page.locator("#cash-input"), "330");
   await shot("save-refused-reloaded");
+  await page.locator("#cash-input").fill("320");
+  await save(page);
+  if (!(await stored(page)).startsWith("cash 32000,")) throw new Error(`save after reload not stored: ${await stored(page)}`);
 }
 
 export default async function flow({ page, shot, openAs }) {

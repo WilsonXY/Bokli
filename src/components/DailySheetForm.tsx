@@ -136,6 +136,7 @@ export function DailySheetForm({
   const sheetExists = savedSheet !== null;
   const deleteSheetBtnRef = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
+  const [reloadRequired, setReloadRequired] = useState(false);
   const cashInputRef = useRef<HTMLInputElement>(null);
   const addCostBtnRef = useRef<HTMLButtonElement>(null);
   const discardDraftBtnRef = useRef<HTMLButtonElement>(null);
@@ -552,11 +553,9 @@ export function DailySheetForm({
       });
       if (!reply.saved) {
         if (reply.error.code === "sheetChanged") {
+          setReloadRequired(true);
           setShowConfirmModal(false);
           setErrorMessage(t.sheetChangedSaveError);
-          startTransition(() => {
-            refresh();
-          });
           return false;
         }
         showSaveError(translateApiError(reply.error, t));
@@ -754,6 +753,10 @@ export function DailySheetForm({
   };
 
   function handleSaveTrigger() {
+    if (reloadRequired) {
+      setErrorMessage(t.sheetChangedSaveError);
+      return;
+    }
     if (hasParseError || cashSen === null || tngSen === null) {
       setErrorMessage(t.invalidAmount);
       return;

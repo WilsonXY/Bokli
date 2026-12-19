@@ -99,7 +99,9 @@ it("refuses the same Daily Sheet again when another device changed the day after
   const cash = async () => (await cloudRead("sheets", `?date=${daily.date}`)).data?.sheet.cashSen;
   expect(await save("sheet.save", daily)).toMatchObject({ saved: false, error: { code: "sheetChanged" } });
   expect(await cash()).toBe(25000);
-  await saved(save("sheet.save", daily));
+
+  const reloaded = await openPage(fx, fx.mom, { storage });
+  await saved(reloaded.save("sheet.save", daily));
   expect(await cash()).toBe(daily.cashSen);
 });
 
