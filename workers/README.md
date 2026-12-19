@@ -86,8 +86,8 @@ their status returns no result (an unknown owner returns 409, never false certai
 Already accepted scoped results take precedence over later imported key collisions.
 Import/ownership approval is a later prerequisite.
 
-Whole Daily Sheet replacement remains last-complete-save-wins, with retained IDs
-and monotonic delete tokens. Cost Lines are capped at 30 before/after grouping;
+A Daily Sheet save replaces the whole sheet, and only the version its screen showed;
+the ID is kept and `updatedAt` always moves forward. Cost Lines are capped at 30 before/after grouping;
 bulk expense deletion at 50 IDs. Close compares exact component totals and sheet
 count in the commit and makes at most three stale-snapshot attempts, then 409.
 Maintenance is DB-backed and checked at commit; there is no runtime toggle route.

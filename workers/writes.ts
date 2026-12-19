@@ -198,7 +198,7 @@ const saveSheet: Run = async (db, {identity, email}, key, body) => {
   const payload = JSON.stringify({ date: businessDate, cashSen: cash, tngSen: tng, costLines: lines, updatedAt });
   const response = await commit(db,identity,email,"sheet.save",key,payload,(pending,guard) => [
     guard(sql`(SELECT updated_at FROM daily_sheets WHERE date=${businessDate}) IS NOT ${updatedAt}`,"BOKLI_SHEET_CHANGED"),
-    sql`INSERT INTO daily_sheets(date,cash_sen,tng_sen,updated_at) SELECT ${businessDate},COALESCE(${cash},0),COALESCE(${tng},0),${new Date().toISOString()} WHERE ${pending}
+    sql`INSERT INTO daily_sheets(date,cash_sen,tng_sen,updated_at) SELECT ${businessDate},COALESCE(${cash},0),COALESCE(${tng},0),strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE ${pending}
       ON CONFLICT(date) DO UPDATE SET cash_sen=COALESCE(${cash},cash_sen),tng_sen=COALESCE(${tng},tng_sen),
       updated_at=max(${new Date().toISOString()},coalesce(strftime('%Y-%m-%dT%H:%M:%fZ',updated_at,'+0.001 seconds'),${new Date().toISOString()}))`,
     sql`DELETE FROM cost_lines WHERE daily_sheet_id=(SELECT id FROM daily_sheets WHERE date=${businessDate}) AND ${pending}`,

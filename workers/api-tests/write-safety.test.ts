@@ -1,5 +1,5 @@
 import { env,fetchMock } from "cloudflare:test";
-import { beforeEach,afterEach,expect,it,vi } from "vitest";
+import { beforeEach,afterEach,expect,it,onTestFinished,vi } from "vitest";
 import { writeFixture,shown,daily,expense,records,instrument } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;
 beforeEach(async()=>{f=await writeFixture();});
@@ -19,7 +19,9 @@ it("gives every save of a day a strictly later timestamp",async()=>{
   expect(stamps.slice(1)).toEqual([...new Set(stamps.slice(1))].sort());
   expect(new Set(stamps).size).toBe(4);
 });
-it("refuses a save that still shows a day deleted and entered again within the same second",async()=>{
+it("refuses a save that still shows a day deleted and entered again, even at the same Worker clock time",async()=>{
+  vi.useFakeTimers({toFake:["Date"],now:Date.now()});
+  onTestFinished(()=>{vi.useRealTimers();});
   const first=(await (await f.send("sheets","POST",daily,"first")).json() as any).sheet;
   expect((await f.send(`sheets?${new URLSearchParams({date:daily.date,id:String(first.id),updatedAt:first.updatedAt})}`,"DELETE",undefined,"delete")).status).toBe(200);
   expect((await f.send("sheets","POST",{...daily,cashSen:5000},"again")).status).toBe(201);
