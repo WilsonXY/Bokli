@@ -70,7 +70,16 @@ async function refusedDeleteShowsOtherDevice(page, other, amount, shot) {
   if (await page.getByRole("button", { name: "Save Sheet" }).isEnabled()) throw new Error("Save enabled after a refused delete");
 }
 async function savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot) {
-  const alert = page.getByRole("alert").filter({ visible: true });
+  const unsure = page.getByRole("alert").filter({ hasText: "Not sure it saved" });
+  const refused = page.getByRole("alert").filter({ hasText: "so nothing was saved" });
+  const expectSaveStillRefused = async () => {
+    await refused.getByRole("button", { name: "Close" }).click();
+    await refused.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Save Sheet" }).click();
+    await refused.or(page.getByRole("button", { name: "Confirm & Save" })).waitFor();
+    if (await page.getByRole("dialog").count()) throw new Error("save allowed before a reload");
+    if (!(await stored(page)).startsWith("cash 33000,")) throw new Error(`other device's cash lost: ${await stored(page)}`);
+  };
   const loseReply = async (route) => {
     if (route.request().method() === "POST") await route.fetch();
     if (route.request().method() === "POST" || route.request().url().includes("operations/status")) await route.abort();
@@ -80,7 +89,7 @@ async function savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot) {
   await page.locator("#cash-input").fill("320");
   await page.getByRole("button", { name: "Save Sheet" }).click();
   await page.getByRole("button", { name: "Confirm & Save" }).click();
-  await alert.filter({ hasText: "Not sure it saved" }).waitFor();
+  await unsure.waitFor();
   await shot("save-reply-lost");
   await page.unroute("**/api/cloud-v1/**", loseReply);
 
@@ -90,16 +99,25 @@ async function savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot) {
   await save(other);
 
   await page.getByRole("button", { name: "Confirm & Save" }).click();
-  await alert.filter({ hasText: "so nothing was saved" }).waitFor();
+  await refused.waitFor();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await shot("save-refused-day-changed");
-  await alert.getByRole("button", { name: "Close" }).click();
-  await alert.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Save Sheet" }).click();
-  await alert.filter({ hasText: "so nothing was saved" }).waitFor();
-  if (await page.getByRole("dialog").count()) throw new Error("confirm dialog opened before a reload");
+  await expectSaveStillRefused();
   await shot("save-still-refused-before-reload");
-  if (!(await stored(page)).startsWith("cash 33000,")) throw new Error(`other device's cash lost: ${await stored(page)}`);
+
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard Changes" }).click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await refused.waitFor();
+  await page.getByRole("button", { name: "Prev Day" }).click();
+  await page.waitForURL("**/?date=*");
+  await expectValue(page.locator("#cash-input"), "");
+  await page.getByRole("button", { name: "Next Day" }).click();
+  await expectValue(page.locator("#cash-input"), "330");
+  await page.locator("#cash-input").fill("320");
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await refused.or(page.getByRole("button", { name: "Confirm & Save" })).waitFor();
+  await expectSaveStillRefused();
   page.once("dialog", (d) => d.accept());
   await page.reload();
   await expectValue(page.locator("#cash-input"), "330");
