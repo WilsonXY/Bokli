@@ -551,6 +551,14 @@ export function DailySheetForm({
           })),
       });
       if (!reply.saved) {
+        if (reply.error.code === "sheetChanged") {
+          setShowConfirmModal(false);
+          setErrorMessage(t.sheetChangedSaveError);
+          startTransition(() => {
+            refresh();
+          });
+          return false;
+        }
         showSaveError(translateApiError(reply.error, t));
         return false;
       }

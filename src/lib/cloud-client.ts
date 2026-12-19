@@ -142,7 +142,15 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
       const status = await lookup(operation, key, actor);
       if (!status) return outcomeUnknown;
       if (status.saved) {
+        let dayChangedSinceThatSave = false;
+        if (operation === "sheet.save") {
+          const { date } = input as SaveInput<"sheet.save">;
+          const day = await cloudRead("sheets", `?date=${date}`).catch(() => null);
+          if (!day) return outcomeUnknown;
+          dayChangedSinceThatSave = day.data?.sheet.updatedAt !== (status.result as Saves["sheet.save"]["result"]).sheet.updatedAt;
+        }
         settle(key);
+        if (dayChangedSinceThatSave) return { saved: false, error: { code: "sheetChanged", error: "Daily Sheet changed since this save" } };
         return { saved: true, result: status.result as Saves[O]["result"] };
       }
     } else {

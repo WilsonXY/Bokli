@@ -69,6 +69,36 @@ async function refusedDeleteShowsOtherDevice(page, other, amount, shot) {
   if (await page.getByText(/^Unsaved/).filter({ visible: true }).count()) throw new Error("unsaved after a refused delete");
   if (await page.getByRole("button", { name: "Save Sheet" }).isEnabled()) throw new Error("Save enabled after a refused delete");
 }
+async function savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot) {
+  const alert = page.getByRole("alert").filter({ visible: true });
+  const loseReply = async (route) => {
+    if (route.request().method() === "POST") await route.fetch();
+    if (route.request().method() === "POST" || route.request().url().includes("operations/status")) await route.abort();
+    else await route.continue();
+  };
+  await page.route("**/api/cloud-v1/**", loseReply);
+  await page.locator("#cash-input").fill("320");
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await alert.filter({ hasText: "Not sure it saved" }).waitFor();
+  await shot("save-reply-lost");
+  await page.unroute("**/api/cloud-v1/**", loseReply);
+
+  await other.goto("/");
+  await expectValue(other.locator("#cash-input"), "320");
+  await other.locator("#cash-input").fill("330");
+  await save(other);
+
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await alert.filter({ hasText: "so nothing was saved" }).waitFor();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await shot("save-refused-day-changed");
+  if (!(await stored(page)).startsWith("cash 33000,")) throw new Error(`other device's cash lost: ${await stored(page)}`);
+  page.once("dialog", (d) => d.accept());
+  await page.reload();
+  await expectValue(page.locator("#cash-input"), "330");
+  await shot("save-refused-reloaded");
+}
 
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
@@ -178,6 +208,8 @@ export default async function flow({ page, shot, openAs }) {
   await expectRows(page, "RM12.50");
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page.unroute("**/api/cloud-v1/sheets");
+
+  await savingAgainAfterLostReplyKeepsOtherDevice(page, other, shot);
 
   // This page load knows the month (today has its dot) before the delete...
   today = await openCalendar(page);

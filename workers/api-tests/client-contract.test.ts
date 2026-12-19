@@ -88,6 +88,44 @@ it("a save whose outcome stayed unknown is checked with the server after a reloa
   expect((await records()).operating_expenses).toMatchObject([{ amount_sen: "1200" }]);
 });
 
+it("refuses the same Daily Sheet again when another device changed the day after its reply was lost", async () => {
+  const fx = await writeFixture();
+  const storage = new Map<string, string>();
+  const lost = await openPage(fx, fx.mom, { storage, lose: (r) => r.method === "POST" || r.url.includes("operations/status") });
+  expect(await lost.save("sheet.save", daily)).toMatchObject({ saved: false, error: { code: "outcomeUnknown" } });
+  await saved((await openPage(fx, fx.admin)).save("sheet.save", { ...daily, cashSen: 25000 }));
+
+  const { save, cloudRead } = await openPage(fx, fx.mom, { storage });
+  const cash = async () => (await cloudRead("sheets", `?date=${daily.date}`)).data?.sheet.cashSen;
+  expect(await save("sheet.save", daily)).toMatchObject({ saved: false, error: { code: "sheetChanged" } });
+  expect(await cash()).toBe(25000);
+  await saved(save("sheet.save", daily));
+  expect(await cash()).toBe(daily.cashSen);
+});
+
+it("refuses the same Daily Sheet again when another device deleted the day after its reply was lost", async () => {
+  const fx = await writeFixture();
+  const storage = new Map<string, string>();
+  const lost = await openPage(fx, fx.mom, { storage, lose: (r) => r.method === "POST" || r.url.includes("operations/status") });
+  await lost.save("sheet.save", daily);
+  const admin = await openPage(fx, fx.admin);
+  const { id, updatedAt } = (await admin.cloudRead("sheets", `?date=${daily.date}`)).data!.sheet;
+  await saved(admin.save("sheet.delete", { date: daily.date, id, updatedAt }));
+
+  const { save } = await openPage(fx, fx.mom, { storage });
+  expect(await save("sheet.save", daily)).toMatchObject({ saved: false, error: { code: "sheetChanged" } });
+});
+
+it("a Daily Sheet saved again straight after a lost reply is stored once", async () => {
+  const fx = await writeFixture();
+  const storage = new Map<string, string>();
+  const lost = await openPage(fx, fx.mom, { storage, lose: (r) => r.method === "POST" || r.url.includes("operations/status") });
+  await lost.save("sheet.save", daily);
+  const before = await records();
+  await saved((await openPage(fx, fx.mom, { storage })).save("sheet.save", daily));
+  expect(await records()).toEqual(before);
+});
+
 it("refuses a save after the signed-in user changed under an open page", async () => {
   const fx = await writeFixture();
   let login = fx.mom;

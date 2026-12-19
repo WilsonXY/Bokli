@@ -140,7 +140,8 @@ Nothing is deployed by tests or feature pushes.
 view; writes go through `save(operation, input)` (`src/lib/cloud-client.ts`). It sends the
 mapped actor and one Idempotency-Key per unconfirmed save, kept in browser storage for a
 day and reused while the input is unchanged (also after a reload), and asks
-`operations/status` before resending an unknown outcome.
+`operations/status` before resending an unknown outcome. If that Daily Sheet save went
+through but the day has changed since, `save` answers `sheetChanged` instead of saved.
 Today's date comes from the Worker per request. Sign Out goes to
 `/cdn-cgi/access/logout`. Next uses `.next` as scratch space for the export.
 
