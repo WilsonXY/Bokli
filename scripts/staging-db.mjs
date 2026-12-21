@@ -37,7 +37,7 @@ function main(action, target) {
   if (tables.length && !tables.includes(MARKER)) throw new Error(`REFUSED: this is not the staging database (it has tables but no ${MARKER})`);
   if (action === "prepare") {
     const replaced = tables.includes("d1_migrations") && query("SELECT name FROM d1_migrations").some(({ name }) => !fs.existsSync(path.join(root, "drizzle", name)));
-    const filled = tables.includes("user_emails") && query(`SELECT count(*) AS n FROM user_emails WHERE email='${OPERATOR}'`)[0].n === 1;
+    const filled = tables.includes("daily_sheets") && query("SELECT count(*) AS n FROM daily_sheets")[0].n > 0;
     if (replaced || !filled) console.log("::warning::Staging had no usable data from an earlier run, so new database steps ran on an empty database, not on used data");
     if (tables.length && !replaced) return d1("migrations", "apply", "BOKLI_DB");
   }

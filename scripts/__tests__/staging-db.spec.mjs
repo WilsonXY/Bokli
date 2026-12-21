@@ -103,6 +103,13 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
     }
     expect(await query(sheets)).toEqual([{ n: 0 }]);
   });
+  it("prepare warns when every Daily Sheet was deleted, even with the test logins present", async ({ expect }) => {
+    const { query, staging } = database("no-sheets");
+    await query("DELETE FROM daily_sheets");
+    const result = await staging("prepare");
+    expect(result.status, result.stderr + result.stdout).toBe(0);
+    expect(result.stdout).toContain("::warning::");
+  });
   it("run after run works on a brand new database", async ({ expect }) => {
     const { query, staging } = database("brand-new", { empty: true });
     for (const action of ["prepare", "reset", "prepare"]) {
