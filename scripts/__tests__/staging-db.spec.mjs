@@ -12,9 +12,9 @@ const env = { ...process.env, STAGING_OWNER_EMAIL: "owner@example.invalid", WRAN
 const run = (command, args, extra = {}) => new Promise((resolve) => {
   execFile(command, args, { encoding: "utf8", env: { ...env, ...extra } }, (error, stdout, stderr) => resolve({ status: error ? error.code : 0, stdout, stderr }));
 });
-function database(name) {
+function database(name, { empty = false } = {}) {
   const state = path.join(root, name);
-  if (fs.existsSync(seeded)) fs.cpSync(seeded, state, { recursive: true });
+  if (!empty && fs.existsSync(seeded)) fs.cpSync(seeded, state, { recursive: true });
   const local = ["--local", "--persist-to", state];
   return {
     staging: (action, extra) => run("node", ["scripts/staging-db.mjs", action, ...local], extra),
@@ -80,6 +80,7 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
     await query(`${addSheet}; DELETE FROM d1_migrations WHERE name='${repeatable}'`);
     const result = await staging("prepare");
     expect(result.status, result.stderr + result.stdout).toBe(0);
+    expect(result.stdout).not.toContain("::warning::");
     expect(await query(sheets)).toEqual([{ n: 4 }]);
     expect(await query(`SELECT name FROM d1_migrations WHERE name='${repeatable}'`)).toEqual([{ name: repeatable }]);
   });
@@ -92,6 +93,22 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
     expect(await query("SELECT name FROM sqlite_master WHERE name='replaced_step' UNION ALL SELECT name FROM d1_migrations WHERE name='0099_replaced.sql'")).toEqual([]);
     expect(await query(sheets)).toEqual([{ n: 3 }]);
   });
+  it("prepare warns when an interrupted reset left nothing to rehearse on", async ({ expect }) => {
+    const { query, staging } = database("interrupted", { empty: true });
+    await query("CREATE TABLE staging_marker(id integer)");
+    const result = await staging("prepare");
+    expect(result.status, result.stderr + result.stdout).toBe(0);
+    expect(result.stdout).toContain("::warning::");
+    expect(await query(sheets)).toEqual([{ n: 0 }]);
+  });
+  it("prepare then reset works on a brand new database", async ({ expect }) => {
+    const { query, staging } = database("brand-new", { empty: true });
+    for (const action of ["prepare", "reset"]) {
+      const result = await staging(action);
+      expect(result.status, result.stderr + result.stdout).toBe(0);
+    }
+    expect(await query(sheets)).toEqual([{ n: 3 }]);
+  });
   it("refuses a missing, malformed or not normalized owner email", async ({ expect }) => {
     const { staging } = database("owner");
     for (const email of ["", "not-an-email", "a'b@example.invalid", "Owner@example.invalid", " owner@example.invalid", "a@b@example.invalid"]) {
@@ -101,9 +118,9 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
     }
   });
   it.each([
-    ["has people but no staging test login", "UPDATE user_emails SET email='mom@example.invalid' WHERE user_id=1", sheets],
-    ["is not Bokli's", "DROP TABLE d1_migrations", sheets],
-  ])("refuses to prepare or reset a database that %s", async (name, change, count) => {
+    ["books and people", "DROP TABLE staging_marker"],
+    ["books but no people", "DROP TABLE staging_marker; DELETE FROM user_emails; DELETE FROM users"],
+  ])("refuses to prepare or reset an unmarked database with %s", async (name, change) => {
     const { query, staging } = database(name.replaceAll(/\W/g, "-"));
     await query(change);
     for (const action of ["prepare", "reset"]) {
@@ -111,6 +128,6 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain("not the staging database");
     }
-    expect(await query(count)).toEqual([{ n: 3 }]);
+    expect(await query(sheets)).toEqual([{ n: 3 }]);
   });
 });

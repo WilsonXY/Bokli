@@ -9,6 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const configPath = path.join(root, "workers/wrangler.json");
 const OPERATOR = "operator@staging.invalid";
 const ADMIN = "admin@staging.invalid";
+const MARKER = "staging_marker";
 
 export function assertSeparateDatabases(config) {
   const { staging, production } = config.env;
@@ -33,14 +34,16 @@ function main(action, target) {
 
   const tables = query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'")
     .map((row) => row.name);
-  const people = tables.includes("users") ? query("SELECT count(*) AS n FROM users")[0].n : 0;
-  const marked = tables.includes("user_emails") && query(`SELECT count(*) AS n FROM user_emails WHERE email='${OPERATOR}'`)[0].n === 1;
-  if ((people && !marked) || (tables.length && !tables.includes("d1_migrations"))) throw new Error("REFUSED: this is not the staging database (it has data but no staging test login)");
-  const replaced = tables.includes("d1_migrations") && query("SELECT name FROM d1_migrations").some(({ name }) => !fs.existsSync(path.join(root, "drizzle", name)));
-  if (action === "prepare" && !replaced) return d1("migrations", "apply", "BOKLI_DB");
-  if (action === "prepare") console.log("::warning::Staging had database steps this commit lacks, so it started over: new steps ran on an empty database, not on used data");
+  if (tables.length && !tables.includes(MARKER)) throw new Error(`REFUSED: this is not the staging database (it has tables but no ${MARKER})`);
+  if (action === "prepare") {
+    const replaced = tables.includes("d1_migrations") && query("SELECT name FROM d1_migrations").some(({ name }) => !fs.existsSync(path.join(root, "drizzle", name)));
+    const filled = tables.includes("user_emails") && query(`SELECT count(*) AS n FROM user_emails WHERE email='${OPERATOR}'`)[0].n === 1;
+    if (replaced || !filled) console.log("::warning::Staging had no usable data from an earlier run, so new database steps ran on an empty database, not on used data");
+    if (tables.length && !replaced) return d1("migrations", "apply", "BOKLI_DB");
+  }
 
-  if (tables.length) query(`PRAGMA defer_foreign_keys=on; ${tables.map((name) => `DROP TABLE "${name}";`).join(" ")}`);
+  query(`PRAGMA defer_foreign_keys=on; CREATE TABLE IF NOT EXISTS ${MARKER}(id integer);
+    ${tables.filter((name) => name !== MARKER).map((name) => `DROP TABLE "${name}";`).join(" ")}`);
   d1("migrations", "apply", "BOKLI_DB");
   query(`${seedSql(OPERATOR, ADMIN)}
     INSERT INTO users(id,username,password_hash,role) VALUES (3,'owner','cloud-access-only','Admin');

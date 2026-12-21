@@ -55,9 +55,10 @@ node scripts/staging-db.mjs prepare|reset [--local --persist-to <dir>]
 ```
 
 - Both refuse if staging shares production's Worker or database in the config, or if the database
-  has data but not the staging test login.
+  has tables but not `staging_marker`, which the first `reset` of an empty database creates and later ones keep.
 - `prepare` applies new database steps to the data already there. If staging has a step this checkout
-  lacks (it was replaced before a release), it resets instead, or every later run would fail.
+  lacks (it was replaced before a release), it resets instead, or every later run would fail. It
+  warns when the steps ran without used data.
 - `reset` **drops every table**, applies `drizzle/` from the start and adds the
   same fake data as `cloud-local.mjs`. `STAGING_OWNER_EMAIL` becomes a third user with the Admin role.
 - Both need `STAGING_OWNER_EMAIL`, in lowercase.

@@ -68,7 +68,8 @@ merge the `staging` job:
 4. checks that the site asks for a login and that `/api/health` answers with this commit;
 5. runs the four browser flows (phone size) one after another. Failed runs keep screenshots and video for 7 days.
 
-A release tag deploys only if this job passed on its commit. If it failed for a passing reason, re-run the job.
+A release tag deploys only if this job passed on its commit. Never tag a commit from before this job existed: a tag
+runs the workflow of its own commit, so the check would be missing. To go back, use the dashboard's Rollback. If it failed for a passing reason, re-run the job.
 Your own changes on staging last until its next run: a merge, a re-run or the weekly CI run. Never put real figures there.
 
 ### One-time setup (until it is done, the `staging` job fails and release tags are refused)
