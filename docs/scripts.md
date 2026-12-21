@@ -60,6 +60,7 @@ node scripts/staging-db.mjs prepare|reset [--local --persist-to <dir>]
   lacks (it was replaced before a release), it resets instead, or every later run would fail.
 - `reset` **drops every table**, applies `drizzle/` from the start and adds the
   same fake data as `cloud-local.mjs`. `STAGING_OWNER_EMAIL` becomes a third user with the Admin role.
+- Both need `STAGING_OWNER_EMAIL`, in lowercase.
 - Without `--local` it works on Cloudflare and needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 ## discord-post.sh
