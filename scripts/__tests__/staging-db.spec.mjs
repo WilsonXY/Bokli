@@ -96,14 +96,16 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
   it("prepare warns when an interrupted reset left nothing to rehearse on", async ({ expect }) => {
     const { query, staging } = database("interrupted", { empty: true });
     await query("CREATE TABLE staging_marker(id integer)");
-    const result = await staging("prepare");
-    expect(result.status, result.stderr + result.stdout).toBe(0);
-    expect(result.stdout).toContain("::warning::");
+    for (const left of ["only the marker", "empty tables"]) {
+      const result = await staging("prepare");
+      expect(result.status, result.stderr + result.stdout).toBe(0);
+      expect(result.stdout, left).toContain("::warning::");
+    }
     expect(await query(sheets)).toEqual([{ n: 0 }]);
   });
-  it("prepare then reset works on a brand new database", async ({ expect }) => {
+  it("run after run works on a brand new database", async ({ expect }) => {
     const { query, staging } = database("brand-new", { empty: true });
-    for (const action of ["prepare", "reset"]) {
+    for (const action of ["prepare", "reset", "prepare"]) {
       const result = await staging(action);
       expect(result.status, result.stderr + result.stdout).toBe(0);
     }
