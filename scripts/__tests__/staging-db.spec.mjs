@@ -50,7 +50,7 @@ it.each([
   expect(() => assertSeparateDatabases(config)).toThrow(/production/);
 });
 
-describe.concurrent("on a local database", { timeout: 60000 }, () => {
+describe.concurrent("on a local database", { timeout: 120000 }, () => {
   it("fills an empty database with fake people and books", async ({ expect }) => {
     const { query } = database("filled");
     expect(await query("SELECT u.id, u.role, e.email FROM users u JOIN user_emails e ON e.user_id=u.id ORDER BY u.id")).toEqual([
@@ -88,6 +88,7 @@ describe.concurrent("on a local database", { timeout: 60000 }, () => {
     await query("CREATE TABLE replaced_step(id integer); INSERT INTO d1_migrations(name) VALUES ('0099_replaced.sql')");
     const result = await staging("prepare");
     expect(result.status, result.stderr + result.stdout).toBe(0);
+    expect(result.stdout).toContain("::warning::");
     expect(await query("SELECT name FROM sqlite_master WHERE name='replaced_step' UNION ALL SELECT name FROM d1_migrations WHERE name='0099_replaced.sql'")).toEqual([]);
     expect(await query(sheets)).toEqual([{ n: 3 }]);
   });

@@ -62,7 +62,8 @@ merge the `staging` job:
 
 1. refuses to go on if the config or the database looks like production's;
 2. applies new database steps to what the previous run left behind, as production will (`scripts/staging-db.mjs
-   prepare`; if a step already on staging was replaced before a release, it starts over from an empty database);
+   prepare`; if a step already on staging was replaced before a release, it starts over from an empty database and the run
+   shows a warning: that step was not tried on used data);
 3. deploys, then resets the database to fresh fake data;
 4. checks that the site asks for a login and that `/api/health` answers with this commit;
 5. runs the four browser flows (phone size) one after another. Failed runs keep screenshots and video for 7 days.

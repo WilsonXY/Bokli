@@ -38,7 +38,7 @@ function main(action, target) {
   if ((people && !marked) || (tables.length && !tables.includes("d1_migrations"))) throw new Error("REFUSED: this is not the staging database (it has data but no staging test login)");
   const replaced = tables.includes("d1_migrations") && query("SELECT name FROM d1_migrations").some(({ name }) => !fs.existsSync(path.join(root, "drizzle", name)));
   if (action === "prepare" && !replaced) return d1("migrations", "apply", "BOKLI_DB");
-  if (action === "prepare") console.log("staging has database steps this commit lacks: starting over from an empty database");
+  if (action === "prepare") console.log("::warning::Staging had database steps this commit lacks, so it started over: new steps ran on an empty database, not on used data");
 
   if (tables.length) query(`PRAGMA defer_foreign_keys=on; ${tables.map((name) => `DROP TABLE "${name}";`).join(" ")}`);
   d1("migrations", "apply", "BOKLI_DB");
