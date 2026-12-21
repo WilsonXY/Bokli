@@ -18,7 +18,7 @@ export function assertSeparateDatabases(config) {
 }
 
 function main(action, target) {
-  if (!["check", "reset"].includes(action)) throw new Error("usage: staging-db.mjs check|reset [--local --persist-to <dir>]");
+  if (!["prepare", "reset"].includes(action)) throw new Error("usage: staging-db.mjs prepare|reset [--local --persist-to <dir>]");
   assertSeparateDatabases(JSON.parse(fs.readFileSync(configPath, "utf8")));
   const where = target.length ? target : ["--remote"];
   const d1 = (...args) => {
@@ -34,7 +34,9 @@ function main(action, target) {
   const people = tables.includes("users") ? query("SELECT count(*) AS n FROM users")[0].n : 0;
   const marked = tables.includes("user_emails") && query(`SELECT count(*) AS n FROM user_emails WHERE email='${OPERATOR}'`)[0].n === 1;
   if (people && !marked) throw new Error("REFUSED: this is not the staging database (it has people but no staging test login)");
-  if (action === "check") return;
+  const replaced = tables.includes("d1_migrations") && query("SELECT name FROM d1_migrations").some(({ name }) => !fs.existsSync(path.join(root, "drizzle", name)));
+  if (action === "prepare" && !replaced) return d1("migrations", "apply", "BOKLI_DB");
+  if (action === "prepare") console.log("staging has database steps this commit lacks: starting over from an empty database");
 
   const owner = (process.env.STAGING_OWNER_EMAIL ?? "").trim().toLowerCase();
   if (!/^[!-~]+@[!-~]+\.[!-~]+$/.test(owner) || owner.includes("'")) throw new Error("Set STAGING_OWNER_EMAIL to the email you sign in to staging with");

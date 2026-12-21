@@ -51,12 +51,14 @@ Katte chose not to mirror every card.
 Guards and resets the staging database (`env.staging` in `workers/wrangler.json`).
 
 ```bash
-node scripts/staging-db.mjs check|reset [--local --persist-to <dir>]
+node scripts/staging-db.mjs prepare|reset [--local --persist-to <dir>]
 ```
 
-- `check` refuses if staging shares production's Worker or database in the config, or if the database
+- Both refuse if staging shares production's Worker or database in the config, or if the database
   has people but not the staging test login.
-- `reset` runs `check`, then **drops every table**, applies `drizzle/` from the start and adds the
+- `prepare` applies new database steps to the data already there. If staging has a step this checkout
+  lacks (it was replaced before a release), it resets instead, or every later run would fail.
+- `reset` **drops every table**, applies `drizzle/` from the start and adds the
   same fake data as `cloud-local.mjs`. `STAGING_OWNER_EMAIL` becomes a third user with the Admin role.
 - Without `--local` it works on Cloudflare and needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 

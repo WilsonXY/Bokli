@@ -57,6 +57,20 @@ it("resets a used staging database, permanent history included", () => {
   expect(query("SELECT count(*) AS n FROM daily_sheets")).toEqual([{ n: 3 }]);
   expect(query("SELECT count(*) AS n FROM d1_migrations")).toEqual([{ n: fs.readdirSync("drizzle").filter((f) => f.endsWith(".sql")).length }]);
 }, 120000);
+it("prepare keeps used data when every applied database step is still in the checkout", () => {
+  query("INSERT INTO daily_sheets(date,cash_sen,tng_sen) VALUES ('2020-01-06',1,1)");
+  const result = staging("prepare");
+  expect(result.status, result.stderr + result.stdout).toBe(0);
+  expect(query("SELECT count(*) AS n FROM daily_sheets")).toEqual([{ n: 4 }]);
+}, 60000);
+it("prepare starts over when staging has a database step that was replaced before release", () => {
+  query("CREATE TABLE replaced_step(id integer); INSERT INTO d1_migrations(name) VALUES ('0099_replaced.sql')");
+  const result = staging("prepare");
+  expect(result.status, result.stderr + result.stdout).toBe(0);
+  expect(query("SELECT name FROM sqlite_master WHERE name='replaced_step'")).toEqual([]);
+  expect(query("SELECT name FROM d1_migrations WHERE name='0099_replaced.sql'")).toEqual([]);
+  expect(query("SELECT count(*) AS n FROM daily_sheets")).toEqual([{ n: 3 }]);
+}, 60000);
 it("refuses a missing or malformed owner email before touching anything", () => {
   for (const email of ["", "not-an-email", "a'b@example.invalid"]) {
     const result = staging("reset", { STAGING_OWNER_EMAIL: email });
@@ -65,9 +79,9 @@ it("refuses a missing or malformed owner email before touching anything", () => 
   }
   expect(query("SELECT count(*) AS n FROM daily_sheets")).toEqual([{ n: 3 }]);
 }, 60000);
-it("refuses to check or reset a database with people but no staging marker", () => {
+it("refuses to prepare or reset a database with people but no staging marker", () => {
   query("UPDATE user_emails SET email='mom@example.invalid' WHERE user_id=1");
-  for (const action of ["check", "reset"]) {
+  for (const action of ["prepare", "reset"]) {
     const result = staging(action);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("not the staging database");

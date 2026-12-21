@@ -60,22 +60,24 @@ https://bokli-staging.ktte.me is the Worker `bokli-staging` with its own databas
 only), on the same Cloudflare account as production ([ADR-0017](adr/0017-staging-on-every-merge.md)). After each
 merge the `staging` job:
 
-1. refuses to go on if the config or the database looks like production's (`scripts/staging-db.mjs check`);
-2. applies new database steps to what the previous run left behind, as production will;
+1. refuses to go on if the config or the database looks like production's;
+2. applies new database steps to what the previous run left behind, as production will (`scripts/staging-db.mjs
+   prepare`; if a step already on staging was replaced before a release, it starts over from an empty database);
 3. deploys, then resets the database to fresh fake data;
 4. checks that the site asks for a login and that `/api/health` answers with this commit;
 5. runs the four browser flows (phone size) one after another. Failed runs keep screenshots and video for 7 days.
 
 A release tag deploys only if this job passed on its commit. If it failed for a passing reason, re-run the job.
-Your own changes on staging last until the next merge. Never put real figures there.
+Your own changes on staging last until its next run: a merge, a re-run or the weekly CI run. Never put real figures there.
 
 ### One-time setup (until it is done, the `staging` job fails and release tags are refused)
 
 1. **Two test logins.** Cloudflare Zero Trust → Access → Service credentials → Service Tokens: create
    `bokli-staging-operator` and `bokli-staging-admin`. Copy each Client ID and Client Secret: a secret is shown once.
 2. **Login on the site.** Access → Applications → self-hosted application for `bokli-staging.ktte.me` (whole site)
-   with two policies: **Allow** your email, and **Service Auth** for exactly those two service tokens. Its
-   Application Audience (AUD) tag must equal `env.staging.vars.ACCESS_AUD` in `workers/wrangler.json`.
+   with two policies: **Allow** your email, and **Service Auth** for exactly those two service tokens.
+   Workers & Pages → bokli-staging → Settings → Domains & Routes must list `bokli-staging.ktte.me` (deploys don't
+   add it). The application's Application Audience (AUD) tag must equal `env.staging.vars.ACCESS_AUD` in `workers/wrangler.json`.
 3. **Deploy token.** Manage Account → Account API Tokens → create `bokli-staging-deploy`: Workers **Editor** on the
    single Worker `bokli-staging`, plus D1 Edit. Not the production token.
 4. **Worker secret.** Workers & Pages → bokli-staging → Settings → Variables and Secrets: `ACCESS_ALLOWED_EMAILS`
