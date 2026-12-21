@@ -19,17 +19,12 @@
   "env": {
     "staging": {
       "name": "bokli-staging",
-      "routes": [
-        {
-          "pattern": "bokli-staging.ktte.me",
-          "custom_domain": true
-        }
-      ],
+      "routes": [],
       "d1_databases": [
         {
           "binding": "BOKLI_DB",
-          "database_name": "bokli-staging",
-          "database_id": "64a43e08-cb1e-4cf6-b783-09e40cddd294",
+          "database_name": "bokli-staging-fake",
+          "database_id": "d17bc579-24dd-449d-a2fe-ec4f96fcc50e",
           "migrations_dir": "../drizzle"
         }
       ],

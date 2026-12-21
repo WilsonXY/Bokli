@@ -30,8 +30,13 @@ UI proof: starts `cloud-local.mjs --test-identity` on 127.0.0.1, runs one flow f
 `scripts/cloud-flows/` while recording, and stops the server. Not a preview.
 
 ```bash
-node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build]
+node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [https://<staging>]
 ```
+
+With a staging address it starts no server: it signs in through Cloudflare Access with the two test
+logins in `STAGING_OPERATOR_CLIENT_ID`/`_SECRET` (mom) and `STAGING_ADMIN_CLIENT_ID`/`_SECRET` (katte).
+The CI job `staging` runs it that way. The flows expect fresh data and this order: `tour`,
+`daily-sheet`, `expenses`, `month-close`.
 
 The flow's default export receives `{ page, shot, openAs }`; `openAs(user)` returns a page signed
 in as the other user (same recording folder). Evidence lands in
@@ -40,6 +45,29 @@ in as the other user (same recording folder). Evidence lands in
 `skeletons.mjs` checks the Daily Sheet skeleton box for box, but the month pages' skeletons only for
 the page header and where the content starts: their cards change height with language and data, so
 Katte chose not to mirror every card.
+
+## staging-db.mjs
+
+Guards and resets the staging database (`env.staging` in `workers/wrangler.json`).
+
+```bash
+node scripts/staging-db.mjs check|reset [--local --persist-to <dir>]
+```
+
+- `check` refuses if staging shares production's Worker or database in the config, or if the database
+  has people but not the staging test login.
+- `reset` runs `check`, then **drops every table**, applies `drizzle/` from the start and adds the
+  same fake data as `cloud-local.mjs`. `STAGING_OWNER_EMAIL` becomes a third user with the Admin role.
+- Without `--local` it works on Cloudflare and needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+## discord-post.sh
+
+Posts one message to the Discord webhook in `DISCORD_WEBHOOK_URL`, linking to `RUN_URL`. A missing
+webhook or failed post only warns, so it never fails a deploy.
+
+```bash
+bash scripts/discord-post.sh <title> <description> <colour number>
+```
 
 ## check-migrations.mjs
 

@@ -8,10 +8,18 @@ import { freePort, startCloudLocal, signTestJwt, TEST_EMAILS } from "./cloud-loc
 
 const args = process.argv.slice(2);
 const flowPath = args.find((a) => a.endsWith(".mjs"));
+const stagingURL = args.find((a) => a.startsWith("https://"));
 const user = args.find((a) => a in TEST_EMAILS) ?? "mom";
 const mobile = args.includes("--mobile");
 if (!flowPath) {
-  console.error("usage: node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build]");
+  console.error("usage: node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [https://<staging>]");
+  process.exit(2);
+}
+const logins = Object.fromEntries(Object.entries({ mom: "OPERATOR", katte: "ADMIN" }).map(([who, name]) => [who, {
+  "CF-Access-Client-Id": process.env[`STAGING_${name}_CLIENT_ID`], "CF-Access-Client-Secret": process.env[`STAGING_${name}_CLIENT_SECRET`],
+}]));
+if (stagingURL && Object.values(logins).some((login) => Object.values(login).some((value) => !value))) {
+  console.error("Set STAGING_OPERATOR_CLIENT_ID/_SECRET and STAGING_ADMIN_CLIENT_ID/_SECRET (docs/runbook-cloud.md)");
   process.exit(2);
 }
 const flow = (await import(pathToFileURL(path.resolve(flowPath)).href)).default;
@@ -23,8 +31,8 @@ fs.rmSync(evidence, { recursive: true, force: true });
 fs.mkdirSync(evidence, { recursive: true });
 
 const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 };
-const port = await freePort();
-const server = await startCloudLocal({ port, testIdentity: true, build: !args.includes("--no-build") });
+const server = stagingURL ? { baseURL: stagingURL, stop() {} }
+  : await startCloudLocal({ port: await freePort(), testIdentity: true, build: !args.includes("--no-build") });
 const browser = await chromium.launch({ headless: true });
 const contexts = [];
 let shots = 0;
@@ -34,10 +42,15 @@ const problems = [];
 async function openAs(who) {
   const context = await browser.newContext({
     baseURL: server.baseURL, viewport, recordVideo: { dir: evidence, size: viewport },
-    extraHTTPHeaders: { "Cf-Access-Jwt-Assertion": signTestJwt(server, TEST_EMAILS[who]) },
+    ...(stagingURL ? {} : { extraHTTPHeaders: { "Cf-Access-Jwt-Assertion": signTestJwt(server, TEST_EMAILS[who]) } }),
   });
   context.setDefaultTimeout(15000);
   contexts.push(context);
+  if (stagingURL) {
+    const reply = await context.request.get("/api/cloud-v1/identity", { headers: logins[who], maxRedirects: 0 });
+    const signedIn = (await context.cookies()).some((cookie) => cookie.name === "CF_Authorization");
+    if (!reply.ok() || !signedIn) throw new Error(`the ${who} test login did not get into staging (HTTP ${reply.status()}, session cookie: ${signedIn})`);
+  }
   const page = await context.newPage();
   page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
   page.on("response", (res) => { if (res.status() >= 500) problems.push(`${res.status()} ${res.request().method()} ${res.url()}`); });

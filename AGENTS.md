@@ -11,7 +11,7 @@ Production is Cloudflare only: static pages from `npm run build` (`out/`), the
 Worker in `workers/`, and the D1 database `bokli`. The laptop server was retired
 on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 - Never run a command against the remote D1 database (`--remote`) unless Katte
-  asked for it in this task. Use `npm run cloud:local` or the tests (fake data).
+  asked for it in this task. This includes staging, which CI resets itself. Use `npm run cloud:local` or the tests (fake data).
 - The Worker is the only implementation of the bookkeeping rules. Test a rule
   through `runOperation` (`workers/api-tests/rules.test.ts`); the old SQLite
   services were deleted on 2026-12-03 and live on only as the frozen answers in
@@ -45,7 +45,9 @@ CI (`.github/workflows/ci.yml`) runs on every PR and gates merging: `check`
 build), `deploy-scripts` (Worker bundle and migration-folder tests),
 `d1-foundation` (`test:d1`) and `browser-flows` (the `scripts/cloud-flows` in a real
 browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PRs,
-as decided by `app-changed`).
+as decided by `app-changed`). On `main` a last job, `staging`, deploys to
+https://bokli-staging.ktte.me (real Cloudflare, fake data) and runs the same flows there;
+a release tag is refused unless it passed on that commit (`docs/runbook-cloud.md`).
 A flow fails on any page error or Worker 5xx. A PR is not done until `gh pr checks`
 is green.
 

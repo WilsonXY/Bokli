@@ -23,7 +23,10 @@ Mappings require a separate approved configuration/import step before deployment
 
 A signed service token (`common_name`, empty `sub`, no email) is allowed only on
 exact `GET /api/health` without a query. It checks the D1 binding with `SELECT 1`
-and returns `{status, version}`. Every data route rejects all service identities.
+and returns `{status, version}`. Every data route rejects service identities, except on
+staging: `ACCESS_TEST_SERVICE_IDS` (Operator's client ID, then the Admin's) signs those two
+in as `operator@staging.invalid` and `admin@staging.invalid`. With any `APP_VERSION` that
+does not start with `staging-`, that setting makes the Worker answer 503 to everything.
 Paths are matched exactly after the platform's standard URL normalization; no
 encoded/case/alias path grants data access. Unknown/ambiguous identities fail 403.
 
@@ -128,10 +131,10 @@ bundle includes neither Node/Next/auth/SQLite runtime nor test authorization.
 `wrangler.json` disables workers.dev and preview URLs; `/api/*` runs before assets.
 Its top level has no routes, database IDs or auth values; `env.production` holds the
 live database binding, health-ping cron and public Access settings (secrets live in
-Cloudflare, see `docs/runbook-cloud.md`). `env.staging` is left over from the staging
-deploy dropped on 2026-10-16. Production
+Cloudflare, see `docs/runbook-cloud.md`). `env.staging` is the Worker and
+fake-data database that CI deploys to after every merge to `main`. Production
 deploys only from a `vX.Y.Z` release tag (`docs/runbook-cloud.md`).
-Nothing is deployed by tests or feature pushes.
+Tests and feature pushes deploy nothing.
 
 ## Static screens
 

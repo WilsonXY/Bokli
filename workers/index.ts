@@ -1,5 +1,5 @@
 import type { ExecutionContext, ScheduledController } from "@cloudflare/workers-types";
-import { ApiError, validateConfig, verifyAccess, lookupIdentity, type WorkerEnv } from "./auth";
+import { ApiError, validateConfig, verifyAccess, lookupIdentity, withStagingTestIdentity, type WorkerEnv } from "./auth";
 import { createD1Adapter } from "./d1";
 import { readDailySheet, readMonthPage, readHistory, readSheetDates } from "./reads";
 import { MoneyRangeError } from "../src/lib/money";
@@ -20,13 +20,14 @@ const worker = {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     try {
       const allowedEmails = validateConfig(env);
-      const claims = await verifyAccess(request,env);
+      const verified = await verifyAccess(request,env);
       const url = new URL(request.url);
       if (request.method === "GET" && url.pathname === "/api/health" && !url.search && !url.hash &&
-        claims.common_name === env.ACCESS_HEALTH_SERVICE_ID && claims.sub === "" && claims.email === undefined) {
+        verified.common_name === env.ACCESS_HEALTH_SERVICE_ID && verified.sub === "" && verified.email === undefined) {
         await env.BOKLI_DB.prepare("SELECT 1").first();
         return json({status:"ok",version:env.APP_VERSION});
       }
+      const claims = withStagingTestIdentity(verified,env);
       if (claims.common_name !== undefined || url.pathname === "/api/health") throw new ApiError(403,"forbidden");
       const identity = await lookupIdentity(claims,env,allowedEmails);
       const page = url.pathname.slice(CLOUD_API_PREFIX.length+1);

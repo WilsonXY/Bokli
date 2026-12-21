@@ -20,7 +20,7 @@ function parseDevVars(file) {
     .map(([, key, value]) => [key, value.replace(/^(["'])(.*)\1$/, "$2")]));
 }
 
-function seedSql(operatorEmail, adminEmail) {
+export function seedSql(operatorEmail, adminEmail) {
   for (const email of [operatorEmail, adminEmail]) {
     if (!/^[!-~]+@[!-~]+\.[!-~]+$/.test(email ?? "") || email.includes("'")) throw new Error(`Bad seed email: ${email}`);
   }
