@@ -42,14 +42,13 @@ const problems = [];
 async function openAs(who) {
   const context = await browser.newContext({
     baseURL: server.baseURL, viewport, recordVideo: { dir: evidence, size: viewport },
-    ...(stagingURL ? {} : { extraHTTPHeaders: { "Cf-Access-Jwt-Assertion": signTestJwt(server, TEST_EMAILS[who]) } }),
+    extraHTTPHeaders: stagingURL ? logins[who] : { "Cf-Access-Jwt-Assertion": signTestJwt(server, TEST_EMAILS[who]) },
   });
   context.setDefaultTimeout(15000);
   contexts.push(context);
   if (stagingURL) {
-    const reply = await context.request.get("/api/cloud-v1/identity", { headers: logins[who], maxRedirects: 0 });
-    const signedIn = (await context.cookies()).some((cookie) => cookie.name === "CF_Authorization");
-    if (!reply.ok() || !signedIn) throw new Error(`the ${who} test login did not get into staging (HTTP ${reply.status()}, session cookie: ${signedIn})`);
+    const reply = await context.request.get("/api/cloud-v1/identity", { maxRedirects: 0 });
+    if (!reply.ok()) throw new Error(`the ${who} test login did not get into staging (HTTP ${reply.status()})`);
   }
   const page = await context.newPage();
   page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));

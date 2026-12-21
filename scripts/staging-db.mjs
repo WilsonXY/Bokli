@@ -20,6 +20,8 @@ export function assertSeparateDatabases(config) {
 function main(action, target) {
   if (!["prepare", "reset"].includes(action)) throw new Error("usage: staging-db.mjs prepare|reset [--local --persist-to <dir>]");
   assertSeparateDatabases(JSON.parse(fs.readFileSync(configPath, "utf8")));
+  const owner = process.env.STAGING_OWNER_EMAIL ?? "";
+  if (!/^[!-&(-?A-~]+@[!-&(-?A-~]+\.[!-&(-?A-~]+$/.test(owner) || owner !== owner.toLowerCase() || owner.length > 254) throw new Error("Set STAGING_OWNER_EMAIL to the email you sign in to staging with, in lowercase");
   const where = target.length ? target : ["--remote"];
   const d1 = (...args) => {
     const result = spawnSync(path.join(root, "node_modules/.bin/wrangler"),
@@ -33,13 +35,11 @@ function main(action, target) {
     .map((row) => row.name);
   const people = tables.includes("users") ? query("SELECT count(*) AS n FROM users")[0].n : 0;
   const marked = tables.includes("user_emails") && query(`SELECT count(*) AS n FROM user_emails WHERE email='${OPERATOR}'`)[0].n === 1;
-  if (people && !marked) throw new Error("REFUSED: this is not the staging database (it has people but no staging test login)");
+  if ((people && !marked) || (tables.length && !tables.includes("d1_migrations"))) throw new Error("REFUSED: this is not the staging database (it has data but no staging test login)");
   const replaced = tables.includes("d1_migrations") && query("SELECT name FROM d1_migrations").some(({ name }) => !fs.existsSync(path.join(root, "drizzle", name)));
   if (action === "prepare" && !replaced) return d1("migrations", "apply", "BOKLI_DB");
   if (action === "prepare") console.log("staging has database steps this commit lacks: starting over from an empty database");
 
-  const owner = (process.env.STAGING_OWNER_EMAIL ?? "").trim().toLowerCase();
-  if (!/^[!-~]+@[!-~]+\.[!-~]+$/.test(owner) || owner.includes("'")) throw new Error("Set STAGING_OWNER_EMAIL to the email you sign in to staging with");
   if (tables.length) query(`PRAGMA defer_foreign_keys=on; ${tables.map((name) => `DROP TABLE "${name}";`).join(" ")}`);
   d1("migrations", "apply", "BOKLI_DB");
   query(`${seedSql(OPERATOR, ADMIN)}

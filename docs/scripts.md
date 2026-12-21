@@ -55,7 +55,7 @@ node scripts/staging-db.mjs prepare|reset [--local --persist-to <dir>]
 ```
 
 - Both refuse if staging shares production's Worker or database in the config, or if the database
-  has people but not the staging test login.
+  has data but not the staging test login.
 - `prepare` applies new database steps to the data already there. If staging has a step this checkout
   lacks (it was replaced before a release), it resets instead, or every later run would fail.
 - `reset` **drops every table**, applies `drizzle/` from the start and adds the

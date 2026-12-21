@@ -81,9 +81,9 @@ Your own changes on staging last until its next run: a merge, a re-run or the we
 3. **Deploy token.** Manage Account → Account API Tokens → create `bokli-staging-deploy`: Workers **Editor** on the
    single Worker `bokli-staging`, plus D1 Edit. Not the production token.
 4. **Worker secret.** Workers & Pages → bokli-staging → Settings → Variables and Secrets: `ACCESS_ALLOWED_EMAILS`
-   must contain the email you sign in with.
+   must contain the email you sign in with, in lowercase.
 5. **GitHub** → Settings → Environments → `staging`, limited to the `main` branch, with these environment secrets:
-   `CLOUDFLARE_API_TOKEN` (step 3), `CLOUDFLARE_ACCOUNT_ID`, `STAGING_OWNER_EMAIL` (the email from step 4),
+   `CLOUDFLARE_API_TOKEN` (step 3), `CLOUDFLARE_ACCOUNT_ID`, `STAGING_OWNER_EMAIL` (the email from step 4, in lowercase),
    `STAGING_OPERATOR_CLIENT_ID`, `STAGING_OPERATOR_CLIENT_SECRET`, `STAGING_ADMIN_CLIENT_ID` and
    `STAGING_ADMIN_CLIENT_SECRET` (step 1).
 
