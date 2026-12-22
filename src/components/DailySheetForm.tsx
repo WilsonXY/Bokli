@@ -153,22 +153,10 @@ export function DailySheetForm({
 
   const mutationInFlightRef = useRef<"save" | "delete" | null>(null);
 
-  const isCalendarOpenRef = useRef(isCalendarOpen);
   const showConfirmModalRef = useRef(showConfirmModal);
-  const pendingDeleteIndexRef = useRef(pendingDeleteIndex);
-  const showDeleteSheetModalRef = useRef(showDeleteSheetModal);
-  const showDiscardDraftModalRef = useRef(showDiscardDraftModal);
-  const savingRef = useRef(saving);
-  const deletingSheetRef = useRef(deletingSheet);
   useEffect(() => {
-    isCalendarOpenRef.current = isCalendarOpen;
     showConfirmModalRef.current = showConfirmModal;
-    pendingDeleteIndexRef.current = pendingDeleteIndex;
-    showDeleteSheetModalRef.current = showDeleteSheetModal;
-    showDiscardDraftModalRef.current = showDiscardDraftModal;
-    savingRef.current = saving;
-    deletingSheetRef.current = deletingSheet;
-  }, [isCalendarOpen, showConfirmModal, pendingDeleteIndex, showDeleteSheetModal, showDiscardDraftModal, saving, deletingSheet]);
+  }, [showConfirmModal]);
 
   const [expandedIndex, setExpandedIndex] = useState<number | null>(() => {
     if (initialExpandedIndex !== undefined) return initialExpandedIndex;
@@ -199,7 +187,7 @@ export function DailySheetForm({
   useModalFocusTrap({
     isOpen: pendingNavigation !== null,
     containerRef: discardModalRef,
-    onClose: () => setPendingNavigation(null),
+    onClose: () => keepEditing(),
     returnFocusTo: pendingNavigation?.returnFocusTo ?? null,
     fallbackFocusRef: cashInputRef,
   });
@@ -653,29 +641,21 @@ export function DailySheetForm({
   }
 
   const isToday = date === todayKl;
-  const isTodayRef = useRef(isToday);
-  useEffect(() => {
-    isTodayRef.current = isToday;
-  }, [isToday]);
 
-  const { leave } = useUnsavedGuard({
-    isSamePage: (targetHref) => targetHref === "/" && isTodayRef.current,
-    isDirty: () =>
-      isDraftModified(draftRef.current) || mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current,
+  const { stay, leave } = useUnsavedGuard({
+    isSamePage: (targetHref) => targetHref === "/" && isToday,
+    // Never stack Discard over an in-flight Save or Delete request: keep the active
+    // mutation dialog as the sole modal & inert owner until the request settles.
+    isBusy: () => mutationInFlightRef.current !== null || saving || deletingSheet,
+    isDirty: isModified,
     onLeaveAttempt: ({ triggerEl }) => {
-      // Never stack Discard over an in-flight Save or Delete request: keep the active
-      // mutation dialog as the sole modal & inert owner until the request settles.
-      if (mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current) {
-        return;
-      }
-
       // Close any open Daily Sheet dialog so Discard always owns the sole focus trap & inert layer,
       // and preserve each dialog's original live trigger button so Keep Editing / Escape never drops focus to <body>.
-      const calendarWasOpen = isCalendarOpenRef.current;
-      const confirmSaveWasOpen = showConfirmModalRef.current;
-      const deleteCostWasOpen = pendingDeleteIndexRef.current !== null;
-      const deleteSheetWasOpen = showDeleteSheetModalRef.current;
-      const discardDraftWasOpen = showDiscardDraftModalRef.current;
+      const calendarWasOpen = isCalendarOpen;
+      const confirmSaveWasOpen = showConfirmModal;
+      const deleteCostWasOpen = pendingDeleteIndex !== null;
+      const deleteSheetWasOpen = showDeleteSheetModal;
+      const discardDraftWasOpen = showDiscardDraftModal;
 
       if (calendarWasOpen) setIsCalendarOpen(false);
       if (confirmSaveWasOpen) setShowConfirmModal(false);
@@ -699,6 +679,10 @@ export function DailySheetForm({
       setPendingNavigation({ returnFocusTo: resolvedReturnFocus ?? cashInputRef.current });
     },
   });
+  const keepEditing = () => {
+    setPendingNavigation(null);
+    stay();
+  };
 
   useEffect(() => {
     if (!isModified) return;
@@ -715,7 +699,7 @@ export function DailySheetForm({
     if (targetDate === date) return true;
     const targetHref = targetDate === todayKl ? "/" : `/?date=${targetDate}`;
     rememberPressed(triggerEl ?? null);
-    navigate(targetHref);
+    navigate(targetHref, { replace: targetHref === window.location.pathname + window.location.search });
     return !isModified;
   }
 
@@ -1829,7 +1813,7 @@ export function DailySheetForm({
           aria-describedby="discard-unsaved-desc"
           className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setPendingNavigation(null);
+            if (e.target === e.currentTarget) keepEditing();
           }}
         >
           <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
@@ -1846,7 +1830,7 @@ export function DailySheetForm({
               <button
                 type="button"
                 autoFocus
-                onClick={() => setPendingNavigation(null)}
+                onClick={keepEditing}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}

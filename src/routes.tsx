@@ -37,6 +37,12 @@ export const pages = {
   "/settings": <SettingsPage />,
 };
 
+const crashed = (
+  <p className="p-6">
+    出错了 · Something went wrong. <a className="underline" href="/">重新打开 · Reopen Bokli</a>
+  </p>
+);
+
 export const routes: RouteObject[] = [
-  { element: <Layout />, children: Object.entries(pages).map(([path, element]) => ({ path, element })) },
+  { element: <Layout />, errorElement: crashed, children: Object.entries(pages).map(([path, element]) => ({ path, element })) },
 ];

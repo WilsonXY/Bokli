@@ -304,25 +304,11 @@ export function ExpensesView({
     !isClosed &&
     (amountInput.trim() !== "" || noteInput.trim() !== "" || newType !== initialNewType);
 
-  const isDraftDirtyRef = useRef(isDraftDirty);
-  const addingRef = useRef(adding);
-  const deletingKeyRef = useRef(deletingKey);
-  const pendingDeleteExpenseRef = useRef(pendingDeleteExpense);
-  useEffect(() => {
-    isDraftDirtyRef.current = isDraftDirty;
-    addingRef.current = adding;
-    deletingKeyRef.current = deletingKey;
-    pendingDeleteExpenseRef.current = pendingDeleteExpense;
-  }, [isDraftDirty, adding, deletingKey, pendingDeleteExpense]);
-
-  const { leave } = useUnsavedGuard({
-    isDirty: () =>
-      isDraftDirtyRef.current || addingRef.current || deletingKeyRef.current !== null,
+  const { stay, leave } = useUnsavedGuard({
+    isBusy: () => adding || deletingKey !== null,
+    isDirty: isDraftDirty,
     onLeaveAttempt: ({ triggerEl, isMonthSwitch }) => {
-      if (addingRef.current || deletingKeyRef.current !== null) {
-        return;
-      }
-      const deleteWasOpen = pendingDeleteExpenseRef.current !== null;
+      const deleteWasOpen = pendingDeleteExpense !== null;
       if (deleteWasOpen) {
         setDeleteExpenseError(null);
         setPendingDeleteExpense(null);
@@ -337,6 +323,10 @@ export function ExpensesView({
       setPendingNavigation({ returnFocusTo: resolvedReturnFocus ?? fallbackFocus, isMonthSwitch });
     },
   });
+  const keepEditing = () => {
+    setPendingNavigation(null);
+    stay();
+  };
 
   useEffect(() => {
     if (!isDraftDirty) return;
@@ -368,7 +358,7 @@ export function ExpensesView({
   useModalFocusTrap({
     isOpen: pendingNavigation !== null,
     containerRef: discardModalRef,
-    onClose: () => setPendingNavigation(null),
+    onClose: keepEditing,
     returnFocusTo: pendingNavigation?.returnFocusTo ?? null,
     fallbackFocusRef: amountInputRef,
   });
@@ -1075,7 +1065,7 @@ export function ExpensesView({
           aria-describedby="discard-expense-desc"
           className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setPendingNavigation(null);
+            if (e.target === e.currentTarget) keepEditing();
           }}
         >
           <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
@@ -1094,7 +1084,7 @@ export function ExpensesView({
               <button
                 type="button"
                 autoFocus
-                onClick={() => setPendingNavigation(null)}
+                onClick={keepEditing}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}

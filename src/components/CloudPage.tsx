@@ -215,4 +215,3 @@ export function CloudPage<P>({ param, load, render, skeleton = <Skeleton /> }: C
   // A failed refresh keeps the screen (and drafts) but says it may be out of date.
   return <>{state.stale && error}{render(state.props, reload)}</>;
 }
-

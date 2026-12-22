@@ -12,6 +12,10 @@
 }
 
 @layer base {
+  [aria-busy="true"] {
+    overflow-anchor: none;
+  }
+
   :root {
     color-scheme: light;
     --font-noto-sans-sc: "Noto Sans SC Variable", "Noto Sans SC Fallback";

@@ -54,7 +54,6 @@ References: [Drizzle batch API](https://orm.drizzle.team/docs/batch-api),
 [D1 batch semantics](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch),
 [Cloudflare testing APIs](https://developers.cloudflare.com/workers/testing/vitest-integration/test-apis/).
 
-The existing Next/SQLite routes, auth, UI and deploy scripts are unchanged.
 The staged deploy script uses `npm ci --include=dev`, so a future approved deploy
 also installs this test toolchain (Wrangler/Miniflare/workerd/native packages).
 That increases staged install size and third-party install scripts; install

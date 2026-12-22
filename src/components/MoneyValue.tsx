@@ -1,4 +1,3 @@
-
 export interface FormattedMyrParts {
   negative: boolean;
   sign: string;

@@ -279,17 +279,6 @@ export function MonthCloseView({
         confirmEmpty !== initialConfirmEmpty)) ||
     (isClosed && showReopenBox && reopenReasonInput.trim() !== "");
 
-  const isCloseDraftDirtyRef = useRef(isCloseDraftDirty);
-  // Only the write itself blocks leaving: once the server has acknowledged it,
-  // a slow status refresh must not trap the user on this page.
-  const submittingRef = useRef(submitting);
-  const isClosedRef = useRef(isClosed);
-  useEffect(() => {
-    isCloseDraftDirtyRef.current = isCloseDraftDirty;
-    submittingRef.current = submitting;
-    isClosedRef.current = isClosed;
-  }, [isCloseDraftDirty, submitting, isClosed]);
-
   // A write landed but the refresh failed: move focus to the inline Retry, but
   // only when focus was dropped or still sits in the action area; never pull
   // it out of the month picker or anything else the user moved on to.
@@ -358,11 +347,13 @@ export function MonthCloseView({
   ]);
 
 
-  const { leave } = useUnsavedGuard({
-    isDirty: () => isCloseDraftDirtyRef.current || submittingRef.current,
+  const { stay, leave } = useUnsavedGuard({
+    // Only the write itself blocks leaving: once the server has acknowledged it,
+    // a slow status refresh must not trap the user on this page.
+    isBusy: () => submitting,
+    isDirty: isCloseDraftDirty,
     onLeaveAttempt: ({ triggerEl, isMonthSwitch }) => {
-      if (submittingRef.current) return;
-      const fallbackFocus = isClosedRef.current
+      const fallbackFocus = isClosed
         ? (reopenReasonRef.current ?? reopenBtnRef.current)
         : cashOnHandInputRef.current;
       const resolvedReturnFocus =
@@ -371,6 +362,10 @@ export function MonthCloseView({
       setPendingNavigation({ returnFocusTo: resolvedReturnFocus ?? fallbackFocus, isMonthSwitch });
     },
   });
+  const keepEditing = () => {
+    setPendingNavigation(null);
+    stay();
+  };
 
   useEffect(() => {
     if (!isCloseDraftDirty) return;
@@ -385,7 +380,7 @@ export function MonthCloseView({
   useModalFocusTrap({
     isOpen: pendingNavigation !== null,
     containerRef: discardModalRef,
-    onClose: () => setPendingNavigation(null),
+    onClose: keepEditing,
     returnFocusTo: pendingNavigation?.returnFocusTo ?? null,
     fallbackFocusRef: isClosed ? reopenReasonRef : cashOnHandInputRef,
   });
@@ -1150,7 +1145,7 @@ export function MonthCloseView({
           aria-describedby="discard-close-desc"
           className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setPendingNavigation(null);
+            if (e.target === e.currentTarget) keepEditing();
           }}
         >
           <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
@@ -1169,7 +1164,7 @@ export function MonthCloseView({
               <button
                 type="button"
                 autoFocus
-                onClick={() => setPendingNavigation(null)}
+                onClick={keepEditing}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}

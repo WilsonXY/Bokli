@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { createPath, useBlocker } from "react-router";
 
 interface LeaveAttempt {
@@ -7,23 +8,35 @@ interface LeaveAttempt {
 
 interface UnsavedGuard {
   isSamePage?: (targetHref: string) => boolean;
-  isDirty: () => boolean;
+  isBusy: () => boolean;
+  isDirty: boolean;
   onLeaveAttempt: (attempt: LeaveAttempt) => void;
 }
 
-let lastPressed: LeaveAttempt = { triggerEl: null, isMonthSwitch: false };
+const nothingPressed: LeaveAttempt = { triggerEl: null, isMonthSwitch: false };
+let lastPressed = nothingPressed;
 
 export function rememberPressed(triggerEl: HTMLElement | null, isMonthSwitch = false) {
   lastPressed = { triggerEl, isMonthSwitch };
 }
 
-export function useUnsavedGuard({ isSamePage, isDirty, onLeaveAttempt }: UnsavedGuard) {
+export function useUnsavedGuard({ isSamePage, isBusy, isDirty, onLeaveAttempt }: UnsavedGuard) {
+  const attemptToWarnAbout = useRef<LeaveAttempt | null>(null);
   const blocker = useBlocker(({ nextLocation, historyAction }) => {
     const isBackOrForward = historyAction === "POP";
-    if (!isBackOrForward && isSamePage?.(createPath(nextLocation))) return true;
-    if (!isDirty()) return false;
-    onLeaveAttempt(isBackOrForward ? { triggerEl: null, isMonthSwitch: false } : lastPressed);
-    return true;
+    const attempt = isBackOrForward ? nothingPressed : lastPressed;
+    lastPressed = nothingPressed;
+    const isIgnored = isBusy() || (!isBackOrForward && isSamePage?.(createPath(nextLocation)) === true);
+    attemptToWarnAbout.current = isIgnored ? null : attempt;
+    return isIgnored || isDirty;
   });
-  return { leave: () => blocker.proceed?.() };
+
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (attemptToWarnAbout.current) onLeaveAttempt(attemptToWarnAbout.current);
+    else blocker.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocker]);
+
+  return { stay: () => blocker.reset?.(), leave: () => blocker.proceed?.() };
 }

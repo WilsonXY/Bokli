@@ -202,6 +202,40 @@ async function todayLinkKeepsTypingOnTodaysSheet(page, todayDate) {
   await page.waitForURL(`**/?date=${todayDate}`);
   await expectValue(page.locator("#cash-input"), "77");
 }
+const tapLink = (page, name) => page.getByRole("link", { name }).filter({ visible: true }).first().click();
+async function leavingAfterStayingGoesToTheNewPlace(page) {
+  const warning = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await tapLink(page, "Expenses");
+  await warning.getByRole("button", { name: "Keep Editing" }).click();
+  await warning.waitFor({ state: "hidden" });
+  await tapLink(page, "Overview");
+  await warning.getByRole("button", { name: "Discard & Leave" }).click();
+  await page.waitForURL("**/dashboard");
+}
+async function backWaitsForASave(page) {
+  await tapLink(page, "Daily Sheet");
+  await page.locator("#cash-input").fill("78");
+  let releaseSave;
+  const held = new Promise((resolve) => { releaseSave = resolve; });
+  await page.route("**/api/cloud-v1/sheets", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  const saving = page.waitForRequest((r) => r.method() === "POST");
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await saving;
+  await page.goBack({ waitUntil: "commit" });
+  await page.waitForTimeout(300);
+  if (await page.getByRole("dialog", { name: "Discard unsaved changes?" }).count()) throw new Error("offered to discard during a save");
+  if (new URL(page.url()).pathname !== "/") throw new Error(`left during a save, now on ${page.url()}`);
+  releaseSave();
+  await page.getByText("Daily Sheet saved successfully").filter({ visible: true }).first().waitFor();
+  await page.unroute("**/api/cloud-v1/sheets");
+  await expectStored(page, "cash 7800, tng 0, costs ");
+  await page.goBack({ waitUntil: "commit" });
+  await page.waitForURL("**/dashboard");
+}
 
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
@@ -339,4 +373,6 @@ export default async function flow({ page, shot, openAs }) {
   await shot("deleted");
   await emptyScreenCannotReplaceOtherDevicesDay(page, other, shot);
   await todayLinkKeepsTypingOnTodaysSheet(page, todayDate);
+  await leavingAfterStayingGoesToTheNewPlace(page);
+  await backWaitsForASave(page);
 };
