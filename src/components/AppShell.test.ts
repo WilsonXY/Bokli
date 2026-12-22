@@ -1,21 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import React from "react";
-import ReactDOMServer from "react-dom/server";
-
-vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard",
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-  }),
-}));
+import { renderInRouter } from "./render-in-router";
 
 import { AppShell } from "./AppShell";
 import { DICTIONARY } from "@/lib/i18n";
 
 describe("AppShell bottom navigation order", () => {
   it("renders Overview (navDashboard) first and Daily Sheet (navSheet) second", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(
         AppShell,
         { userRole: "operator", children: React.createElement("div", null, "Child Content") }

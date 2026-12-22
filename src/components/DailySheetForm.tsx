@@ -1,11 +1,9 @@
-"use client";
-
-import React, { useEffect, useReducer, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useReducer, useRef, useState, useTransition } from "react";
+import { useNavigate } from "react-router";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
 import { save, saveSheet } from "@/lib/cloud-client";
 import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
-import { useUnsavedGuard } from "@/lib/unsaved-guard";
+import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { CalendarPopover } from "@/components/CalendarPopover";
 import { refreshSheetDates } from "@/lib/sheet-dates";
@@ -84,7 +82,7 @@ export function DailySheetForm({
   initialErrorMessage = null,
   initialExpandedIndex,
 }: DailySheetFormProps) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const refresh = onRefresh;
   const { t, lang } = useI18n();
   const [, startTransition] = useTransition();
@@ -185,13 +183,8 @@ export function DailySheetForm({
     return zeroIdx !== -1 ? zeroIdx : (merged.length === 1 ? 0 : null);
   });
 
-  const [pendingNavigation, setPendingNavigation] = useState<{
-    href: string;
-    historyDelta?: number;
-    returnFocusTo: HTMLElement | null;
-  } | null>(null);
+  const [pendingNavigation, setPendingNavigation] = useState<{ returnFocusTo: HTMLElement | null } | null>(null);
   const discardModalRef = useRef<HTMLDivElement | null>(null);
-  const { registerGuard, proceedHistoryNavigation } = useUnsavedGuard();
 
   useModalFocusTrap({
     isOpen: showDeleteSheetModal,
@@ -665,53 +658,47 @@ export function DailySheetForm({
     isTodayRef.current = isToday;
   }, [isToday]);
 
-  useEffect(() => {
-    return registerGuard({
-      isSamePage: (targetHref) => targetHref === "/" && isTodayRef.current,
-      isDirty: () =>
-        isDraftModified(draftRef.current) || mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current,
-      onRequestLeave: ({ href, historyDelta, triggerEl }) => {
-        // Never stack Discard over an in-flight Save or Delete request: keep the active
-        // mutation dialog as the sole modal & inert owner until the request settles.
-        if (mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current) {
-          return;
-        }
+  const { leave } = useUnsavedGuard({
+    isSamePage: (targetHref) => targetHref === "/" && isTodayRef.current,
+    isDirty: () =>
+      isDraftModified(draftRef.current) || mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current,
+    onLeaveAttempt: ({ triggerEl }) => {
+      // Never stack Discard over an in-flight Save or Delete request: keep the active
+      // mutation dialog as the sole modal & inert owner until the request settles.
+      if (mutationInFlightRef.current !== null || savingRef.current || deletingSheetRef.current) {
+        return;
+      }
 
-        // Close any open Daily Sheet dialog so Discard always owns the sole focus trap & inert layer,
-        // and preserve each dialog's original live trigger button so Keep Editing / Escape never drops focus to <body>.
-        const calendarWasOpen = isCalendarOpenRef.current;
-        const confirmSaveWasOpen = showConfirmModalRef.current;
-        const deleteCostWasOpen = pendingDeleteIndexRef.current !== null;
-        const deleteSheetWasOpen = showDeleteSheetModalRef.current;
-        const discardDraftWasOpen = showDiscardDraftModalRef.current;
+      // Close any open Daily Sheet dialog so Discard always owns the sole focus trap & inert layer,
+      // and preserve each dialog's original live trigger button so Keep Editing / Escape never drops focus to <body>.
+      const calendarWasOpen = isCalendarOpenRef.current;
+      const confirmSaveWasOpen = showConfirmModalRef.current;
+      const deleteCostWasOpen = pendingDeleteIndexRef.current !== null;
+      const deleteSheetWasOpen = showDeleteSheetModalRef.current;
+      const discardDraftWasOpen = showDiscardDraftModalRef.current;
 
-        if (calendarWasOpen) setIsCalendarOpen(false);
-        if (confirmSaveWasOpen) setShowConfirmModal(false);
-        if (deleteCostWasOpen) setPendingDeleteIndex(null);
-        if (deleteSheetWasOpen) setShowDeleteSheetModal(false);
-        if (discardDraftWasOpen) setShowDiscardDraftModal(false);
+      if (calendarWasOpen) setIsCalendarOpen(false);
+      if (confirmSaveWasOpen) setShowConfirmModal(false);
+      if (deleteCostWasOpen) setPendingDeleteIndex(null);
+      if (deleteSheetWasOpen) setShowDeleteSheetModal(false);
+      if (discardDraftWasOpen) setShowDiscardDraftModal(false);
 
-        const resolvedReturnFocus = calendarWasOpen
-          ? dateBtnRef.current
-          : confirmSaveWasOpen
-            ? saveBtnRef.current
-            : deleteCostWasOpen
-              ? deleteCostLineTriggerRef.current
-              : deleteSheetWasOpen
-                ? deleteSheetBtnRef.current
-                : discardDraftWasOpen
-                  ? discardDraftBtnRef.current
-                  : (triggerEl ??
-                    (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+      const resolvedReturnFocus = calendarWasOpen
+        ? dateBtnRef.current
+        : confirmSaveWasOpen
+          ? saveBtnRef.current
+          : deleteCostWasOpen
+            ? deleteCostLineTriggerRef.current
+            : deleteSheetWasOpen
+              ? deleteSheetBtnRef.current
+              : discardDraftWasOpen
+                ? discardDraftBtnRef.current
+                : (triggerEl ??
+                  (document.activeElement instanceof HTMLElement ? document.activeElement : null));
 
-        setPendingNavigation({
-          href,
-          historyDelta,
-          returnFocusTo: resolvedReturnFocus ?? cashInputRef.current,
-        });
-      },
-    });
-  }, [registerGuard]);
+      setPendingNavigation({ returnFocusTo: resolvedReturnFocus ?? cashInputRef.current });
+    },
+  });
 
   useEffect(() => {
     if (!isModified) return;
@@ -727,17 +714,9 @@ export function DailySheetForm({
     if (mutationInFlightRef.current !== null || saving || deletingSheet) return false;
     if (targetDate === date) return true;
     const targetHref = targetDate === todayKl ? "/" : `/?date=${targetDate}`;
-    if (isModified) {
-      setPendingNavigation({
-        href: targetHref,
-        returnFocusTo:
-          triggerEl ??
-          (document.activeElement instanceof HTMLElement ? document.activeElement : dateBtnRef.current),
-      });
-      return false;
-    }
-    router.push(targetHref);
-    return true;
+    rememberPressed(triggerEl ?? null);
+    navigate(targetHref);
+    return !isModified;
   }
 
   function navigateDate(offsetDays: number, triggerEl?: HTMLElement | null) {
@@ -1875,13 +1854,8 @@ export function DailySheetForm({
               <button
                 type="button"
                 onClick={() => {
-                  const target = pendingNavigation;
                   setPendingNavigation(null);
-                  if (typeof target.historyDelta === "number") {
-                    proceedHistoryNavigation(target.historyDelta);
-                  } else {
-                    router.push(target.href);
-                  }
+                  leave();
                 }}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >

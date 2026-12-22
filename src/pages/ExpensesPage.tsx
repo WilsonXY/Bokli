@@ -1,5 +1,3 @@
-"use client";
-
 import { CloudPage } from "@/components/CloudPage";
 import { ExpensesSkeleton } from "@/components/Skeletons";
 import { ExpensesView } from "@/components/ExpensesView";

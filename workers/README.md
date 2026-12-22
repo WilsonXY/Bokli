@@ -126,7 +126,7 @@ network-disabled JWKS fixtures. Reference responses come from
 `api-tests/rules.test.ts`. No remote database,
 external Wrangler config, persistence path or account credentials are used.
 Bundle/config checks run in `test:deploy`; the independent esbuild
-bundle includes neither Node/Next/auth/SQLite runtime nor test authorization.
+bundle includes neither Node/auth/SQLite runtime nor test authorization.
 
 `wrangler.json` disables workers.dev and preview URLs; `/api/*` runs before assets.
 Its top level has no routes, database IDs or auth values; `env.production` holds the
@@ -138,8 +138,9 @@ Tests and feature pushes deploy nothing.
 
 ## Static screens
 
-`npm run build` exports the four screens to `out/`. Each page is a client shell
-(`src/components/CloudPage.tsx`) that reads `/api/cloud-v1/*` and renders the usual
+`npm run build` writes the four screens and Settings to `out/`, one HTML file each with the
+loading skeleton already in it (`src/prerender.tsx`, [ADR-0017](../docs/adr/0017-vite-react-router-static-screens.md)).
+Each page is a client shell (`src/components/CloudPage.tsx`) that reads `/api/cloud-v1/*` and renders the usual
 view; writes go through `save(operation, input)` (`src/lib/cloud-client.ts`). It sends the
 mapped actor and one Idempotency-Key per unconfirmed save, kept in browser storage for a
 day and reused while the input is unchanged (also after a reload), and asks
@@ -149,7 +150,7 @@ A Daily Sheet save carries the `updatedAt` on screen (`null` for a new day) and 
 Operating Expense delete carries each amount shown; the Worker refuses an outdated one
 (`sheetChanged`, `expenseChanged`, [ADR-0016](../docs/adr/0016-writes-name-what-they-replace.md)).
 Today's date comes from the Worker per request. Sign Out goes to
-`/cdn-cgi/access/logout`. Next uses `.next` as scratch space for the export.
+`/cdn-cgi/access/logout`.
 
 ## Running it locally
 

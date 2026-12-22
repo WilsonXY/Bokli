@@ -1,5 +1,3 @@
-"use client";
-
 import { CloudPage } from "@/components/CloudPage";
 import { DashboardSkeleton } from "@/components/Skeletons";
 import { DashboardView } from "@/components/DashboardView";

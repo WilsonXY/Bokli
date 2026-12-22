@@ -1,13 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import React from "react";
-import ReactDOMServer from "react-dom/server";
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-  }),
-}));
+import { renderInRouter } from "./render-in-router";
 
 import {
   DashboardView,
@@ -142,7 +135,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
       expect(alloc!.shortfallSen).toBe(25000);
       expect(alloc!.dailyBarWidth + alloc!.shortfallBarWidth).toBeCloseTo(100, 1);
 
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(DashboardView, {
           tiles: [heavyDailyLoss],
           activeMonth: "2026-06",
@@ -221,10 +214,10 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         } as SerializedCostByCategory,
       };
 
-      const render1 = ReactDOMServer.renderToStaticMarkup(
+      const render1 = renderInRouter(
         React.createElement(DashboardView, mockProps)
       );
-      const render2 = ReactDOMServer.renderToStaticMarkup(
+      const render2 = renderInRouter(
         React.createElement(DashboardView, mockProps)
       );
 
@@ -245,7 +238,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         netSen: 50000,
       };
 
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(DashboardView, {
           tiles: [mockTile],
           activeMonth: "2026-05",
@@ -280,7 +273,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         netSen: -69431388,
       };
 
-      const longHtml = ReactDOMServer.renderToStaticMarkup(
+      const longHtml = renderInRouter(
         React.createElement(DashboardView, {
           tiles: [longTile],
           activeMonth: "2026-05",
@@ -308,7 +301,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         netSen: 500000,
       };
 
-      const normalHtml = ReactDOMServer.renderToStaticMarkup(
+      const normalHtml = renderInRouter(
         React.createElement(DashboardView, {
           tiles: [normalTile],
           activeMonth: "2026-05",
@@ -344,7 +337,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         netSen: 3500,
       };
 
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(DashboardView, {
           tiles: [tile],
           activeMonth: "2026-05",

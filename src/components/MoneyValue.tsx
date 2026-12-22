@@ -1,6 +1,3 @@
-"use client";
-
-import React from "react";
 
 export interface FormattedMyrParts {
   negative: boolean;

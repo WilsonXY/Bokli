@@ -1,12 +1,10 @@
-"use client";
-
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { sanitizeMoneyInput, tryParseSen } from "@/lib/money";
 import { save, READ_DEADLINE_MS } from "@/lib/cloud-client";
 import { useI18n, translateApiError, type TranslationMap } from "@/lib/i18n";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
-import { useUnsavedGuard } from "@/lib/unsaved-guard";
+import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue } from "@/components/MoneyValue";
 import { CashIcon, TngIcon } from "@/components/BokliIcons";
@@ -188,7 +186,7 @@ export function MonthCloseView({
   initialConfirmEmpty = false,
   initialErrorMessage = null,
 }: MonthCloseViewProps) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const refresh = onRefresh;
   const { t, lang } = useI18n();
 
@@ -219,13 +217,10 @@ export function MonthCloseView({
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [pendingNavigation, setPendingNavigation] = useState<{
-    href: string;
-    historyDelta?: number;
     returnFocusTo: HTMLElement | null;
-    isMonthSwitch?: boolean;
+    isMonthSwitch: boolean;
   } | null>(null);
   const discardModalRef = useRef<HTMLDivElement | null>(null);
-  const { registerGuard, proceedHistoryNavigation } = useUnsavedGuard();
 
   useEffect(() => {
     if (errorMessage) {
@@ -363,25 +358,19 @@ export function MonthCloseView({
   ]);
 
 
-  useEffect(() => {
-    return registerGuard({
-      isDirty: () => isCloseDraftDirtyRef.current || submittingRef.current,
-      onRequestLeave: ({ href, historyDelta, triggerEl }) => {
-        if (submittingRef.current) return;
-        const fallbackFocus = isClosedRef.current
-          ? (reopenReasonRef.current ?? reopenBtnRef.current)
-          : cashOnHandInputRef.current;
-        const resolvedReturnFocus =
-          triggerEl ??
-          (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-        setPendingNavigation({
-          href,
-          historyDelta,
-          returnFocusTo: resolvedReturnFocus ?? fallbackFocus,
-        });
-      },
-    });
-  }, [registerGuard]);
+  const { leave } = useUnsavedGuard({
+    isDirty: () => isCloseDraftDirtyRef.current || submittingRef.current,
+    onLeaveAttempt: ({ triggerEl, isMonthSwitch }) => {
+      if (submittingRef.current) return;
+      const fallbackFocus = isClosedRef.current
+        ? (reopenReasonRef.current ?? reopenBtnRef.current)
+        : cashOnHandInputRef.current;
+      const resolvedReturnFocus =
+        triggerEl ??
+        (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      setPendingNavigation({ returnFocusTo: resolvedReturnFocus ?? fallbackFocus, isMonthSwitch });
+    },
+  });
 
   useEffect(() => {
     if (!isCloseDraftDirty) return;
@@ -580,19 +569,13 @@ export function MonthCloseView({
             if (month === currentMonth) return;
             if (submitting) return;
             const targetHref = `/close?month=${month}`;
-            if (isCloseDraftDirty) {
-              setPendingNavigation({
-                href: targetHref,
-                returnFocusTo:
-                  triggerEl ??
-                  (isClosed
-                    ? (reopenReasonRef.current ?? reopenBtnRef.current)
-                    : cashOnHandInputRef.current),
-                isMonthSwitch: true,
-              });
-              return false;
-            }
-            router.push(targetHref);
+            rememberPressed(
+              triggerEl ??
+                (isClosed ? (reopenReasonRef.current ?? reopenBtnRef.current) : cashOnHandInputRef.current),
+              true,
+            );
+            navigate(targetHref);
+            return !isCloseDraftDirty;
           }}
         />
       </div>
@@ -1194,7 +1177,6 @@ export function MonthCloseView({
               <button
                 type="button"
                 onClick={() => {
-                  const target = pendingNavigation;
                   setPendingNavigation(null);
                   setCashOnHandInput(initialCashOnHandInput);
                   setTngOnHandInput(initialTngOnHandInput);
@@ -1203,11 +1185,7 @@ export function MonthCloseView({
                   setShowReopenBox(false);
                   setReopenReasonInput("");
                   setReopenReasonError(null);
-                  if (typeof target.historyDelta === "number") {
-                    proceedHistoryNavigation(target.historyDelta);
-                  } else {
-                    router.push(target.href);
-                  }
+                  leave();
                 }}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >

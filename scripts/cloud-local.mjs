@@ -84,7 +84,7 @@ export async function startCloudLocal({ port = 8787, testIdentity = false, build
   }
 
   if (build) {
-    execFileSync("npx", ["next", "build"], { cwd: root, stdio: "inherit", env });
+    execFileSync("npm", ["run", "build"], { cwd: root, stdio: "inherit", env });
   }
 
   const base = JSON.parse(fs.readFileSync(path.join(root, "workers/wrangler.json"), "utf8"));

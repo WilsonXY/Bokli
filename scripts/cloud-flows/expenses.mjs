@@ -92,4 +92,14 @@ export default async function flow({ page, shot, openAs }) {
   await page.getByText("Expense deleted").filter({ visible: true }).first().waitFor();
   await expectStored(page, "other:700:tape");
   await shot("deleted-after-reload");
+
+  await draft(page, "Utilities", "9");
+  await page.locator('button[aria-haspopup="listbox"]').click();
+  await page.getByRole("option").last().click();
+  const warning = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await warning.getByText("Switching months will discard them.").waitFor();
+  await shot("month-switch-warning");
+  await warning.getByRole("button", { name: "Discard & Switch" }).click();
+  await page.waitForURL((url) => url.searchParams.get("month") < month);
+  await expectStored(page, "other:700:tape");
 };

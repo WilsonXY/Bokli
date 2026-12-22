@@ -193,6 +193,15 @@ async function emptyScreenCannotReplaceOtherDevicesDay(page, other, shot) {
   await expectStored(page, "cash 10000, tng 0, costs ");
   await shot("empty-day-saved-after-reload");
 }
+async function todayLinkKeepsTypingOnTodaysSheet(page, todayDate) {
+  await page.goto(`/?date=${todayDate}`);
+  await page.locator("#cash-input").fill("77");
+  await page.getByRole("link", { name: "Daily Sheet" }).filter({ visible: true }).first().click();
+  await page.waitForTimeout(300);
+  if (await page.getByRole("dialog").count()) throw new Error("warned although today's sheet is already open");
+  await page.waitForURL(`**/?date=${todayDate}`);
+  await expectValue(page.locator("#cash-input"), "77");
+}
 
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
@@ -329,4 +338,5 @@ export default async function flow({ page, shot, openAs }) {
   if (await page.getByRole("button", { name: "Delete Daily Sheet" }).count()) throw new Error("sheet still there");
   await shot("deleted");
   await emptyScreenCannotReplaceOtherDevicesDay(page, other, shot);
+  await todayLinkKeepsTypingOnTodaysSheet(page, todayDate);
 };
