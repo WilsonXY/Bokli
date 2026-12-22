@@ -57,7 +57,7 @@ Only GitHub deploys (`.github/workflows/deploy-cloud.yml`); the local token cann
 ## Staging
 
 https://bokli-staging.ktte.me is the Worker `bokli-staging` with its own database `bokli-staging-fake` (fake data
-only), on the same Cloudflare account as production ([ADR-0017](adr/0017-staging-on-every-merge.md)). After each
+only), on the same Cloudflare account as production. After each
 merge the `staging` job:
 
 1. refuses to go on if the config or the database looks like production's;
