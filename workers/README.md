@@ -138,9 +138,10 @@ Tests and feature pushes deploy nothing.
 
 ## Static screens
 
-`npm run build` writes the four screens and Settings to `out/`, one HTML file each with the
-loading skeleton already in it (`src/prerender.tsx`, [ADR-0017](../docs/adr/0017-vite-react-router-static-screens.md)).
-Each page is a client shell (`src/components/CloudPage.tsx`) that reads `/api/cloud-v1/*` and renders the usual
+`npm run build` writes the four screens and Settings to `out/`, one HTML file each
+(`src/prerender.tsx`, [ADR-0017](../docs/adr/0017-vite-react-router-static-screens.md)).
+Settings reads no data, so its file holds the finished screen. The other four hold the loading
+skeleton: each is a client shell (`src/components/CloudPage.tsx`) that reads `/api/cloud-v1/*` and renders the usual
 view; writes go through `save(operation, input)` (`src/lib/cloud-client.ts`). It sends the
 mapped actor and one Idempotency-Key per unconfirmed save, kept in browser storage for a
 day and reused while the input is unchanged (also after a reload), and asks
