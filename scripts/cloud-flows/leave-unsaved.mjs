@@ -10,6 +10,7 @@ const amountOn = (page, address) => page.locator(amount[address.split("?")[0]]);
 const back = (page) => page.goBack({ waitUntil: "commit" });
 const forward = (page) => page.goForward({ waitUntil: "commit" });
 const twoBack = (page) => page.evaluate(() => history.go(-2));
+const prevDay = (page) => button(page, "Prev Day").click();
 const tap = (name) => (page) => page.getByRole("link", { name }).filter({ visible: true }).first().click();
 
 async function arrive(page, address) {
@@ -34,18 +35,21 @@ async function expectUntouched(page, address) {
   if (now !== typed) throw new Error(`${address}: typed ${typed}, now "${now}"`);
 }
 
-async function warnStayWarnLeave(page, leave, from, to, shot = async () => {}) {
-  await amountOn(page, from).fill(typed);
+async function expectWarning(page, leave, from) {
   await leave(page);
   await warning(page).waitFor();
   await expectUntouched(page, from);
+}
+
+async function warnStayWarnLeave(page, leave, from, to, shot = async () => {}) {
+  await amountOn(page, from).fill(typed);
+  await expectWarning(page, leave, from);
   await shot();
   await warning(page).getByRole("button", { name: "Keep Editing" }).click();
   await warning(page).waitFor({ state: "hidden" });
   await page.waitForTimeout(lateNavigationMs);
   await expectUntouched(page, from);
-  await leave(page);
-  await warning(page).waitFor();
+  await expectWarning(page, leave, from);
   await warning(page).getByRole("button", { name: "Discard & Leave" }).click();
   await arrive(page, to);
 }
@@ -57,6 +61,8 @@ export default async function flow({ page, shot }) {
   await go(page, tap("Daily Sheet"), "/");
   await go(page, tap("Expenses"), "/expenses");
   await go(page, back, "/");
+  await go(page, back, "/dashboard");
+  await go(page, forward, "/");
 
   await warnStayWarnLeave(page, back, "/", "/dashboard", () => shot("sheet-back"));
   await go(page, forward, "/");
@@ -70,15 +76,16 @@ export default async function flow({ page, shot }) {
   await warnStayWarnLeave(page, twoBack, "/", "/expenses");
 
   await go(page, tap("Daily Sheet"), "/");
-  await button(page, "Prev Day").click();
+  await prevDay(page);
   await page.waitForURL("**/?date=*");
   const yesterday = `/${new URL(page.url()).search}`;
   await arrive(page, yesterday);
   await warnStayWarnLeave(page, back, yesterday, "/");
+  await warnStayWarnLeave(page, prevDay, "/", yesterday);
 
   await go(page, tap("Expenses"), "/expenses");
   await button(page, "Add Operating Expense").click();
-  await warnStayWarnLeave(page, back, "/expenses", "/", () => shot("expenses-back"));
+  await warnStayWarnLeave(page, back, "/expenses", yesterday, () => shot("expenses-back"));
   await go(page, forward, "/expenses");
 
   await go(page, tap("Month Close"), "/close");
