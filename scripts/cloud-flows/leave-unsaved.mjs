@@ -1,5 +1,6 @@
 import { setLanguage } from "./settings-helpers.mjs";
 const typed = "123.45";
+const lateNavigationMs = 300;
 const amount = { "/": "#cash-input", "/expenses": "#expense-amount-input", "/close": "#close-cash-input" };
 const button = (page, name) => page.getByRole("button", { name }).filter({ visible: true }).first();
 const warning = (page) => page.getByRole("dialog", { name: "Discard unsaved changes?" });
@@ -41,7 +42,7 @@ async function warnStayWarnLeave(page, leave, from, to, shot = async () => {}) {
   await shot();
   await warning(page).getByRole("button", { name: "Keep Editing" }).click();
   await warning(page).waitFor({ state: "hidden" });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(lateNavigationMs);
   await expectUntouched(page, from);
   await leave(page);
   await warning(page).waitFor();
@@ -78,7 +79,10 @@ export default async function flow({ page, shot }) {
   await go(page, tap("Expenses"), "/expenses");
   await button(page, "Add Operating Expense").click();
   await warnStayWarnLeave(page, back, "/expenses", "/", () => shot("expenses-back"));
+  await go(page, forward, "/expenses");
 
   await go(page, tap("Month Close"), "/close");
-  await warnStayWarnLeave(page, back, "/close", "/", () => shot("month-close-back"));
+  await warnStayWarnLeave(page, back, "/close", "/expenses", () => shot("month-close-back"));
+  await go(page, forward, "/close");
+  await go(page, back, "/expenses");
 }
