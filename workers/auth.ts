@@ -12,8 +12,22 @@ export interface WorkerEnv {
   ACCESS_ALLOWED_EMAILS: string;
   ACCESS_HEALTH_SERVICE_ID: string;
   APP_VERSION: string;
+  ACCESS_TEST_SERVICE_IDS?: string;
   /** Production only: Healthchecks ping URL (secret). The scheduled handler pings it every 5 minutes. */
   HEALTHCHECK_URL?: string;
+}
+export const STAGING_TEST_EMAILS = ["operator@staging.invalid","admin@staging.invalid"];
+function stagingTestServices(env: WorkerEnv): string[] {
+  if (env.ACCESS_TEST_SERVICE_IDS === undefined) return [];
+  const services = String(env.ACCESS_TEST_SERVICE_IDS).split(",");
+  if (!/^staging-/.test(env.APP_VERSION) || services.length !== STAGING_TEST_EMAILS.length || new Set(services).size !== services.length ||
+    services.some(id=>!/^[A-Za-z0-9_-]+\.access$/.test(id))) throw new ApiError(503,"invalidConfiguration");
+  return services;
+}
+export function withStagingTestIdentity(claims: Record<string,unknown>, env: WorkerEnv): Record<string,unknown> {
+  const services = stagingTestServices(env);
+  if (typeof claims.common_name !== "string" || !services.includes(claims.common_name) || claims.sub !== "" || claims.email !== undefined) return claims;
+  return {sub:claims.common_name,email:STAGING_TEST_EMAILS[services.indexOf(claims.common_name)]};
 }
 export class ApiError extends Error {
   constructor(readonly status: number, readonly code: ApiErrorCode) { super(code); }
@@ -34,7 +48,7 @@ export function validateConfig(env: WorkerEnv) {
   try {
     const emails = env.ACCESS_ALLOWED_EMAILS.split(",");
     if (emails.some(e=>normalizeEmail(e) !== e) || new Set(emails).size !== emails.length) throw new Error();
-    return emails;
+    return stagingTestServices(env).length ? [...emails,...STAGING_TEST_EMAILS] : emails;
   } catch { throw new ApiError(503,"invalidConfiguration"); }
 }
 function decode(part: string): Uint8Array<ArrayBuffer> {

@@ -27,6 +27,8 @@ export default async function flow({ page, shot }) {
   await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
 
   await page.getByRole("button", { name: "Sign Out" }).last().click();
-  await page.getByRole("dialog").getByRole("button", { name: "Sign Out" }).click();
-  await page.waitForURL("**/cdn-cgi/access/logout");
+  await Promise.all([
+    page.waitForRequest("**/cdn-cgi/access/logout"),
+    page.getByRole("dialog").getByRole("button", { name: "Sign Out" }).click(),
+  ]);
 };

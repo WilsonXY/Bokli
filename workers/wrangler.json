@@ -19,23 +19,18 @@
   "env": {
     "staging": {
       "name": "bokli-staging",
-      "routes": [
-        {
-          "pattern": "bokli-staging.ktte.me",
-          "custom_domain": true
-        }
-      ],
+      "routes": [],
       "d1_databases": [
         {
           "binding": "BOKLI_DB",
-          "database_name": "bokli-staging",
-          "database_id": "64a43e08-cb1e-4cf6-b783-09e40cddd294",
+          "database_name": "bokli-staging-fake",
+          "database_id": "d17bc579-24dd-449d-a2fe-ec4f96fcc50e",
           "migrations_dir": "../drizzle"
         }
       ],
       "vars": {
         "ACCESS_ISSUER": "https://divine-morning-6055.cloudflareaccess.com",
-        "ACCESS_AUD": "de8c699bbc6bf2296ce9bfd91ca76bf21efbf86bfcab1a11c5d0ee0cec74cdd6",
+        "ACCESS_AUD": "3145e0e590182a519b952cd8ac551845fda077abd98216b9455de0b3f04706e0",
         "ACCESS_HEALTH_SERVICE_ID": "none.access",
         "APP_VERSION": "staging"
       }

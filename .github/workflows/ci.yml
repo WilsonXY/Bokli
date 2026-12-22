@@ -181,3 +181,85 @@ jobs:
           path: .evidence/
           include-hidden-files: true
           retention-days: 7
+
+  staging:
+    name: staging
+    needs: [check, build, deploy-scripts, d1-foundation, browser-flows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      URL: https://bokli-staging.ktte.me
+      VERSION: staging-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Worker bundles (before any database change)
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/bundle" --config workers/wrangler.json --env staging
+      - name: This is the staging database, then rehearse the database steps on its used data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_OWNER_EMAIL: ${{ secrets.STAGING_OWNER_EMAIL }}
+        run: node scripts/staging-db.mjs prepare
+      - name: Deploy to staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPERATOR_ID: ${{ secrets.STAGING_OPERATOR_CLIENT_ID }}
+          ADMIN_ID: ${{ secrets.STAGING_ADMIN_CLIENT_ID }}
+        run: >-
+          npx wrangler deploy --config workers/wrangler.json --env staging --message "$VERSION"
+          --var "APP_VERSION:$VERSION" --var "ACCESS_HEALTH_SERVICE_ID:$OPERATOR_ID"
+          --var "ACCESS_TEST_SERVICE_IDS:$OPERATOR_ID,$ADMIN_ID"
+      - name: Fresh fake data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_OWNER_EMAIL: ${{ secrets.STAGING_OWNER_EMAIL }}
+        run: node scripts/staging-db.mjs reset
+      - name: Staging asks for a login and answers with this version
+        env:
+          CLIENT_ID: ${{ secrets.STAGING_OPERATOR_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.STAGING_OPERATOR_CLIENT_SECRET }}
+        run: |
+          code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$URL/")
+          [ "$code" = 302 ] || { echo "::error::$URL opens without a login (HTTP $code): turn Cloudflare Access on (docs/runbook-cloud.md)"; exit 1; }
+          trap 'rm -f "$RUNNER_TEMP/access-headers"' EXIT
+          (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CLIENT_ID" "$CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
+          for _ in $(seq 12); do
+            got=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" "$URL/api/health") || true
+            [ "$(jq -r 'select(.status == "ok") | .version' <<<"${got% (HTTP *}" 2>/dev/null)" = "$VERSION" ] && { echo "Live: $got"; exit 0; }
+            sleep 5
+          done
+          body=${got% (HTTP *}; body=${body:0:300}
+          echo "::error::$URL/api/health did not answer ok with $VERSION. Last answer${got#"${got% (HTTP *}"}: ${body//$'\n'/ }"; exit 1
+      - name: Browser flows on staging, one after another
+        timeout-minutes: 8
+        env:
+          STAGING_OPERATOR_CLIENT_ID: ${{ secrets.STAGING_OPERATOR_CLIENT_ID }}
+          STAGING_OPERATOR_CLIENT_SECRET: ${{ secrets.STAGING_OPERATOR_CLIENT_SECRET }}
+          STAGING_ADMIN_CLIENT_ID: ${{ secrets.STAGING_ADMIN_CLIENT_ID }}
+          STAGING_ADMIN_CLIENT_SECRET: ${{ secrets.STAGING_ADMIN_CLIENT_SECRET }}
+        run: |
+          for f in tour daily-sheet expenses month-close; do
+            echo "::group::$f"
+            timeout -k 30s 3m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom --mobile "$URL"
+            echo "::endgroup::"
+          done
+      - name: Keep the screenshots and video of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-evidence
+          path: .evidence/
+          include-hidden-files: true
+          retention-days: 7
