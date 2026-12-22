@@ -236,6 +236,19 @@ async function backWaitsForASave(page) {
   await page.goBack({ waitUntil: "commit" });
   await page.waitForURL("**/dashboard");
 }
+async function doubleTapIsOneStepBack(page) {
+  await tapLink(page, "Daily Sheet");
+  await page.getByRole("button", { name: "Prev Day" }).evaluate(async (prevDay) => {
+    prevDay.click();
+    for (let i = 0; i < 1000 && !location.search; i++) await null;
+    if (!location.search) throw new Error("the address did not change");
+    prevDay.click();
+  });
+  await page.locator('button[title="Next Day"]:enabled').waitFor();
+  await page.goBack({ waitUntil: "commit" });
+  await page.waitForURL((url) => url.pathname === "/" && !url.search);
+  await page.locator('button[title="Next Day"]:disabled').waitFor();
+}
 
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
@@ -375,4 +388,5 @@ export default async function flow({ page, shot, openAs }) {
   await todayLinkKeepsTypingOnTodaysSheet(page, todayDate);
   await leavingAfterStayingGoesToTheNewPlace(page);
   await backWaitsForASave(page);
+  await doubleTapIsOneStepBack(page);
 };

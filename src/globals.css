@@ -12,7 +12,7 @@
 }
 
 @layer base {
-  [aria-busy="true"] {
+  main > [aria-busy="true"] {
     overflow-anchor: none;
   }
 
