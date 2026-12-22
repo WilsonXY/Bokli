@@ -8,7 +8,7 @@ const stored = (page) => page.evaluate(async () => {
   if (!res.ok) throw new Error(`sheet read ${res.status}`);
   const { data } = await res.json();
   if (!data) return "none";
-  const lines = data.costLines.map((l) => `${l.category}:${l.amountSen}:${l.note ?? ""}`).sort().join(",");
+  const lines = data.costLines.map((l) => `${l.category}:${l.amountSen}:${l.note ?? ""}${l.paidFromCash ? ":cash" : ""}`).sort().join(",");
   return `cash ${data.sheet.cashSen}, tng ${data.sheet.tngSen}, costs ${lines}`;
 });
 const expectStored = async (page, want) => {
@@ -193,6 +193,55 @@ async function emptyScreenCannotReplaceOtherDevicesDay(page, other, shot) {
   await expectStored(page, "cash 10000, tng 0, costs ");
   await shot("empty-day-saved-after-reload");
 }
+async function costPaidFromTodaysCashIsAddedBackOnce(page, shot) {
+  const cash = page.locator("#cash-input");
+  const addedBack = page.locator("#cash-input-added-back");
+  const tick = costs(page).getByRole("checkbox", { name: "Paid from today's cash" });
+  const addRestock = async (amount) => {
+    await page.getByRole("button", { name: "Add Cost Line" }).click();
+    await costs(page).locator('input[inputmode="decimal"]').fill(amount);
+  };
+  const expectAddedBack = async (want) => {
+    const got = (await addedBack.innerText()).replace(/\s+/g, " ");
+    if (got !== want) throw new Error(`added back "${got}", want "${want}"`);
+  };
+  await cash.fill("");
+  await addRestock("80");
+  if (await addedBack.count()) throw new Error("added-back figures shown before the tick");
+  await tick.check();
+  await expectAddedBack("Paid from today's cash +RM 80.00 Cash Revenue RM 80.00");
+  await save(page);
+  await expectStored(page, "cash 8000, tng 0, costs restock:8000::cash");
+  await page.reload();
+  await addedBack.waitFor();
+  await expectValue(cash, "");
+
+  await cash.fill("420");
+  await addRestock("20");
+  await expectAddedBack("Paid from today's cash +RM 80.00 Cash Revenue RM 500.00");
+  await shot("paid-from-cash-added-back");
+  await page.getByRole("button", { name: "Save Sheet" }).click();
+  await page.getByRole("dialog").getByText("Includes costs paid from today's cash").waitFor();
+  await shot("paid-from-cash-confirm");
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await page.getByText("Daily Sheet saved successfully").filter({ visible: true }).first().waitFor();
+  await expectStored(page, "cash 50000, tng 0, costs restock:2000:,restock:8000::cash");
+
+  await page.reload();
+  await addedBack.waitFor();
+  await expectValue(cash, "420");
+  await expectRows(page, "RM80.00 RM20.00");
+  await shot("paid-from-cash-reloaded");
+  await page.locator("#tng-input").fill("200");
+  await save(page);
+  await expectStored(page, "cash 50000, tng 20000, costs restock:2000:,restock:8000::cash");
+
+  await costRows(page).first().click();
+  await tick.uncheck();
+  await addedBack.waitFor({ state: "detached" });
+  await save(page);
+  await expectStored(page, "cash 42000, tng 20000, costs restock:10000:");
+}
 
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
@@ -329,4 +378,5 @@ export default async function flow({ page, shot, openAs }) {
   if (await page.getByRole("button", { name: "Delete Daily Sheet" }).count()) throw new Error("sheet still there");
   await shot("deleted");
   await emptyScreenCannotReplaceOtherDevicesDay(page, other, shot);
+  await costPaidFromTodaysCashIsAddedBackOnce(page, shot);
 };

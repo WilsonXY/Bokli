@@ -18,6 +18,7 @@ import {
 } from "@/components/BokliIcons";
 import type { CostCategory } from "@/lib/vocab";
 import {
+  cashLeftInput,
   consolidateCostLinesForSave,
   createNewCostLine,
   draftReducer,
@@ -28,6 +29,7 @@ import {
   loadKeepsDraft,
   mergeCostLines,
   newDraft,
+  paidFromCashSen,
   senToDecimalStr,
   toggleCostLineExpansion,
   type CostLineItem,
@@ -104,7 +106,7 @@ export function DailySheetForm({
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const dateBtnRef = useRef<HTMLButtonElement>(null);
 
-  const initCashStr = initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen);
+  const initCashStr = initialCashInput !== undefined ? initialCashInput : cashLeftInput(initialCashSen, initialCostLines);
   const initTngStr = initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen);
   const [draft, dispatch] = useReducer(draftReducer, null, () =>
     newDraft(date, { updatedAt: initialSavedSheet?.updatedAt ?? null, cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) })
@@ -355,7 +357,7 @@ export function DailySheetForm({
   useEffect(() => {
     const snapshot = {
       updatedAt: savedSheetUpdatedAt,
-      cashInput: initialCashInput !== undefined ? initialCashInput : senToDecimalStr(initialCashSen),
+      cashInput: initialCashInput !== undefined ? initialCashInput : cashLeftInput(initialCashSen, initialCostLines),
       tngInput: initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen),
       costLines: mergeCostLines(initialCostLines),
     };
@@ -384,7 +386,9 @@ export function DailySheetForm({
     setCostAmountErrorIndex(null);
   }
 
-  const cashSen = tryParseSen(cashInput);
+  const cashLeftSen = tryParseSen(cashInput);
+  const addedBackSen = paidFromCashSen(costLines);
+  const cashSen = cashLeftSen === null ? null : cashLeftSen + addedBackSen;
   const tngSen = tryParseSen(tngInput);
   const cashError = cashInput.trim() !== "" && cashSen === null;
   const tngError = tngInput.trim() !== "" && tngSen === null;
@@ -405,7 +409,7 @@ export function DailySheetForm({
     totalRevenueSen !== null ? totalRevenueSen - totalCostSen : null;
 
   const savedRevenueSen =
-    (tryParseSen(baseline.cashInput) ?? 0n) + (tryParseSen(baseline.tngInput) ?? 0n);
+    (tryParseSen(baseline.cashInput) ?? 0n) + paidFromCashSen(baseline.costLines) + (tryParseSen(baseline.tngInput) ?? 0n);
   const savedCostSen = baseline.costLines.reduce(
     (acc, line) => acc + BigInt(line.amountSen),
     0n,
@@ -551,6 +555,7 @@ export function DailySheetForm({
             category: l.category,
             amountSen: l.amountSen,
             note: (l.note || "").trim() || undefined,
+            paidFromCash: l.paidFromCash || undefined,
           })),
       }, draft.unconfirmedKey);
       dispatch({ type: "sent", date: savedDate, ...sent });
@@ -573,9 +578,10 @@ export function DailySheetForm({
             category: l.category as CostCategory,
             amountSen: Number(l.amountSen),
             note: l.note || undefined,
+            paidFromCash: l.paidFromCash,
           }))
         );
-        const savedCash = senToDecimalStr(Number(data.sheet.cashSen));
+        const savedCash = cashLeftInput(Number(data.sheet.cashSen), savedCostLines);
         const savedTng = senToDecimalStr(Number(data.sheet.tngSen));
 
         dispatch({
@@ -1053,7 +1059,8 @@ export function DailySheetForm({
               {([
                 {
                   id: "cash-input",
-                  label: t.cashRevenue,
+                  label: addedBackSen > 0n ? t.cashLeft : t.cashRevenue,
+                  addedBack: addedBackSen > 0n,
                   icon: <CashIcon className="w-4 h-4" />,
                   chip: "bg-channel-cash-light text-channel-cash",
                   prefix: "text-channel-cash",
@@ -1066,6 +1073,7 @@ export function DailySheetForm({
                 {
                   id: "tng-input",
                   label: t.tngRevenue,
+                  addedBack: false,
                   icon: <TngIcon className="w-4 h-4" />,
                   chip: "bg-channel-tng-light text-channel-tng",
                   prefix: "text-channel-tng",
@@ -1096,7 +1104,7 @@ export function DailySheetForm({
                         disabled={isClosed || saving}
                         value={row.value}
                         aria-invalid={row.error || undefined}
-                        aria-describedby={row.error ? `${row.id}-error` : undefined}
+                        aria-describedby={[row.error && `${row.id}-error`, row.addedBack && `${row.id}-added-back`].filter(Boolean).join(" ") || undefined}
                         onChange={(e) => {
                           const sanitized = sanitizeMoneyInput(e.target.value);
                           if (sanitized !== null) {
@@ -1122,6 +1130,21 @@ export function DailySheetForm({
                     >
                       <span>{t.invalidAmount}</span>
                     </div>
+                  )}
+                  {row.addedBack && (
+                    <dl
+                      id={`${row.id}-added-back`}
+                      className="mt-2 pl-11 pr-3 space-y-1 text-xs sm:text-sm text-ink-secondary num-tabular"
+                    >
+                      <div className="flex justify-between gap-3">
+                        <dt>{t.paidFromCash}</dt>
+                        <dd className="font-semibold whitespace-nowrap">+<MoneyValue sen={addedBackSen} /></dd>
+                      </div>
+                      <div className="flex justify-between gap-3 font-bold text-ink-primary">
+                        <dt>{t.cashRevenue}</dt>
+                        <dd className="whitespace-nowrap">{cashSen !== null ? <MoneyValue sen={cashSen} /> : "—"}</dd>
+                      </div>
+                    </dl>
                   )}
                 </div>
               ))}
@@ -1184,6 +1207,11 @@ export function DailySheetForm({
                               {line.note && (
                                 <span className="block text-xs text-ink-muted break-words whitespace-normal leading-snug mt-0.5">
                                   {line.note}
+                                </span>
+                              )}
+                              {line.paidFromCash && (
+                                <span className="block text-xs font-semibold text-channel-cash leading-snug mt-0.5">
+                                  {t.paidFromCash}
                                 </span>
                               )}
                             </div>
@@ -1361,6 +1389,17 @@ export function DailySheetForm({
                               )}
                             </div>
                           </div>
+
+                          <label className="flex items-center gap-2.5 min-h-[48px] lg:min-h-[44px] text-sm font-medium text-ink-secondary cursor-pointer select-none scroll-mb-40">
+                            <input
+                              type="checkbox"
+                              disabled={saving}
+                              checked={line.paidFromCash ?? false}
+                              onChange={(e) => handleUpdateCostLine(idx, { paidFromCash: e.target.checked })}
+                              className="w-5 h-5 rounded border-surface-border-strong accent-brand-broccoli cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+                            />
+                            <span>{t.paidFromCash}</span>
+                          </label>
                         </div>
                       )}
                     </div>
@@ -1931,6 +1970,12 @@ export function DailySheetForm({
                   {totalRevenueSen !== null ? <MoneyValue sen={totalRevenueSen} /> : "—"}
                 </span>
               </div>
+              {addedBackSen > 0n && (
+                <div className="flex justify-between gap-3 text-xs text-ink-muted">
+                  <span>{t.addedBackIncluded}</span>
+                  <MoneyValue sen={addedBackSen} className="font-semibold num-tabular whitespace-nowrap" />
+                </div>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-ink-secondary">{t.totalCosts}</span>
                 <span

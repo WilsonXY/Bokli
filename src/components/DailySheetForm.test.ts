@@ -1364,3 +1364,44 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     }
   });
 });
+
+describe("Cost Lines paid from today's cash", () => {
+  const render = (paidFromCash: boolean, isClosed = false) =>
+    ReactDOMServer.renderToStaticMarkup(
+      React.createElement(DailySheetForm, {
+        date: "2026-05-15",
+        initialCashSen: 50000,
+        initialTngSen: 20000,
+        initialCostLines: [{ id: 1, category: "restock", amountSen: 8000, note: null, paidFromCash }],
+        isClosed,
+        todayKl: "2026-05-15",
+        onRefresh: () => {},
+        savedSheet: { id: 1, updatedAt: "v1" },
+      })
+    );
+  const cashInput = (html: string) => html.match(/<input[^>]*id="cash-input"[^>]*>/)?.[0];
+
+  it("loads the cash left in the box and shows how it adds up to Cash Revenue", () => {
+    const html = render(true);
+    expect(cashInput(html)).toContain('value="420"');
+    expect(cashInput(html)).toContain('aria-describedby="cash-input-added-back"');
+    const breakdown = html.match(/id="cash-input-added-back".*?<\/dl>/)?.[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, "");
+    expect(breakdown).toContain(`${t.paidFromCash}+RM80.00${t.cashRevenue}RM500.00`);
+    expect(html).toContain(t.cashLeft);
+    expect(html).toContain(t.savedState);
+  });
+
+  it("shows nothing extra when no Cost Line is ticked", () => {
+    const html = render(false);
+    expect(cashInput(html)).toContain('value="500"');
+    expect(html).not.toContain("cash-input-added-back");
+    expect(html).not.toContain(t.cashLeft);
+    expect(html).toMatch(/<input[^>]*type="checkbox"(?![^>]*checked)[^>]*>/);
+  });
+
+  it("still marks the line in a closed month, where the editor is hidden", () => {
+    const html = render(true, true);
+    expect(html).not.toContain('type="checkbox"');
+    expect(html.split(t.paidFromCash)).toHaveLength(3);
+  });
+});
