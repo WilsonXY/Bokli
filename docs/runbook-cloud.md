@@ -65,7 +65,8 @@ merge the `staging` job:
    prepare`; if a step already on staging was replaced before a release, it starts over from an empty database and the run
    shows a warning: that step was not tried on used data);
 3. deploys, then resets the database to fresh fake data;
-4. checks that the site asks for a login and that `/api/health` answers with this commit;
+4. checks that the site asks for a login, then waits until `/api/health` and every page file come from this commit 10 times
+   in a row (after a deploy some Cloudflare machines keep serving the old version for up to a minute);
 5. runs the four browser flows (phone size) one after another. Failed runs keep screenshots and video for 7 days.
 
 A release tag deploys only if this job passed on its commit. Never tag a commit from before this job existed: a tag

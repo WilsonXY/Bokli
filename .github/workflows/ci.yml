@@ -226,7 +226,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           STAGING_OWNER_EMAIL: ${{ secrets.STAGING_OWNER_EMAIL }}
         run: node scripts/staging-db.mjs reset
-      - name: Staging asks for a login and answers with this version
+      - name: Staging asks for a login and serves only this version, 10 checks in a row
         env:
           CLIENT_ID: ${{ secrets.STAGING_OPERATOR_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.STAGING_OPERATOR_CLIENT_SECRET }}
@@ -235,13 +235,18 @@ jobs:
           [ "$code" = 302 ] || { echo "::error::$URL opens without a login (HTTP $code): turn Cloudflare Access on (docs/runbook-cloud.md)"; exit 1; }
           trap 'rm -f "$RUNNER_TEMP/access-headers"' EXIT
           (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CLIENT_ID" "$CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
-          for _ in $(seq 12); do
+          (cd out && find _next/static -name '*.js' -printf "url = $URL/%p\noutput = /dev/null\n") > "$RUNNER_TEMP/pages"
+          good=0
+          for _ in $(seq 60); do
             got=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" "$URL/api/health") || true
-            [ "$(jq -r 'select(.status == "ok") | .version' <<<"${got% (HTTP *}" 2>/dev/null)" = "$VERSION" ] && { echo "Live: $got"; exit 0; }
-            sleep 5
+            if [ "$(jq -r 'select(.status == "ok") | .version' <<<"${got% (HTTP *}" 2>/dev/null)" = "$VERSION" ] &&
+              curl -sf --http1.1 --parallel --fail-early --max-time 20 -H @"$RUNNER_TEMP/access-headers" -K "$RUNNER_TEMP/pages"; then
+              good=$((good + 1)); [ "$good" = 10 ] && { echo "Live: $got"; exit 0; }
+            else good=0; echo "Some Cloudflare machines still serve the old version"; fi
+            sleep 3
           done
           body=${got% (HTTP *}; body=${body:0:300}
-          echo "::error::$URL/api/health did not answer ok with $VERSION. Last answer${got#"${got% (HTTP *}"}: ${body//$'\n'/ }"; exit 1
+          echo "::error::$URL/api/health or a page file did not stay on $VERSION. Last answer${got#"${got% (HTTP *}"}: ${body//$'\n'/ }"; exit 1
       - name: Browser flows on staging, one after another
         timeout-minutes: 8
         env:
