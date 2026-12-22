@@ -74,6 +74,13 @@ describe("Daily Sheet save", () => {
     expect((await f.run("sheet.save", day("2026-01-02", paid, 8000))).status).toBe(201);
   });
 
+  it("keeps Cash Revenue whole when a page that does not know paidFromCash saves over a ticked line", async () => {
+    const f = await operationFixture();
+    await f.run("sheet.save", day("2026-01-02", [{...line("restock",8000),paidFromCash:true},line("restock",2000)], 50000));
+    const {body} = await f.run("sheet.save", {date:"2026-01-02",...await shown("2026-01-02"),cashSen:50000,tngSen:20000,costLines:[line("restock",8000),line("restock",2000)]});
+    expect(body).toMatchObject({sheet:{cashSen:50000,tngSen:20000},totalCostSen:10000,costLines:[{amountSen:10000,paidFromCash:false}]});
+  });
+
   it("recognises a save sent before the app knew paidFromCash", async () => {
     const f = await operationFixture();
     const before = day("2026-01-02", [line("gas",100)]);

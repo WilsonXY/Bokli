@@ -280,7 +280,7 @@ export const DICTIONARY = {
     dailySheetTitle: "Daily Sheet",
     revenueTitle: "Revenue",
     cashRevenue: "Cash Revenue",
-    cashLeft: "Cash left",
+    cashLeft: "Cash Left",
     paidFromCash: "Paid from today's cash",
     addedBackIncluded: "Includes costs paid from today's cash",
     tngRevenue: "TnG Revenue",

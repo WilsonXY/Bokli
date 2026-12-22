@@ -6,6 +6,7 @@ Sometimes the Operator pays a Cost Line with cash from today's cash box. The cas
 - The tick is part of what makes a Cost Line unique ([ADR-0011](0011-record-identity-and-merging.md)). Merging a ticked line into an unticked one would lose or invent an add-back.
 - TnG Revenue needs none of this: she reads the total received from the TnG app, which paying a cost does not reduce.
 - A save receipt records the tick only when it is set, so a save sent by an older page still matches its own receipt.
+- A page loaded before this change shows Cash Revenue as the cash figure and does not send the tick. Its save keeps Cash Revenue and every total right but clears the tick. Ticking that line again means lowering the cash figure to Cash Left too; the form shows the resulting Cash Revenue before she saves.
 
 ## Considered Options
 
