@@ -130,7 +130,7 @@ const guardErrors: Record<string,[number,ApiErrorCode]> = {
 };
 /** Exact registered errors only: substring lookalikes remain unknown outcomes. */
 function writeGuardError(error: unknown): WriteError | undefined {
-  const cause = error instanceof Error ? error.message.replace(/^D1_ERROR: /, "").replace(/: SQLITE_CONSTRAINT(?:_[A-Z]+)?$/, "") : "";
+  const cause = error instanceof Error ? error.message.replace(/^D1_ERROR: /, "").replace(/: SQLITE_CONSTRAINT(?:_[A-Z]+)?(?: \(extended: SQLITE_CONSTRAINT_[A-Z]+\))?$/, "") : "";
   const code = /^BOKLI_[A-Z_]+$/.test(cause) ? cause : undefined;
   const mapped = code && guardErrors[code];
   return mapped ? new WriteError(mapped[0],mapped[1],"Cloud write guard refused the operation") : undefined;

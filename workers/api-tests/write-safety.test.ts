@@ -122,6 +122,17 @@ it("never treats overflow-like words in an unknown committed-response error as r
   expect(response.status).toBe(503);expect(await response.json()).toMatchObject({code:"outcomeUnknown"});
   expect(await (await f.send("expenses?idempotencyKey=misleading-error")).json()).toMatchObject({saved:true,result:{expense:{amountSen:1200}}});
 });
+it.each([
+  ["D1_ERROR: BOKLI_SHEET_CHANGED: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)",409,"sheetChanged"],
+  ["D1_ERROR: BOKLI_MONTH_LOCKED: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER)",409,"monthClosed"],
+  ["D1_ERROR: integer overflow: SQLITE_ERROR (extended: SQLITE_ERROR)",422,"moneyRange"],
+  ["D1_ERROR: BOKLI_SHEET_CHANGED: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_TRIGGER) after commit",503,"outcomeUnknown"],
+  ["D1_ERROR: integer overflow: SQLITE_ERROR (extended: SQLITE_ERROR) after commit",503,"outcomeUnknown"],
+])("reads the error text of Cloudflare's own D1: %s",async(message,status,code)=>{
+  const refused=instrument(env.BOKLI_DB,async()=>{throw new Error(message);});
+  const response=await f.send("sheets","POST",daily,"real-d1",f.mom,refused.binding);
+  expect([response.status,(await response.json() as any).code]).toEqual([status,code]);
+});
 it("replays an accepted sheet after deletion and later close without recreating it",async()=>{
   const original=await (await f.send("sheets","POST",daily,"historical-save")).json() as any;
   expect((await f.send(`sheets?date=${daily.date}&id=${original.sheet.id}&updatedAt=${encodeURIComponent(original.sheet.updatedAt)}`,"DELETE",undefined,"delete-historical")).status).toBe(200);
