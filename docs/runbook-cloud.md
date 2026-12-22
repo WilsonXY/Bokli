@@ -74,16 +74,19 @@ Your own changes on staging last until its next run: a merge, a re-run or the we
 
 ### One-time setup (until it is done, the `staging` job fails and release tags are refused)
 
+If the Worker `bokli-staging` is missing, first create one with that name from the dashboard's Hello World starter:
+the deploy token can only be limited to a Worker that exists.
+
 1. **Two test logins.** Cloudflare Zero Trust → Access → Service credentials → Service Tokens: create
    `bokli-staging-operator` and `bokli-staging-admin`. Copy each Client ID and Client Secret: a secret is shown once.
 2. **Login on the site.** Access → Applications → self-hosted application for `bokli-staging.ktte.me` (whole site)
    with two policies: **Allow** your email, and **Service Auth** for exactly those two service tokens.
-   Workers & Pages → bokli-staging → Settings → Domains & Routes must list `bokli-staging.ktte.me` (deploys don't
-   add it). The application's Application Audience (AUD) tag must equal `env.staging.vars.ACCESS_AUD` in `workers/wrangler.json`.
+   Then add `bokli-staging.ktte.me` as a custom domain under Workers & Pages → bokli-staging → Domains (deploys don't
+   add it), only once the login is saved. The application's Application Audience (AUD) tag must equal `env.staging.vars.ACCESS_AUD` in `workers/wrangler.json`.
 3. **Deploy token.** Manage Account → Account API Tokens → create `bokli-staging-deploy`: Workers **Editor** on the
    single Worker `bokli-staging`, plus D1 Edit. Not the production token.
 4. **Worker secret.** Workers & Pages → bokli-staging → Settings → Variables and Secrets: `ACCESS_ALLOWED_EMAILS`
-   must contain the email you sign in with, in lowercase.
+   (type Secret: a deploy removes plain variables) must contain the email you sign in with, in lowercase.
 5. **GitHub** → Settings → Environments → `staging`, limited to the `main` branch, with these environment secrets:
    `CLOUDFLARE_API_TOKEN` (step 3), `CLOUDFLARE_ACCOUNT_ID`, `STAGING_OWNER_EMAIL` (the email from step 4, in lowercase),
    `STAGING_OPERATOR_CLIENT_ID`, `STAGING_OPERATOR_CLIENT_SECRET`, `STAGING_ADMIN_CLIENT_ID` and
