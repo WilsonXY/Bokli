@@ -36,7 +36,7 @@ node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [ht
 With a staging address it starts no server: it signs in through Cloudflare Access with the two test
 logins in `STAGING_OPERATOR_CLIENT_ID`/`_SECRET` (mom) and `STAGING_ADMIN_CLIENT_ID`/`_SECRET` (katte).
 The CI job `staging` runs it that way. The flows expect fresh data and this order: `tour`,
-`daily-sheet`, `expenses`, `month-close`.
+`leave-unsaved`, `daily-sheet`, `expenses`, `month-close`.
 
 The flow's default export receives `{ page, shot, openAs }`; `openAs(user)` returns a page signed
 in as the other user (same recording folder). Evidence lands in

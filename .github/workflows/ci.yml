@@ -158,7 +158,7 @@ jobs:
           WRANGLER_SEND_METRICS: "false"
           SIZE: ${{ github.event_name == 'pull_request' && '--mobile' || '' }}
         run: |
-          flows="daily-sheet expenses month-close tour"
+          flows="daily-sheet expenses leave-unsaved month-close tour"
           for f in $flows; do
             timeout -k 30s 5m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $SIZE --no-build > "$RUNNER_TEMP/$f.log" 2>&1 &
             echo "$f $!" >> "$RUNNER_TEMP/pids"
@@ -255,7 +255,7 @@ jobs:
           STAGING_ADMIN_CLIENT_ID: ${{ secrets.STAGING_ADMIN_CLIENT_ID }}
           STAGING_ADMIN_CLIENT_SECRET: ${{ secrets.STAGING_ADMIN_CLIENT_SECRET }}
         run: |
-          for f in tour daily-sheet expenses month-close; do
+          for f in tour leave-unsaved daily-sheet expenses month-close; do
             echo "::group::$f"
             timeout -k 30s 3m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom --mobile "$URL"
             echo "::endgroup::"
