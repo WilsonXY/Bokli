@@ -15,7 +15,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 };
 
 export const fetchMock = {
-  activate() { active = true; },
+  activate() { active = true; pending.length = 0; },
   deactivate() { active = false; },
   get: (origin: string) => ({
     intercept: ({ method, path }: { method: string; path: string }) => ({
