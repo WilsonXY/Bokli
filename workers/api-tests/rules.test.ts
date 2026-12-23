@@ -186,6 +186,8 @@ describe("Active Month", () => {
     ["newest data is a Daily Sheet", [rental("2026-02"),closed("2026-03"),sheet("2026-04")], undefined, "2026-04"],
     ["newest data is an Operating Expense", [sheet("2026-02"),closed("2026-03"),rental("2026-04")], undefined, "2026-04"],
     ["newest data is a Month Close", [sheet("2026-02"),rental("2026-03"),closed("2026-04")], undefined, "2026-04"],
+    ["only an Operating Expense", [rental("2026-04")], undefined, "2026-04"],
+    ["only a Month Close", [closed("2026-04")], undefined, "2026-04"],
     ["only future data", [sheet("2026-07"),rental("2026-07"),closed("2026-08")], undefined, "2026-06"],
     ["future data after past data", [sheet("2026-04"),sheet("2026-07"),rental("2026-07"),closed("2026-08")], undefined, "2026-04"],
     ["a requested month", [sheet("2026-02"),rental("2026-02"),sheet("2026-04")], "2026-02", "2026-02"],
