@@ -12,6 +12,8 @@ import { scrollBehavior } from "@/lib/motion";
 
 const SUCCESS_BANNER_MS = 3000;
 
+type UnconfirmedAdds = Awaited<ReturnType<typeof checkUnconfirmed<"expense.add">>>;
+
 export interface OperatingExpenseItem {
   id: number;
   month: string;
@@ -288,35 +290,35 @@ export function ExpensesView({
     return found ? found.label : key;
   };
 
-  // Adds left unconfirmed by an earlier page or another tab (reply lost): ask
-  // the server once whether they went through, so the Operator knows whether to
-  // add them again. Their keys stay stored for reuse until then.
+  const reportUnconfirmedAddsRef = useRef<(answer: UnconfirmedAdds) => void>(() => {});
   useEffect(() => {
-    let cancelled = false;
-    // Stored entries come from browser storage: describe them without trusting them.
-    const describe = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
-      `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
+    reportUnconfirmedAddsRef.current = ({ saved, notSaved, shown }) => {
+      if (addAttemptedRef.current) return;
+      const describeStored = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
+        `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
 
-    checkUnconfirmed("expense.add").then(({ saved, notSaved, shown }) => {
-      // Not shown: the next page load asks again.
-      if (cancelled || addAttemptedRef.current) return;
       shown();
       if (saved.length > 0) {
         clearSuccessTimer();
-        setSuccessBanner({ text: `${t.lastAddSaved} · ${saved.map(describe).join(", ")}`, autoHides: false });
-        // The Save may have landed after this page's list was read.
+        setSuccessBanner({ text: `${t.lastAddSaved} · ${saved.map(describeStored).join(", ")}`, autoHides: false });
         startTransition(() => {
           refresh();
         });
       }
       if (notSaved.length > 0) {
-        setInlineError(`${t.lastAddNotSaved} · ${notSaved.map(describe).join(", ")}`);
+        setInlineError(`${t.lastAddNotSaved} · ${notSaved.map(describeStored).join(", ")}`);
       }
+    };
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    checkUnconfirmed("expense.add").then((answer) => {
+      if (!cancelled) reportUnconfirmedAddsRef.current(answer);
     });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const deleteExpenseModalRef = useRef<HTMLDivElement>(null);

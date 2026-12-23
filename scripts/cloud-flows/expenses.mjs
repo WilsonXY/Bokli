@@ -42,6 +42,54 @@ async function draft(page, category, amount) {
   await form.getByPlaceholder("0.00").fill(amount);
   return form.getByRole("button", { name: "Add Operating Expense" });
 }
+async function addWithLostReply(page, category, amount, whileUnsure = () => {}) {
+  let lost = 0;
+  await page.route("**/api/cloud-v1/{expenses,operations/status}*", async (route) => {
+    if (route.request().method() === "GET" && !route.request().url().includes("operations/status")) return route.continue();
+    lost++;
+    if (route.request().method() === "POST") await route.fetch();
+    await route.abort("failed");
+  });
+  await (await draft(page, category, amount)).click();
+  await page.getByText("Not sure it saved").filter({ visible: true }).first().waitFor();
+  await whileUnsure();
+  await page.unrouteAll({ behavior: "wait" });
+  if (lost < 2) throw new Error(`only ${lost} requests were dropped`);
+}
+async function unconfirmedAddsAreCheckedOncePerLoad(page, shot) {
+  const lastAdd = page.locator("[data-save-message]").getByText("Last add was saved");
+  const cancel = () => page.locator("form").getByRole("button", { name: "Cancel" }).click();
+  let checks = 0;
+  const countChecks = (request) => { if (request.url().includes("operations/status")) checks++; };
+
+  await addWithLostReply(page, "Utilities", "8");
+  await cancel();
+  page.on("request", countChecks);
+  await page.reload();
+  await lastAdd.getByText(/Utilities RM\s?8\.00/).waitFor();
+  await new Promise((r) => setTimeout(r, 3500));
+  if (!(await lastAdd.isVisible())) throw new Error("the last add message hid itself");
+  if (checks !== 1) throw new Error(`the unconfirmed add was checked ${checks} times in one page load`);
+  await shot("last-add-was-saved");
+  page.off("request", countChecks);
+
+  await addWithLostReply(page, "Utilities", "4");
+  await cancel();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/api/cloud-v1/operations/status*", async (route) => { await held; await route.continue(); });
+  await page.reload();
+  await (await draft(page, "Monthly Wages", "6")).click();
+  await added(page);
+  const answered = page.waitForResponse((r) => r.url().includes("operations/status"));
+  release();
+  await answered;
+  await page.locator("[data-save-message]").waitFor({ state: "detached" });
+  if (await lastAdd.count()) throw new Error("a late check answered over a newer save");
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await lastAdd.getByText(/Utilities RM\s?4\.00/).waitFor();
+}
 const expectStored = async (page, want) => {
   let got;
   for (let i = 0; i < 50 && (got = await stored(page)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
@@ -68,18 +116,7 @@ export default async function flow({ page, shot, openAs }) {
   await expectStored(page, "other:700:tape,utilities:1234:");
   await shot("double-click-one-row");
 
-  let lost = 0;
-  await page.route("**/api/cloud-v1/{expenses,operations/status}*", async (route) => {
-    if (route.request().method() === "GET" && !route.request().url().includes("operations/status")) return route.continue();
-    lost++;
-    if (route.request().method() === "POST") await route.fetch();
-    await route.abort("failed");
-  });
-  await (await draft(page, "Stall Rent", "50")).click();
-  await page.getByText("Not sure it saved").filter({ visible: true }).first().waitFor();
-  await shot("lost-reply");
-  await page.unrouteAll({ behavior: "wait" });
-  if (lost < 2) throw new Error(`only ${lost} requests were dropped`);
+  await addWithLostReply(page, "Stall Rent", "50", () => shot("lost-reply"));
   await expectStored(page, "other:700:tape,rental:5000:,utilities:1234:");
 
   await page.locator("form").getByRole("button", { name: "Add Operating Expense" }).click();
@@ -130,13 +167,17 @@ export default async function flow({ page, shot, openAs }) {
   await page.waitForURL((url) => url.searchParams.get("month") < month);
   await expectStored(page, "other:700:tape");
 
+  await page.goto(`/expenses?month=${month}`);
+  await unconfirmedAddsAreCheckedOncePerLoad(page, shot);
+  await expectStored(page, "other:700:tape,utilities:1200:,wages:600:");
+
   await setLanguage(page, "zh");
   await page.goto(`/expenses?month=${month}`);
   await page.getByRole("button", { name: "添加支出" }).click();
   await page.locator("form").getByPlaceholder("0.00").fill("3");
   await page.locator("form").getByRole("button", { name: "添加支出" }).click();
   await page.locator("[data-save-message]").getByText("固定支出记录添加成功").waitFor();
-  await expectStored(page, "other:700:tape,rental:300:");
+  await expectStored(page, "other:700:tape,rental:300:,utilities:1200:,wages:600:");
   await shot("message-in-chinese");
   await messageLeavesFormAlone(page, "水电杂费");
 };
