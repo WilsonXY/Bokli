@@ -101,6 +101,7 @@ export const DICTIONARY = {
     sheetChangedError: "这一天的记录已在别处被修改，未删除。请重新核对后再操作。",
     sheetChangedSaveError: "这一天的记录已在别处被修改，未保存。请刷新页面查看最新记录。",
     expenseChangedError: "这笔固定支出已在别处被修改，未删除。请刷新页面查看最新金额。",
+    closeChangedError: "这个月的账目刚被修改，未结账。请刷新页面，核对后再结账。",
     saving: "保存中...",
     saveSuccess: "当日账单保存成功",
     saveError: "保存失败，请检查网络或重试",
@@ -342,6 +343,7 @@ export const DICTIONARY = {
     sheetChangedError: "This day's record was changed elsewhere, so nothing was deleted. Please review it again.",
     sheetChangedSaveError: "This day's record was changed elsewhere, so nothing was saved. Reload the page to see the latest.",
     expenseChangedError: "This Operating Expense was changed elsewhere, so nothing was deleted. Reload the page to see the latest.",
+    closeChangedError: "This month's records just changed, so the month was not closed. Reload the page and check the totals, then close it again.",
     saving: "Saving...",
     saveSuccess: "Daily Sheet saved successfully",
     saveError: "Failed to save, please retry",
@@ -551,18 +553,14 @@ export function useI18n() {
 }
 
 export interface ApiErrorPayload {
+  code: string;
   error?: string | null;
-  code?: string | null;
 }
 
-export function apiErrorPayloadFrom(err: unknown): ApiErrorPayload {
-  const { message, code } = err as { message?: string; code?: string | null };
-  return { error: message, code };
-}
-
-export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap | null> = {
-  unauthorized: "unauthorizedError",
+export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap> = {
+  invalidIdentity: "unauthorizedError",
   identityChanged: "unauthorizedError",
+  unknownIdentity: "forbiddenError",
   forbidden: "forbiddenError",
   monthClosed: "monthClosedError",
   network: "networkError",
@@ -571,68 +569,24 @@ export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap | null> 
   varianceNoteRequired: "varianceNoteRequired",
   reopenReasonRequired: "reopenReasonRequired",
   invalidAmount: "invalidAmount",
-  notFound: "saveError",
-  futureDate: "saveError",
+  moneyRange: "invalidAmount",
   sheetChanged: "sheetChangedError",
   expenseChanged: "expenseChangedError",
+  closeChanged: "closeChangedError",
+  notFound: "saveError",
+  futureDate: "saveError",
   saveError: "saveError",
-  closeChanged: null,
-  identityUnavailable: null,
-  invalidConfiguration: null,
-  invalidIdentity: null,
-  invalidQuery: null,
-  invalidRecord: null,
-  legacyReceiptUnscoped: null,
-  maintenance: null,
-  moneyRange: null,
-  mutationNotSupported: null,
-  operationConflict: null,
-  readUnavailable: null,
-  unknownIdentity: null,
-} satisfies Record<ApiErrorCode | "unauthorized" | "network", keyof TranslationMap | null>;
+  identityUnavailable: "saveError",
+  invalidConfiguration: "saveError",
+  invalidQuery: "saveError",
+  invalidRecord: "saveError",
+  legacyReceiptUnscoped: "saveError",
+  maintenance: "saveError",
+  mutationNotSupported: "saveError",
+  operationConflict: "saveError",
+  readUnavailable: "saveError",
+} satisfies Record<ApiErrorCode | "network", keyof TranslationMap>;
 
-export function translateApiError(
-  error: string | ApiErrorPayload | undefined | null,
-  t: TranslationMap
-): string {
-  const payload: ApiErrorPayload =
-    typeof error === "string" ? { error } : error ?? {};
-
-  if (payload.code) {
-    const key = API_ERROR_CODE_TO_KEY[payload.code];
-    if (key) return t[key];
-  }
-
-  const message = payload.error;
-  if (!message) return t.saveError;
-  const lower = message.toLowerCase();
-  if (
-    lower.includes("unauthorized") ||
-    lower.includes("unauthenticated") ||
-    lower.includes("not logged in")
-  ) {
-    return t.unauthorizedError;
-  }
-  if (lower.includes("forbidden") || lower.includes("permission")) {
-    return t.forbiddenError;
-  }
-  if (lower.includes("closed") || lower.includes("locked")) {
-    return t.monthClosedError;
-  }
-  if (lower.includes("network") || lower.includes("fetch")) {
-    return t.networkError;
-  }
-  if (/category is .other./i.test(lower)) {
-    return t.otherNoteRequired;
-  }
-  if (lower.includes("note is required") || lower.includes("variance")) {
-    return t.varianceNoteRequired;
-  }
-  if (lower.includes("reopen")) {
-    return t.reopenReasonRequired;
-  }
-  if (lower.includes("invalid amount") || lower.includes("amount")) {
-    return t.invalidAmount;
-  }
-  return t.saveError;
+export function translateApiError({ code }: ApiErrorPayload, t: TranslationMap): string {
+  return t[API_ERROR_CODE_TO_KEY[code]] ?? t.saveError;
 }

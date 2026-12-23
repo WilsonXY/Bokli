@@ -272,7 +272,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     hasSheetsInMonth?: boolean;
     confirmEmpty?: boolean;
     submitting?: boolean;
-    reply?: { saved: true; result: never } | { saved: false; error: { error?: string; code?: string } };
+    reply?: { saved: true; result: never } | { saved: false; error: { error?: string; code: string } };
   }) {
     const closeNote = overrides.closeNote ?? "";
     const confirmEmpty = overrides.confirmEmpty ?? false;
@@ -402,12 +402,12 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     const deps = setup({
       cashInput: "300.00",
       tngInput: "200.00",
-      reply: { saved: false, error: { error: "Unauthorized" } },
+      reply: { saved: false, error: { code: "closeChanged" } },
     });
     await submitMonthClose(deps);
 
     expect(deps.saveImpl).toHaveBeenCalledTimes(1);
-    expect(deps.setErrorMessage).toHaveBeenLastCalledWith(t.unauthorizedError);
+    expect(deps.setErrorMessage).toHaveBeenLastCalledWith(t.closeChangedError);
     expect(deps.setSuccessMessage).not.toHaveBeenCalled();
     expect(deps.onClosed).not.toHaveBeenCalled();
     expect(deps.setSubmitting.mock.calls).toEqual([[true], [false]]);
