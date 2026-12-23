@@ -4,7 +4,6 @@ import { assertLocalD1TestConfig } from "./safety";
 
 export default defineConfig(async () => {
   const { cloudflareTest, readD1Migrations } = await import("@cloudflare/vitest-pool-workers");
-  // No Wrangler config/account. The pool owns ephemeral, per-test storage.
   const workers = {
     remoteBindings: false,
     miniflare: {

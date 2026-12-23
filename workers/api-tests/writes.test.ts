@@ -7,7 +7,7 @@ import { signingKey, token, jwks, seedIdentity, type SigningKey } from "./jwt-fi
 let key: SigningKey;
 let jwt: string;
 beforeEach(async () => {
-  fetchMock.activate(); fetchMock.disableNetConnect();
+  fetchMock.activate();
   await applyD1Migrations(env.BOKLI_DB, env.TEST_MIGRATIONS);
   await seedIdentity();
   key = await signingKey(); jwt = await token(key);

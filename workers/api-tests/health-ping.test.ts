@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import worker from "../index";
 
 const ping = "https://hc-ping.invalid";
-beforeEach(()=>{fetchMock.activate();fetchMock.disableNetConnect();});
+beforeEach(()=>{fetchMock.activate();});
 afterEach(()=>{fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();});
 async function run(extra: Record<string,unknown>) {
   const ctx = createExecutionContext();

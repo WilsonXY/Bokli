@@ -6,7 +6,7 @@ import { signingKey, token, jwks, seedIdentity, momActor, adminActor } from "./j
 import type { D1Database, D1DatabaseSession, D1PreparedStatement } from "@cloudflare/workers-types";
 
 export async function writeFixture() {
-  fetchMock.activate(); fetchMock.disableNetConnect();
+  fetchMock.activate();
   await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS); await seedIdentity();
   const key = await signingKey();
   const mom = await token(key), admin = await token(key,{email:"admin@example.invalid",sub:"synthetic-admin"});

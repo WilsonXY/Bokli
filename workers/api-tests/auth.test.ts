@@ -6,7 +6,7 @@ import { signingKey, token, jwks, seedIdentity, issuer, type SigningKey } from "
 let key: SigningKey;
 beforeAll(async()=>{key=await signingKey();});
 beforeEach(async()=>{
-  fetchMock.activate();fetchMock.disableNetConnect();
+  fetchMock.activate();
   await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS);
   await seedIdentity();
 });

@@ -174,11 +174,6 @@
       "count": 1
     }
   },
-  "workers/d1-tests/vitest.config.ts": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "workers/d1.ts": {
     "local/no-comments": {
       "count": 1

@@ -19,12 +19,12 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "miniflare"
     groups:
       # drizzle is pre-1.0: a "minor" bump can change migrations or query
       # behaviour, so it gets its own PR instead of riding with safe patches.
       drizzle:
         patterns: ["drizzle-orm", "drizzle-kit"]
-      # npx wrangler migrates and deploys production, so a new version is its own decision.
       wrangler:
         patterns: ["wrangler"]
       npm-minor-patch:

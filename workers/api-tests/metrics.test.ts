@@ -5,7 +5,7 @@ import worker from "../index";
 import { signingKey, token, jwks, seedIdentity } from "./jwt-fixtures";
 import { instrument } from "./write-fixtures";
 it("measures statements and parameters on actual local Worker/D1 reads at 10x Cost Line volume",async()=>{
-  fetchMock.activate();fetchMock.disableNetConnect();
+  fetchMock.activate();
   await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS);await seedIdentity();
   const inserts=[];
   for(let day=1;day<=10;day++){
