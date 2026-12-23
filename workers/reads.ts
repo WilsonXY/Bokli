@@ -23,12 +23,12 @@ export async function readDailySheet(db: Db, requestedDate?: string): Promise<Cl
   const todayKl = getTodayInKualaLumpur();
   const date = requestedDate && isValidDateStr(requestedDate) && requestedDate <= todayKl ? requestedDate : todayKl;
   const rows = await db.all<{id:string|null;date:string;cashSen:string;tngSen:string;note:string|null;createdAt:string;updatedAt:string;isClosed:number;
-    lineId:string|null;lineSheetId:string;lineAmount:string;lineCategory:string;lineNote:string|null;lineCreatedAt:string}>(sql`
+    lineId:string|null;lineSheetId:string;lineAmount:string;lineCategory:string;lineNote:string|null;lineCreatedAt:string;linePaidFromCash:number}>(sql`
     SELECT CAST(s.id AS TEXT) AS id,s.date,CAST(s.cash_sen AS TEXT) AS cashSen,CAST(s.tng_sen AS TEXT) AS tngSen,
       s.note,s.created_at AS createdAt,s.updated_at AS updatedAt,
       CASE WHEN c.id IS NOT NULL AND (c.reopened_at IS NULL OR c.reopened_at='') THEN 1 ELSE 0 END AS isClosed,
       CAST(l.id AS TEXT) AS lineId,CAST(l.daily_sheet_id AS TEXT) AS lineSheetId,CAST(l.amount_sen AS TEXT) AS lineAmount,
-      l.category AS lineCategory,l.note AS lineNote,l.created_at AS lineCreatedAt
+      l.category AS lineCategory,l.note AS lineNote,l.created_at AS lineCreatedAt,l.paid_from_cash AS linePaidFromCash
     FROM (SELECT ${date} AS date) target LEFT JOIN daily_sheets s ON s.date=target.date
     LEFT JOIN month_closes c ON c.month=substr(target.date,1,7)
     LEFT JOIN cost_lines l ON l.daily_sheet_id=s.id ORDER BY l.id`);
@@ -37,7 +37,7 @@ export async function readDailySheet(db: Db, requestedDate?: string): Promise<Cl
   if (row.id === null) return {date,todayKl,isClosed,data:null};
   const sheet = {id:id(row.id),date:row.date,cashSen:Number(sen(row.cashSen)),tngSen:Number(sen(row.tngSen)),note:row.note,createdAt:row.createdAt,updatedAt:row.updatedAt};
   const costLines = rows.filter(r=>r.lineId!==null).map(r=>({id:id(r.lineId!),dailySheetId:id(r.lineSheetId),amountSen:Number(sen(r.lineAmount)),
-    category:r.lineCategory,note:r.lineNote,createdAt:r.lineCreatedAt}));
+    category:r.lineCategory,note:r.lineNote,createdAt:r.lineCreatedAt,paidFromCash:Boolean(r.linePaidFromCash)}));
   const totalCostSen = sumSen(costLines.map(r=>BigInt(r.amountSen)));
   const totalRevenueSen = sumSen([BigInt(sheet.cashSen),BigInt(sheet.tngSen)]);
   const grossProfitSen = subSen(totalRevenueSen,totalCostSen);

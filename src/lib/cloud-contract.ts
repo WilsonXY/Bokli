@@ -37,7 +37,7 @@ export type ApiErrorCode =
   | "outcomeUnknown" | "readUnavailable" | "reopenReasonRequired" | "saveError" | "sheetChanged" | "unknownIdentity"
   | "varianceNoteRequired";
 export type CloudMutation =
-  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; updatedAt: string | null; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: string; note?: string | null }[] }; result: Wire<DailySheetWithCosts> }
+  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; updatedAt: string | null; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: string; note?: string | null; paidFromCash?: boolean }[] }; result: Wire<DailySheetWithCosts> }
   | { method: "DELETE"; path: "/api/cloud-v1/sheets"; query: { date: string; id: number; updatedAt: string }; result: { deleted: true; date: string } }
   | { method: "POST"; path: "/api/cloud-v1/expenses"; body: { month: string; type: string; amountSen: number; note?: string | null }; result: { expense: AddOperatingExpenseResult; merged: boolean; alreadySaved: boolean } }
   | { method: "DELETE"; path: "/api/cloud-v1/expenses"; body: { expenses: { id: number; amountSen: number }[] }; result: { deleted: number } }
