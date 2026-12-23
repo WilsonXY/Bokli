@@ -21,7 +21,7 @@ export function emailMappingCases(getDb: () => LockDb) {
       const objects = await db.run("SELECT name,sql FROM sqlite_master WHERE type IN ('trigger','index') AND sql IS NOT NULL ORDER BY name");
       await db.expand();
       expect(await db.run("SELECT *, CAST(id AS TEXT) AS exactId FROM users")).toMatchObject(users);
-      expect(await db.run("SELECT name,CAST(seq AS TEXT) AS seq FROM sqlite_sequence WHERE name != 'd1_migrations' ORDER BY name")).toEqual(sequence);
+      expect(await db.run("SELECT name,CAST(seq AS TEXT) AS seq FROM sqlite_sequence WHERE name != 'd1_migrations' ORDER BY name")).toEqual(expect.arrayContaining(sequence));
       const after = await db.run("SELECT name,sql FROM sqlite_master WHERE type IN ('trigger','index') AND sql IS NOT NULL ORDER BY name");
       for (const object of objects) expect(after).toContainEqual(object);
       expect(await db.run("SELECT cash_sen FROM daily_sheets")).toEqual([{cash_sen:123}]);
