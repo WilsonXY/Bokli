@@ -1374,6 +1374,8 @@ describe("Cost Lines paid from today's cash", () => {
     );
   const cashInput = (html: string) => html.match(/<input[^>]*id="cash-input"[^>]*>/)?.[0];
 
+  const cashSymbol = new RegExp(`role="img" aria-label="${t.paidFromCash}"`, "g");
+
   it("loads the cash left in the box and shows how it adds up to Cash Revenue", () => {
     const html = render(true);
     expect(cashInput(html)).toContain('value="420"');
@@ -1389,12 +1391,13 @@ describe("Cost Lines paid from today's cash", () => {
     expect(cashInput(html)).toContain('value="500"');
     expect(html).not.toContain("cash-input-added-back");
     expect(html).not.toContain(t.cashLeft);
+    expect(html).not.toMatch(cashSymbol);
     expect(html).toMatch(/<input[^>]*type="checkbox"(?![^>]*checked)[^>]*>/);
   });
 
   it("still marks the line in a closed month, where the editor is hidden", () => {
     const html = render(true, true);
     expect(html).not.toContain('type="checkbox"');
-    expect(html.split(t.paidFromCash)).toHaveLength(3);
+    expect(html.match(cashSymbol)).toHaveLength(1);
   });
 });

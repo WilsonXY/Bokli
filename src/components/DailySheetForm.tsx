@@ -1097,13 +1097,16 @@ export function DailySheetForm({
                   {row.addedBack && (
                     <dl
                       id={`${row.id}-added-back`}
-                      className="mt-2 pl-11 pr-3 space-y-1 text-xs sm:text-sm text-ink-secondary num-tabular"
+                      className="mt-2.5 px-3 py-2 rounded-xl bg-channel-cash-light divide-y divide-channel-cash/20 text-sm num-tabular"
                     >
-                      <div className="flex justify-between gap-3">
-                        <dt>{t.paidFromCash}</dt>
-                        <dd className="font-semibold whitespace-nowrap">+<MoneyValue sen={addedBackSen} /></dd>
+                      <div className="flex justify-between gap-3 pb-1.5 font-semibold text-channel-cash">
+                        <dt className="flex items-center gap-1.5">
+                          <CashIcon className="w-4 h-4 shrink-0" />
+                          {t.paidFromCash}
+                        </dt>
+                        <dd className="whitespace-nowrap">+<MoneyValue sen={addedBackSen} /></dd>
                       </div>
-                      <div className="flex justify-between gap-3 font-bold text-ink-primary">
+                      <div className="flex justify-between gap-3 pt-1.5 font-bold text-ink-primary">
                         <dt>{t.cashRevenue}</dt>
                         <dd className="whitespace-nowrap">{cashSen !== null ? <MoneyValue sen={cashSen} /> : "—"}</dd>
                       </div>
@@ -1164,17 +1167,22 @@ export function DailySheetForm({
                               <CostCategoryIcon category={line.category} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </span>
                             <div className="min-w-0">
-                              <div className="text-sm font-semibold text-ink-primary truncate">
-                                {catLabel}
+                              <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
+                                <span className="truncate">{catLabel}</span>
+                                {line.paidFromCash && (
+                                  <span
+                                    role="img"
+                                    aria-label={t.paidFromCash}
+                                    title={t.paidFromCash}
+                                    className="px-1.5 py-0.5 rounded-md border border-channel-cash/25 bg-channel-cash-light text-channel-cash shrink-0"
+                                  >
+                                    <CashIcon className="w-4 h-4" />
+                                  </span>
+                                )}
                               </div>
                               {line.note && (
                                 <span className="block text-xs text-ink-muted break-words whitespace-normal leading-snug mt-0.5">
                                   {line.note}
-                                </span>
-                              )}
-                              {line.paidFromCash && (
-                                <span className="block text-xs font-semibold text-channel-cash leading-snug mt-0.5">
-                                  {t.paidFromCash}
                                 </span>
                               )}
                             </div>
@@ -1361,6 +1369,7 @@ export function DailySheetForm({
                               onChange={(e) => handleUpdateCostLine(idx, { paidFromCash: e.target.checked })}
                               className="w-5 h-5 rounded border-surface-border-strong accent-brand-broccoli cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
                             />
+                            <CashIcon className="w-5 h-5 shrink-0 text-channel-cash" />
                             <span>{t.paidFromCash}</span>
                           </label>
                         </div>
