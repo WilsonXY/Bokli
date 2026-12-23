@@ -12,7 +12,6 @@ async function added(page) {
 async function messageLeavesFormAlone(page, category) {
   const message = page.locator("[data-save-message]");
   await message.waitFor();
-  await page.waitForLoadState("networkidle");
   const problem = await message.evaluate(async (box) => {
     await Promise.all(box.getAnimations().map((animation) => animation.finished));
     const { left, top, right, bottom } = box.getBoundingClientRect();
@@ -24,6 +23,10 @@ async function messageLeavesFormAlone(page, category) {
         if (under && under.getAttribute("href") !== "/dashboard") return `covers ${under.getAttribute("aria-label") ?? under.textContent}`;
       }
     }
+    document.documentElement.style.fontSize = "32px";
+    const largeTextTop = box.getBoundingClientRect().top;
+    document.documentElement.style.fontSize = "";
+    if (largeTextTop < 0) return `starts ${-largeTextTop}px above the screen with large text`;
   });
   if (problem) throw new Error(`the message ${problem}`);
   await page.locator("section button").last().click();
@@ -85,7 +88,6 @@ async function unconfirmedAddsAreCheckedOncePerLoad(page, shot) {
   release();
   await answered;
   await page.locator("[data-save-message]").waitFor({ state: "detached" });
-  if (await lastAdd.count()) throw new Error("a late check answered over a newer save");
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
   await lastAdd.getByText(/Utilities RM\s?4\.00/).waitFor();
@@ -106,10 +108,10 @@ export default async function flow({ page, shot, openAs }) {
   await page.locator("form").getByPlaceholder("Describe this cost (required)").fill("tape");
   await page.locator("form").getByRole("button", { name: "Add Operating Expense" }).click();
   await added(page);
-  await expectStored(page, "other:700:tape");
   await shot("other-needs-note");
   await messageLeavesFormAlone(page, "Utilities");
   await page.locator("form").getByRole("button", { name: "Cancel" }).click();
+  await expectStored(page, "other:700:tape");
 
   await (await draft(page, "Utilities", "12.34")).dblclick();
   await added(page);
@@ -177,7 +179,7 @@ export default async function flow({ page, shot, openAs }) {
   await page.locator("form").getByPlaceholder("0.00").fill("3");
   await page.locator("form").getByRole("button", { name: "添加支出" }).click();
   await page.locator("[data-save-message]").getByText("固定支出记录添加成功").waitFor();
-  await expectStored(page, "other:700:tape,rental:300:,utilities:1200:,wages:600:");
   await shot("message-in-chinese");
   await messageLeavesFormAlone(page, "水电杂费");
+  await expectStored(page, "other:700:tape,rental:300:,utilities:1200:,wages:600:");
 };

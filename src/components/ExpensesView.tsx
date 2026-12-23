@@ -544,7 +544,7 @@ export function ExpensesView({
           {t.expensesTitle}
         </h1>
 
-        <div className="pointer-events-none fixed left-4 right-[4.25rem] top-0 z-[35] flex h-12 items-center sm:left-6 sm:h-14 lg:relative lg:inset-auto lg:z-auto lg:h-auto lg:flex-1 lg:self-stretch">
+        <div className="pointer-events-none fixed left-4 right-[4.25rem] top-0 z-[35] flex min-h-12 items-center sm:left-6 sm:min-h-14 lg:relative lg:inset-auto lg:z-auto lg:min-h-0 lg:flex-1 lg:self-stretch">
           {successBanner?.autoHides && (
             <SuccessBanner
               text={successBanner.text}
