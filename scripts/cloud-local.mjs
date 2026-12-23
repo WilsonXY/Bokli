@@ -82,7 +82,7 @@ async function waitUntilReady(child, baseURL) {
 export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin } = {}) {
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error(`Bad --port: ${port}`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-cloud-"));
-  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
+  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_LOG: "log", CI: "1" };
   let vars, main, emails, privateKey, kid;
   if (testIdentity) {
     ({ privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }));
@@ -147,7 +147,7 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
       return { baseURL, stop, child, privateKey, kid };
     } catch (err) {
       if (!err.takenPort || err.takenPort === port || starts === MAX_STARTS) { stop(); throw err; }
-      console.error(`==> ${err.message}; trying again with new ports`);
+      console.error(`==> ${err.message}; trying again with a new automatic port`);
     }
   }
 }

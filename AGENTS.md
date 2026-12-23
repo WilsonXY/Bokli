@@ -25,8 +25,8 @@ npm run lint           # ESLint, zero warnings allowed
 npm run test:unit      # fast (~20 s)
 npm run test:d1        # Worker + local D1 tests: when touching workers/, drizzle/,
                        # src/db/ or src/lib/
-npm run test:deploy    # Worker bundle + migration folder: when touching workers/,
-                       # drizzle/, package*.json or .nvmrc
+npm run test:deploy    # Worker bundle, migration folder + local server start: when
+                       # touching workers/, drizzle/, scripts/, package*.json or .nvmrc
 npm run build          # static pages into out/
 ```
 

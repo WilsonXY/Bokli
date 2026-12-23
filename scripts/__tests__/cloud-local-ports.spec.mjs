@@ -8,6 +8,7 @@ import { startCloudLocal } from "../cloud-local.mjs";
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-ports-"));
 const page = path.resolve("out/index.html");
 const madePage = !fs.existsSync(page);
+const madeFolder = !fs.existsSync(path.dirname(page));
 const realClose = net.Server.prototype.close;
 const strangers = [];
 let server;
@@ -26,7 +27,7 @@ afterEach(() => {
 });
 afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true });
-  if (madePage) fs.rmSync(page);
+  if (madePage) fs.rmSync(madeFolder ? path.dirname(page) : page, { recursive: true });
 });
 
 const answerAsStranger = (socket) => {
@@ -55,6 +56,7 @@ const start = (options) => startCloudLocal({ testIdentity: true, build: false, .
 const portOf = ({ baseURL }) => Number(new URL(baseURL).port);
 
 it("moves to new ports when the chosen server port is taken before wrangler starts", async () => {
+  vi.stubEnv("WRANGLER_LOG", "none");
   const picks = watchPicks((nth) => nth === 1);
   server = await start();
   expect(picks).toHaveLength(4);
@@ -95,7 +97,6 @@ it("does not retry any other startup error", async () => {
 }, 60_000);
 
 it("stop() ignores a process that is already gone, and nothing else", async () => {
-  watchPicks(() => false);
   server = await start();
   const failKill = (code) => vi.spyOn(process, "kill").mockImplementationOnce(() => { throw Object.assign(new Error(code), { code }); });
   failKill("EPERM");
