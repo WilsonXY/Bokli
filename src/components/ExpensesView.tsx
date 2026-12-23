@@ -544,13 +544,13 @@ export function ExpensesView({
           {t.expensesTitle}
         </h1>
 
-        <div className="pointer-events-none fixed left-4 right-[4.25rem] top-0 z-[35] flex min-h-12 items-center sm:left-6 sm:min-h-14 lg:relative lg:inset-auto lg:z-auto lg:min-h-0 lg:flex-1 lg:self-stretch">
+        <div className="pointer-events-none fixed inset-x-4 top-[calc(var(--top-bar-height)+0.5rem)] z-20 flex justify-center lg:relative lg:inset-auto lg:z-auto lg:flex-1 lg:self-stretch">
           {successBanner?.autoHides && (
             <SuccessBanner
               text={successBanner.text}
               onClose={dismissSuccessBanner}
               closeLabel={t.closeLabel}
-              className="pointer-events-auto min-h-10 w-full max-w-md px-3 py-0.5 leading-tight lg:absolute lg:inset-0 lg:m-auto lg:h-fit lg:w-fit"
+              className="pointer-events-auto min-h-10 w-full max-w-md px-3 py-2 leading-tight lg:absolute lg:inset-0 lg:m-auto lg:h-fit lg:w-fit lg:py-0.5"
             />
           )}
         </div>

@@ -14,19 +14,37 @@ async function messageLeavesFormAlone(page, category) {
   await message.waitFor();
   const problem = await message.evaluate(async (box) => {
     await Promise.all(box.getAnimations().map((animation) => animation.finished));
-    const { left, top, right, bottom } = box.getBoundingClientRect();
-    if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) return "is partly off screen";
-    if ([box, ...box.querySelectorAll("span")].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline")) return "is cut off";
-    for (let x = left + 1; x < right; x += 4) {
-      for (let y = top + 1; y < bottom; y += 4) {
-        const under = document.elementsFromPoint(x, y).find((el) => !box.contains(el))?.closest("button, a, input");
-        if (under && under.getAttribute("href") !== "/dashboard") return `covers ${under.getAttribute("aria-label") ?? under.textContent}`;
+    const topBar = document.querySelector("header");
+    const topBarShows = topBar.offsetHeight > 0;
+    const misplaced = () => {
+      const { left, top, right, bottom } = box.getBoundingClientRect();
+      if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) return "is partly off screen";
+      if (topBarShows && top <= topBar.getBoundingClientRect().bottom) return "touches the top bar";
+      if ([box, ...box.querySelectorAll("span")].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline")) return "is cut off";
+      const insideCorner = parseFloat(getComputedStyle(box).borderTopLeftRadius) * 0.3 + 1;
+      for (let x = left + insideCorner; x < right - insideCorner; x += 4) {
+        for (let y = top + insideCorner; y < bottom - insideCorner; y += 4) {
+          if (!box.contains(document.elementFromPoint(x, y))) return "lets a tap through to the page";
+          const under = document.elementsFromPoint(x, y).find((el) => !box.contains(el))?.closest("button, a, input");
+          if (!topBarShows && under) return `covers ${under.getAttribute("aria-label") ?? under.textContent}`;
+        }
       }
+    };
+    const start = scrollY;
+    try {
+      if (misplaced()) return misplaced();
+      if (topBarShows) {
+        for (const y of [0, document.body.scrollHeight]) {
+          scrollTo(0, y);
+          if (misplaced()) return `${misplaced()} when scrolled to ${scrollY}`;
+        }
+      }
+      document.documentElement.style.fontSize = "32px";
+      if (misplaced()) return `${misplaced()} with large text`;
+    } finally {
+      document.documentElement.style.fontSize = "";
+      scrollTo(0, start);
     }
-    document.documentElement.style.fontSize = "32px";
-    const largeTextTop = box.getBoundingClientRect().top;
-    document.documentElement.style.fontSize = "";
-    if (largeTextTop < 0) return `starts ${-largeTextTop}px above the screen with large text`;
   });
   if (problem) throw new Error(`the message ${problem}`);
   await page.locator("section button").last().click();
@@ -117,6 +135,12 @@ export default async function flow({ page, shot, openAs }) {
   await added(page);
   await expectStored(page, "other:700:tape,utilities:1234:");
   await shot("double-click-one-row");
+  const message = page.locator("[data-save-message]");
+  await message.getByText("Expense added successfully").click();
+  if (!(await message.isVisible())) throw new Error("a tap on the message text closed it");
+  await message.getByRole("button", { name: "Close" }).click();
+  await message.waitFor({ state: "detached", timeout: 1000 });
+  if (await page.getByRole("dialog").count()) throw new Error("a tap on the message reached the page under it");
 
   await addWithLostReply(page, "Stall Rent", "50", () => shot("lost-reply"));
   await expectStored(page, "other:700:tape,rental:5000:,utilities:1234:");

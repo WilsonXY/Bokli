@@ -249,7 +249,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="lg:hidden sticky top-0 z-30 bg-surface border-b border-surface-border shadow-[0_1px_4px_rgba(22,22,20,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.34)] px-4 h-12 sm:h-14 flex items-center justify-between">
+        <header className="lg:hidden sticky top-0 z-30 bg-surface border-b border-surface-border shadow-[0_1px_4px_rgba(22,22,20,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.34)] px-4 h-[var(--top-bar-height)] flex items-center justify-between">
           <Link
             to="/dashboard"
             onClick={(e) => handleNavClick(e, "/dashboard")}
