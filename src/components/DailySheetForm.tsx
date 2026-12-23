@@ -1167,7 +1167,7 @@ export function DailySheetForm({
                               <CostCategoryIcon category={line.category} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </span>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-2 text-sm font-semibold text-ink-primary">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-ink-primary">
                                 <span className="truncate">{catLabel}</span>
                                 {line.paidFromCash && (
                                   <span
