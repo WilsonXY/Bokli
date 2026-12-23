@@ -8,7 +8,6 @@ import { startCloudLocal } from "../cloud-local.mjs";
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-ports-"));
 const page = path.resolve("out/index.html");
 const madePage = !fs.existsSync(page);
-const madeFolder = !fs.existsSync(path.dirname(page));
 const realClose = net.Server.prototype.close;
 const strangers = [];
 let server;
@@ -27,7 +26,7 @@ afterEach(() => {
 });
 afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true });
-  if (madePage) fs.rmSync(madeFolder ? path.dirname(page) : page, { recursive: true });
+  if (madePage) fs.rmSync(page);
 });
 
 const answerAsStranger = (socket) => {
