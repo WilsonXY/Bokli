@@ -388,7 +388,7 @@ export interface DraftFigures {
   costLines: CostLineItem[];
 }
 
-export interface CostLinePointers {
+interface CostLinePointers {
   pendingDeleteIndex: number | null;
   expandedIndex: number | null;
   noteErrorIndex: number | null;
@@ -429,7 +429,7 @@ export type DraftEvent =
   | { type: "rowToggled"; index: number }
   | { type: "rowOpened"; index: number }
   | { type: "deleteAsked"; index: number | null }
-  | { type: "saveChecked"; costLines: CostLineItem[]; error: CostLineError | null }
+  | { type: "saveChecked"; costLines?: CostLineItem[]; error: CostLineError | null }
   | { type: "saveStarted" }
   | { type: "saveEnded" }
   | { type: "sent"; date: string; updatedAt: string | null; unconfirmedKey: string | null }
@@ -533,7 +533,7 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
     case "deleteAsked":
       return { ...draft, pendingDeleteIndex: event.index };
     case "saveChecked": {
-      const { costLines, error } = event;
+      const { costLines = draft.costLines, error } = event;
       return {
         ...draft,
         ...POINTING_AT_NOTHING,

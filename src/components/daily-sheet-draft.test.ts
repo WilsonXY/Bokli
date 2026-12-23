@@ -292,6 +292,17 @@ describe("the question, the open row and the error markers", () => {
     expect(from(newDraft(day, three), { type: "lineEdited", index: 2, patch: { amountSen: 0, note: "" } }, { type: "reverted" }).expandedIndex).toBe(2);
   });
 
+  it("close on Discard when another device saved since, as its rows cannot be matched to hers", () => {
+    const resaved = [gas, restock, other].map((l, i) => ({ ...l, id: 11 + i, ids: [11 + i] }));
+    const draft = from(pointingAt(1), { type: "lineEdited", index: 1, patch: { amountSen: 1 } }, load(resaved));
+    expect(draft.expandedIndex).toBe(1);
+    expect(from(draft, { type: "reverted" })).toMatchObject({ ...nothing, costLines: resaved });
+  });
+
+  it("close when the check before saving passes, and leave rows a refresh just brought", () => {
+    expect(from(pointingAt(1), load([gas, other], "90"), { type: "saveChecked", error: null })).toMatchObject({ ...nothing, costLines: [gas, other] });
+  });
+
   it("close a line that Discard throws away", () => {
     const added = from(newDraft(day, three), { type: "lineRemoved", index: 0 }, { type: "lineAdded", lines: [gas, other, line(0)], expandedIndex: 2 });
     expect(added.expandedIndex).toBe(2);

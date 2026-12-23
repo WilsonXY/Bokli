@@ -667,7 +667,7 @@ export function DailySheetForm({
       showCostLineError(costLines, { index: missingNoteIdx, field: "note" });
       return;
     }
-    dispatch({ type: "saveChecked", costLines, error: null });
+    dispatch({ type: "saveChecked", error: null });
     setSaveModalError(null);
     setShowConfirmModal(true);
   }
