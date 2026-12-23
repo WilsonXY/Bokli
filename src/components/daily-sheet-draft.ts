@@ -388,9 +388,29 @@ export interface DraftFigures {
   costLines: CostLineItem[];
 }
 
-export interface DailySheetDraft extends DraftFigures {
+export interface CostLinePointers {
+  pendingDeleteIndex: number | null;
+  expandedIndex: number | null;
+  noteErrorIndex: number | null;
+  costAmountErrorIndex: number | null;
+}
+
+const POINTING_AT_NOTHING: CostLinePointers = {
+  pendingDeleteIndex: null,
+  expandedIndex: null,
+  noteErrorIndex: null,
+  costAmountErrorIndex: null,
+};
+
+export interface CostLineError {
+  index: number;
+  field: "amount" | "note";
+}
+
+export interface DailySheetDraft extends DraftFigures, CostLinePointers {
   date: string;
   baseline: DraftFigures;
+  filledFrom: DraftFigures;
   unconfirmedKey: string | null;
   touchedDuringSave: ReadonlySet<DraftField> | null;
   /**
@@ -403,9 +423,13 @@ export interface DailySheetDraft extends DraftFigures {
 
 export type DraftEvent =
   | { type: "edited"; field: "cash" | "tng"; value: string }
-  | { type: "edited"; field: "costLines"; lines: CostLineItem[] | ((lines: CostLineItem[]) => CostLineItem[]) }
-  /** Saving or opening a row merged the rows: not an edit by the Operator. */
-  | { type: "tidied"; costLines: CostLineItem[] }
+  | { type: "lineAdded"; lines: CostLineItem[]; expandedIndex: number }
+  | { type: "lineEdited"; index: number; patch: Partial<CostLineItem> }
+  | { type: "lineRemoved"; index: number }
+  | { type: "rowToggled"; index: number }
+  | { type: "rowOpened"; index: number }
+  | { type: "deleteAsked"; index: number | null }
+  | { type: "saveChecked"; costLines: CostLineItem[]; error: CostLineError | null }
   | { type: "saveStarted" }
   | { type: "saveEnded" }
   | { type: "sent"; date: string; updatedAt: string | null; unconfirmedKey: string | null }
@@ -415,41 +439,110 @@ export type DraftEvent =
   | { type: "reverted" };
 
 export function newDraft(date: string, snapshot: DraftFigures): DailySheetDraft {
-  return { date, ...snapshot, baseline: snapshot, unconfirmedKey: null, touchedDuringSave: null, touched: false };
+  return {
+    date,
+    ...snapshot,
+    ...POINTING_AT_NOTHING,
+    expandedIndex: rowToOpen(snapshot.costLines),
+    baseline: snapshot,
+    filledFrom: snapshot,
+    unconfirmedKey: null,
+    touchedDuringSave: null,
+    touched: false,
+  };
+}
+
+function rowToOpen(lines: CostLineItem[]): number | null {
+  const zeroIdx = lines.findIndex((line) => line.amountSen === 0);
+  if (zeroIdx !== -1) return zeroIdx;
+  return lines.length === 1 ? 0 : null;
+}
+
+function pointersOf(draft: DailySheetDraft): CostLinePointers {
+  const { pendingDeleteIndex, expandedIndex, noteErrorIndex, costAmountErrorIndex } = draft;
+  return { pendingDeleteIndex, expandedIndex, noteErrorIndex, costAmountErrorIndex };
+}
+
+function haveSameLines(a: CostLineItem[], b: CostLineItem[]): boolean {
+  return a.length === b.length && a.every((line, i) =>
+    line.category === b[i].category &&
+    line.amountSen === b[i].amountSen &&
+    Boolean(line.paidFromCash) === Boolean(b[i].paidFromCash) &&
+    normalizeNote(line.note) === normalizeNote(b[i].note)
+  );
+}
+
+function haveSameFigures(a: DraftFigures, b: DraftFigures): boolean {
+  return a.cashInput.trim() === b.cashInput.trim() && a.tngInput.trim() === b.tngInput.trim() && haveSameLines(a.costLines, b.costLines);
 }
 
 export function isDraftModified(draft: DraftFigures & { baseline: DraftFigures }): boolean {
   const { baseline } = draft;
-  if (draft.cashInput.trim() !== baseline.cashInput.trim()) return true;
-  if (draft.tngInput.trim() !== baseline.tngInput.trim()) return true;
-  if (draft.costLines.length !== baseline.costLines.length) return true;
-  return draft.costLines.some((curr, i) => {
-    const base = baseline.costLines[i];
-    return (
-      curr.category !== base.category ||
-      curr.amountSen !== base.amountSen ||
-      Boolean(curr.paidFromCash) !== Boolean(base.paidFromCash) ||
-      normalizeNote(curr.note) !== normalizeNote(base.note) ||
-      !areIdsEqual(curr.ids, base.ids)
-    );
-  });
+  return !haveSameFigures(draft, baseline) || draft.costLines.some((line, i) => !areIdsEqual(line.ids, baseline.costLines[i].ids));
 }
 
-export function loadKeepsDraft(draft: DailySheetDraft, date: string): boolean {
+function savedIndexOfOpenLine(draft: DailySheetDraft): number | null {
+  const ids = draft.expandedIndex === null ? [] : (draft.costLines[draft.expandedIndex]?.ids ?? []);
+  const index = draft.baseline.costLines.findIndex((line) => line.ids?.some((id) => ids.includes(id)));
+  return index === -1 ? null : index;
+}
+
+function loadKeepsDraft(draft: DailySheetDraft, date: string): boolean {
   return date === draft.date && (draft.touched || isDraftModified(draft));
+}
+
+function markTouched(draft: DailySheetDraft, field: DraftField): DailySheetDraft {
+  return { ...draft, touched: true, touchedDuringSave: draft.touchedDuringSave && new Set(draft.touchedDuringSave).add(field) };
 }
 
 export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySheetDraft {
   switch (event.type) {
-    case "edited": {
-      const touchedDuringSave = draft.touchedDuringSave && new Set(draft.touchedDuringSave).add(event.field);
-      const next = { ...draft, touched: true, touchedDuringSave };
-      if (event.field !== "costLines") return { ...next, [event.field === "cash" ? "cashInput" : "tngInput"]: event.value };
-      const { lines } = event;
-      return { ...next, costLines: typeof lines === "function" ? lines(draft.costLines) : lines };
+    case "edited":
+      return { ...markTouched(draft, event.field), [event.field === "cash" ? "cashInput" : "tngInput"]: event.value };
+    case "lineAdded":
+      return { ...markTouched(draft, "costLines"), ...POINTING_AT_NOTHING, costLines: event.lines, expandedIndex: event.expandedIndex };
+    case "lineEdited": {
+      const { index, patch } = event;
+      const noteSettled = patch.note !== undefined || (patch.category !== undefined && patch.category !== "other");
+      const amountSettled = patch.amountSen !== undefined || patch.amountInput !== undefined;
+      return {
+        ...markTouched(draft, "costLines"),
+        costLines: draft.costLines.map((line, i) => (i === index ? { ...line, ...patch } : line)),
+        expandedIndex: index,
+        noteErrorIndex: noteSettled && index === draft.noteErrorIndex ? null : draft.noteErrorIndex,
+        costAmountErrorIndex: amountSettled && index === draft.costAmountErrorIndex ? null : draft.costAmountErrorIndex,
+      };
     }
-    case "tidied":
-      return { ...draft, costLines: event.costLines };
+    case "lineRemoved": {
+      const { index } = event;
+      const { expandedIndex } = draft;
+      const movedUp = expandedIndex !== null && expandedIndex > index ? expandedIndex - 1 : expandedIndex;
+      return {
+        ...markTouched(draft, "costLines"),
+        ...POINTING_AT_NOTHING,
+        costLines: draft.costLines.filter((_, i) => i !== index),
+        expandedIndex: expandedIndex === index ? null : movedUp,
+      };
+    }
+    case "rowToggled": {
+      const { lines, ...pointers } = toggleCostLineExpansion(draft.costLines, event.index, draft.expandedIndex, draft);
+      return { ...draft, ...pointers, costLines: lines, pendingDeleteIndex: null };
+    }
+    case "rowOpened":
+      return { ...draft, expandedIndex: event.index };
+    case "deleteAsked":
+      return { ...draft, pendingDeleteIndex: event.index };
+    case "saveChecked": {
+      const { costLines, error } = event;
+      return {
+        ...draft,
+        ...POINTING_AT_NOTHING,
+        costLines,
+        expandedIndex: error?.index ?? null,
+        noteErrorIndex: error?.field === "note" ? error.index : null,
+        costAmountErrorIndex: error?.field === "amount" ? error.index : null,
+      };
+    }
     case "saveStarted":
       return { ...draft, touchedDuringSave: new Set() };
     case "saveEnded":
@@ -460,8 +553,10 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
       if (event.date !== draft.date) return { ...draft, touchedDuringSave: null };
       const touched = draft.touchedDuringSave ?? new Set<DraftField>();
       const { snapshot } = event;
+      const keepsRows = touched.has("costLines") || haveSameLines(draft.costLines, snapshot.costLines);
       return {
         ...draft,
+        ...(keepsRows ? {} : POINTING_AT_NOTHING),
         baseline: snapshot,
         updatedAt: snapshot.updatedAt,
         cashInput: touched.has("cash") ? draft.cashInput : snapshot.cashInput,
@@ -473,13 +568,26 @@ export function draftReducer(draft: DailySheetDraft, event: DraftEvent): DailySh
     }
     case "deleted":
       return event.date === draft.date ? newDraft(draft.date, { updatedAt: null, cashInput: "", tngInput: "", costLines: [] }) : draft;
-    case "loaded":
-      return loadKeepsDraft(draft, event.date)
-        ? { ...draft, baseline: event.snapshot }
-        : { ...newDraft(event.date, event.snapshot), touchedDuringSave: draft.touchedDuringSave };
+    case "loaded": {
+      const { date, snapshot } = event;
+      if (loadKeepsDraft(draft, date)) return { ...draft, baseline: snapshot };
+      const showsSameFigures = date === draft.date && haveSameFigures(draft, snapshot);
+      return {
+        ...newDraft(date, snapshot),
+        ...(showsSameFigures ? pointersOf(draft) : {}),
+        touchedDuringSave: draft.touchedDuringSave,
+      };
+    }
     case "reverted":
       // Back on the saved figures: nothing typed is left for a refresh to keep.
       // touchedDuringSave is left alone: Discard is disabled while a save is in flight.
-      return { ...draft, ...draft.baseline, unconfirmedKey: null, touched: false };
+      return {
+        ...draft,
+        ...draft.baseline,
+        ...POINTING_AT_NOTHING,
+        expandedIndex: savedIndexOfOpenLine(draft),
+        unconfirmedKey: null,
+        touched: false,
+      };
   }
 }
