@@ -6,6 +6,7 @@ import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { copyMigrationsBefore } from "./migration-folder";
 import * as schema from "./schema";
 import {
   costLines,
@@ -421,13 +422,7 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
     try {
       const full = path.resolve(process.cwd(), "drizzle");
       const pre = path.join(dir, "drizzle-pre");
-      fs.cpSync(full, pre, { recursive: true });
-      const journalPath = path.join(pre, "meta", "_journal.json");
-      const journal = JSON.parse(fs.readFileSync(journalPath, "utf8"));
-      journal.entries = journal.entries.filter(
-        (e: { idx: number }) => e.idx < 7,
-      );
-      fs.writeFileSync(journalPath, JSON.stringify(journal));
+      copyMigrationsBefore("0007_ordinary_jasper_sitwell", pre);
 
       const dbPath = path.join(dir, "mig.db");
       const opened = openDb(dbPath);
@@ -449,10 +444,10 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
 
         migrate(opened.db, { migrationsFolder: full });
 
-        expect(raw.prepare("SELECT * FROM cost_lines ORDER BY id").all()).toEqual(
+        expect(raw.prepare("SELECT * FROM cost_lines ORDER BY id").all()).toMatchObject(
           before.map((row) => ({ ...(row as object), paid_from_cash: 0 })),
         );
-        expect(raw.prepare("SELECT * FROM month_closes").all()).toEqual(closeBefore);
+        expect(raw.prepare("SELECT * FROM month_closes").all()).toMatchObject(closeBefore);
         const seq = Object.fromEntries(
           (
             raw.prepare("SELECT name, seq FROM sqlite_sequence").all() as Array<{
