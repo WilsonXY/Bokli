@@ -343,7 +343,7 @@ export const DICTIONARY = {
     sheetChangedError: "This day's record was changed elsewhere, so nothing was deleted. Please review it again.",
     sheetChangedSaveError: "This day's record was changed elsewhere, so nothing was saved. Reload the page to see the latest.",
     expenseChangedError: "This Operating Expense was changed elsewhere, so nothing was deleted. Reload the page to see the latest.",
-    closeChangedError: "This month's records just changed, so the month was not closed. Reload the page and check the totals, then close it again.",
+    closeChangedError: "This month's records just changed, so the month was not closed. Reload the page, check the totals, then close the month.",
     saving: "Saving...",
     saveSuccess: "Daily Sheet saved successfully",
     saveError: "Failed to save, please retry",
@@ -557,7 +557,7 @@ export interface ApiErrorPayload {
   error?: string | null;
 }
 
-export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap> = {
+const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap> = {
   invalidIdentity: "unauthorizedError",
   identityChanged: "unauthorizedError",
   unknownIdentity: "forbiddenError",
