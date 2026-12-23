@@ -20,6 +20,7 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "miniflare"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     groups:
       # drizzle is pre-1.0: a "minor" bump can change migrations or query
       # behaviour, so it gets its own PR instead of riding with safe patches.
