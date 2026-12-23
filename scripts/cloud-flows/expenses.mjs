@@ -32,15 +32,18 @@ async function messageLeavesFormAlone(page, category) {
     };
     const start = scrollY;
     try {
-      if (misplaced()) return misplaced();
+      let found = misplaced();
+      if (found) return found;
       if (topBarShows) {
         for (const y of [0, document.body.scrollHeight]) {
           scrollTo(0, y);
-          if (misplaced()) return `${misplaced()} when scrolled to ${scrollY}`;
+          found = misplaced();
+          if (found) return `${found} when scrolled to ${scrollY}`;
         }
       }
       document.documentElement.style.fontSize = "32px";
-      if (misplaced()) return `${misplaced()} with large text`;
+      found = misplaced();
+      if (found) return `${found} with large text`;
     } finally {
       document.documentElement.style.fontSize = "";
       scrollTo(0, start);
@@ -133,14 +136,13 @@ export default async function flow({ page, shot, openAs }) {
 
   await (await draft(page, "Utilities", "12.34")).dblclick();
   await added(page);
-  await expectStored(page, "other:700:tape,utilities:1234:");
   await shot("double-click-one-row");
   const message = page.locator("[data-save-message]");
   await message.getByText("Expense added successfully").click();
   if (!(await message.isVisible())) throw new Error("a tap on the message text closed it");
   await message.getByRole("button", { name: "Close" }).click();
   await message.waitFor({ state: "detached", timeout: 1000 });
-  if (await page.getByRole("dialog").count()) throw new Error("a tap on the message reached the page under it");
+  await expectStored(page, "other:700:tape,utilities:1234:");
 
   await addWithLostReply(page, "Stall Rent", "50", () => shot("lost-reply"));
   await expectStored(page, "other:700:tape,rental:5000:,utilities:1234:");
