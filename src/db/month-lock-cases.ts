@@ -19,6 +19,9 @@ const protectionTriggers = [
   "month_close_events_immutable_update", "month_close_events_immutable_delete", "month_close_events_no_replace",
   "operating_expense_add_requests_immutable_update", "operating_expense_add_requests_immutable_delete",
   "operating_expense_add_requests_no_replace",
+  "cloud_guard_check", "cloud_guard_no_delete", "cloud_guard_no_replace",
+  "cloud_receipt_gate", "cloud_receipt_immutable_update", "cloud_receipt_immutable_delete", "cloud_receipt_no_replace",
+  "legacy_receipt_owner_immutable_update", "legacy_receipt_owner_immutable_delete", "legacy_receipt_owner_no_replace",
 ];
 
 const close = (month: string, reopened = "NULL") => `INSERT INTO month_closes
