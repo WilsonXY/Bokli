@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftReducer, isDraftModified, newDraft, type CostLineItem, type DailySheetDraft, type DraftEvent } from "./daily-sheet-draft";
+import { cashLeftInput, consolidateCostLines, createNewCostLine, draftReducer, isDraftModified, newDraft, paidFromCashSen, rebaseCostLinesAfterSave, toggleCostLineExpansion, type CostLineItem, type DailySheetDraft, type DraftEvent } from "./daily-sheet-draft";
 
 const day = "2026-05-15";
 const line = (amountSen: number, note?: string, id?: number): CostLineItem =>
@@ -197,5 +197,48 @@ describe("the version of the day the draft is based on", () => {
     const saved: DraftEvent = { type: "saved", date: day, snapshot: otherDevice };
     expect(run({ type: "saveStarted" }, typed, saved)).toMatchObject({ cashInput: "5", updatedAt: "v2" });
     expect(run({ type: "deleted", date: day }).updatedAt).toBeNull();
+  });
+});
+
+describe("Cost Lines paid from today's cash", () => {
+  const paid = (amountSen: number, note?: string, id?: number): CostLineItem => ({ ...line(amountSen, note, id), paidFromCash: true });
+
+  it("shows the cash left in the box: stored Cash Revenue without what was paid from it", () => {
+    expect(paidFromCashSen([paid(8000), line(5000, "gas"), paid(50, "ice")])).toBe(8050n);
+    expect(cashLeftInput(50000, [paid(8000), line(5000, "gas")])).toBe("420");
+    expect(cashLeftInput(50000, [line(8000)])).toBe("500");
+    expect(cashLeftInput(8000, [paid(8000)])).toBe("");
+  });
+
+  it("counts ticking the box as an unsaved change, and unticking it as none", () => {
+    const tick = (paidFromCash: boolean): DraftEvent =>
+      ({ type: "edited", field: "costLines", lines: (prev) => prev.map((l) => ({ ...l, paidFromCash })) });
+    expect(isDraftModified(run(tick(true)))).toBe(true);
+    expect(isDraftModified(run(tick(true), tick(false)))).toBe(false);
+  });
+
+  it("merges a ticked line only with ticked lines, on save and on opening a row", () => {
+    const lines = [paid(5000, "veg", 1), line(2000, "veg", 2), paid(3000, "veg", 3)];
+    const shape = (l: CostLineItem) => [l.amountSen, Boolean(l.paidFromCash), l.ids];
+    const merged = [[8000, true, [1, 3]], [2000, false, [2]]];
+    expect(consolidateCostLines(lines).map(shape)).toEqual(merged);
+    expect(toggleCostLineExpansion(lines, 1, null)).toMatchObject({ expandedIndex: 1 });
+    expect(toggleCostLineExpansion(lines, 2, null)).toMatchObject({ expandedIndex: 0 });
+  });
+
+  it("opens the unticked line, not its ticked twin, when both exist", () => {
+    const lines = [paid(5000, "veg"), line(2000, "veg"), line(1000, "veg")];
+    expect(toggleCostLineExpansion(lines, 2, null)).toMatchObject({ expandedIndex: 1 });
+  });
+
+  it("does not give a line ticked during the save the id of the unticked one", () => {
+    const [local] = rebaseCostLinesAfterSave([paid(500, "ice")], [line(500, "ice", 7)], true);
+    expect(local.ids).toBeUndefined();
+  });
+
+  it("keeps a new line whose only entry is the tick", () => {
+    const blank: CostLineItem = { category: "restock", amountSen: 0, amountInput: "", note: "", ids: [] };
+    expect(createNewCostLine([{ ...blank, paidFromCash: true }])).toMatchObject({ reopenedPartial: true, expandedIndex: 0 });
+    expect(createNewCostLine([blank])).toMatchObject({ reopenedPartial: false });
   });
 });

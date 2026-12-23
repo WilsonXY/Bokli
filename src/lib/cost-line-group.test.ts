@@ -47,6 +47,16 @@ describe("groupCostLines (single Cost Line merge rule)", () => {
     expect(groups.map((g) => g.amountSen)).toEqual([100, 200, 300]);
   });
 
+  it("keeps lines paid from today's cash apart from the same category and note paid another way", () => {
+    const groups = groupCostLines([
+      { category: "restock", amountSen: 100, note: "veg", paidFromCash: true },
+      { category: "restock", amountSen: 200, note: "veg" },
+      { category: "restock", amountSen: 300, note: "veg", paidFromCash: true },
+      { category: "restock", amountSen: 400, note: "veg", paidFromCash: false },
+    ]);
+    expect(groups.map((g) => [g.amountSen, g.paidFromCash])).toEqual([[400, true], [600, false]]);
+  });
+
   it("returns the original members so callers can rebuild their own metadata", () => {
     const a = { category: "gas", amountSen: 1, note: "x", tag: "a" };
     const b = { category: "gas", amountSen: 2, note: "x ", tag: "b" };
@@ -90,7 +100,8 @@ describe("groupCostLines (single Cost Line merge rule)", () => {
     expect(normalizeCostLineNote("  a ")).toBe("a");
     expect(normalizeCostLineNote("   ")).toBeNull();
     expect(normalizeCostLineNote(42)).toBeNull();
-    expect(costLineIdentityKey("gas", null)).toBe(costLineIdentityKey("gas", " "));
-    expect(costLineIdentityKey("gas", "a")).not.toBe(costLineIdentityKey("restock", "a"));
+    expect(costLineIdentityKey({ category: "gas", note: null })).toBe(costLineIdentityKey({ category: "gas", note: " " }));
+    expect(costLineIdentityKey({ category: "gas", note: "a" })).not.toBe(costLineIdentityKey({ category: "restock", note: "a" }));
+    expect(costLineIdentityKey({ category: "gas", paidFromCash: false })).toBe(costLineIdentityKey({ category: "gas" }));
   });
 });
