@@ -7,6 +7,7 @@ Sometimes the Operator pays a Cost Line with cash from today's cash box. The cas
 - TnG Revenue needs none of this: she reads the total received from the TnG app, which paying a cost does not reduce.
 - A save receipt records the tick only when it is set, so a save sent by an older page still matches its own receipt.
 - A page loaded before this change shows Cash Revenue as the cash figure and does not send the tick. Its save keeps Cash Revenue and every total right but clears the tick. Ticking that line again means lowering the cash figure to Cash Left too; the form shows the resulting Cash Revenue before she saves.
+- The same holds the other way round, for a new page talking to a Worker rolled back to before this change: it ignores the tick. We accept that instead of adding version checks, because no figure goes wrong and a rollback is rare and short; the runbook says what to do.
 
 ## Considered Options
 
