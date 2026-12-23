@@ -20,7 +20,7 @@ Use the checked-in command without pool/config CLI overrides: the guard checks
 this config object, not arbitrary overrides Vitest applies afterwards.
 The Cloudflare pool owns temporary storage, gives each test file its own and
 removes it on shutdown. `reset-storage.ts`, a setup file of this suite and of
-`workers/api-tests/`, empties it after each test. Each integration test asserts an
+`workers/api-tests/`, empties it before each test. Each integration test asserts an
 empty database before applying migrations. No app database is opened or cleaned up.
 
 `readD1Migrations` / `applyD1Migrations` apply the repository's current `drizzle/`

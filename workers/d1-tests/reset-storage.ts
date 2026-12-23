@@ -1,3 +1,3 @@
 import { reset } from "cloudflare:test";
-import { afterEach } from "vitest";
-afterEach(reset);
+import { beforeEach } from "vitest";
+beforeEach(reset);
