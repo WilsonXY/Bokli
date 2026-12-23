@@ -75,6 +75,14 @@ describe("Daily Sheet save", () => {
   });
 });
 
+describe("Login email", () => {
+  it.each([[undefined],[null],[42],[""],["mom"],["mom@example.invalid@example.invalid"]])("refuses %j as an unknown identity, saving nothing", async email => {
+    const f = await operationFixture();
+    await expect(f.run("sheet.save", day("2026-01-02"), {...momActor,email})).rejects.toMatchObject({status:403,code:"unknownIdentity"});
+    expect(await count("cloud_operation_receipts")).toBe(0);
+  });
+});
+
 describe("Daily Sheet delete", () => {
   it("is notFound for a missing sheet and monthClosed in a closed month", async () => {
     const f = await operationFixture();

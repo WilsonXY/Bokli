@@ -151,24 +151,24 @@ export async function mutate(request: Request, env: WorkerEnv, identity: CloudId
     if (!bodylessDelete || [...url.searchParams.keys()].some(k=>!["date","id","updatedAt"].includes(k)) || [...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1)) invalid("Invalid Daily Sheet delete query");
     input = {date:url.searchParams.get("date"),id:url.searchParams.get("id"),updatedAt:url.searchParams.get("updatedAt")};
   } else if (url.search) invalid("Unexpected query parameters");
-  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string}, operation, request.headers.get("Idempotency-Key"), input);
+  return runOperation(env.BOKLI_DB, {identity, email: emailClaim}, operation, request.headers.get("Idempotency-Key"), input);
 }
 
-export interface Actor { identity: CloudIdentity; email: string }
+export interface Actor { identity: CloudIdentity; email: unknown }
 type OperationResult = ReturnType<typeof result>;
 
 export async function runOperation(binding: D1Database, actor: Actor, operation: Operation, key: unknown, input: Record<string, unknown>): Promise<OperationResult> {
   const checkedKey = operationId(key);
-  actor = {...actor, email: normalizeEmail(actor.email)};
+  const checkedActor = {...actor, email: normalizeEmail(actor.email)};
   if (operation === "month.reopen" && actor.identity.role !== "Admin") throw new WriteError(403,"forbidden","Admin role required to reopen a closed month");
   try {
-    return await operations[operation](createD1Adapter(binding.withSession("first-primary")), actor, checkedKey, input);
+    return await operations[operation](createD1Adapter(binding.withSession("first-primary")), checkedActor, checkedKey, input);
   } catch (error) {
     throw writeGuardError(error) ?? error;
   }
 }
 
-type Run = (db: Db, actor: Actor, key: string, body: Record<string, unknown>) => Promise<OperationResult>;
+type Run = (db: Db, actor: Actor & { email: string }, key: string, body: Record<string, unknown>) => Promise<OperationResult>;
 
 const saveSheet: Run = async (db, {identity, email}, key, body) => {
   const businessDate = date(body.date);
