@@ -1,13 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import ReactDOMServer from "react-dom/server";
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-  }),
-}));
+import { renderInRouter } from "./render-in-router";
 
 import {
   MonthCloseView,
@@ -34,7 +27,7 @@ const varianceRow = (html: string) => {
 
 describe("variance colours: short of the books in red, over in blue", () => {
   const open = (cash: string) =>
-    ReactDOMServer.renderToStaticMarkup(
+    renderInRouter(
       React.createElement(MonthCloseView, {
         currentMonth: "2026-05",
         monthOptions: [{ month: "2026-05", status: "open" }],
@@ -46,7 +39,7 @@ describe("variance colours: short of the books in red, over in blue", () => {
       })
     );
   const closed = (differenceSen: number) =>
-    ReactDOMServer.renderToStaticMarkup(
+    renderInRouter(
       React.createElement(MonthCloseView, {
         currentMonth: "2026-05",
         monthOptions: [{ month: "2026-05", status: "closed" }],
@@ -121,7 +114,7 @@ describe("MonthCloseView variance-gating", () => {
     });
 
     it("renders required badge and the over/short variance in markup when variance != 0 without note", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -165,7 +158,7 @@ describe("MonthCloseView variance-gating", () => {
     });
 
     it("renders a zero variance and marks note as optional in markup when variance == 0", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -216,7 +209,7 @@ describe("MonthCloseView variance-gating", () => {
     });
 
     it("renders inline error message, error border, and dash preview rather than RM 0.00 in markup", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -239,7 +232,7 @@ describe("MonthCloseView variance-gating", () => {
 
   describe("Chinese UI label verification for month close", () => {
     it("renders updated labels for 现金实际余额, TnG 实际余额, and 实际总金额", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(MonthCloseView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],

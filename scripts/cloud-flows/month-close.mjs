@@ -25,6 +25,11 @@ export default async function flow({ page, shot, openAs }) {
   await page.getByPlaceholder("0.00").nth(0).fill("300");
   await page.getByPlaceholder("0.00").nth(1).fill("5");
   await shot("operator-before-close");
+  await page.locator('button[aria-haspopup="listbox"]').click();
+  await page.getByRole("option").first().click();
+  const warning = page.getByRole("dialog", { name: "Discard unsaved changes?" });
+  await warning.getByText("Switching months will discard them.").waitFor();
+  await warning.getByRole("button", { name: "Keep Editing" }).click();
   await page.getByRole("button", { name: "Close Month" }).click();
   await page.getByText("Month Close complete").filter({ visible: true }).first().waitFor();
   await expectStored(page, "cash 30000, tng 500, closed");

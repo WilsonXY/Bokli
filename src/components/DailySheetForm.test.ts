@@ -1,13 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import React from "react";
-import ReactDOMServer from "react-dom/server";
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-  }),
-}));
+import { renderInRouter } from "./render-in-router";
 
 import { DailySheetForm, canOpenDeleteSheetModal } from "./DailySheetForm";
 import {
@@ -44,7 +37,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
   });
 
   it("renders inline error message, error border, and dash preview rather than RM 0.00 for invalid cash input", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 0,
@@ -67,7 +60,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
   });
 
   it("renders inline error message and error border for invalid TnG input", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -87,7 +80,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
   });
 
   it("renders updated Chinese labels for daily costs section: 日常开销, 开销总额, and 开销类别", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -112,7 +105,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
   });
 
   it("renders compact action bar and unboxed headers without card containers", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -132,7 +125,7 @@ describe("DailySheetForm parse error handling and tryParseSen helper", () => {
   });
 
   it("renders compact action bar on mobile viewport and flush revenue inputs", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 12500,
@@ -246,7 +239,7 @@ describe("mergeCostLines and getCostLineKey", () => {
   });
 
   it("DailySheetForm renders duplicate initialCostLines as a single merged row (not false positive)", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -293,7 +286,7 @@ describe("mergeCostLines and getCostLineKey", () => {
     expect(initialMerged[1].amountInput).toBe("25");
     expect(initialMerged[2].amountInput).toBe("40");
 
-    const html3 = ReactDOMServer.renderToStaticMarkup(
+    const html3 = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -311,7 +304,7 @@ describe("mergeCostLines and getCostLineKey", () => {
     expect(html3).toContain("Stove");
     expect(html3).toContain("RM 40.00");
 
-    const htmlSingle = ReactDOMServer.renderToStaticMarkup(
+    const htmlSingle = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -325,7 +318,7 @@ describe("mergeCostLines and getCostLineKey", () => {
     expect(htmlSingle).toContain('value="10"');
     expect(htmlSingle).toContain('value="Rice"');
 
-    const html2 = ReactDOMServer.renderToStaticMarkup(
+    const html2 = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -510,7 +503,7 @@ describe("findZeroCostLineIndex (save gate)", () => {
 
 describe("Cost line inline errors and boxed styling parity", () => {
   it("note error uses the boxed style (class assertions)", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -538,7 +531,7 @@ describe("Cost line inline errors and boxed styling parity", () => {
   });
 
   it("zero-line save shows inline error state under amount input not top banner", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -760,7 +753,7 @@ describe("add cost button always visible and unfilled row replacement (createNew
   });
 
   it("renders the add cost button even when an unfilled zero row exists", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -778,7 +771,7 @@ describe("add cost button always visible and unfilled row replacement (createNew
   });
 
   it("hides the add cost button when sheet is closed", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -799,7 +792,7 @@ describe("add cost button always visible and unfilled row replacement (createNew
 
 describe("DailySheetForm component cost item accordion and close behavior", () => {
   it("renders newly added zero-amount cost item as closable and collapsed when closed", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -825,7 +818,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
   });
 
   it("renders newly added zero-amount cost item as expanded by default or when opened", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -851,7 +844,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       { clientId: "line-2", category: "gas" as const, amountSen: 1500, note: "Shell" },
     ];
 
-    const htmlItem0 = ReactDOMServer.renderToStaticMarkup(
+    const htmlItem0 = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -870,7 +863,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
     expect(trueCount0).toBe(1);
     expect(falseCount0).toBe(1);
 
-    const htmlItem1 = ReactDOMServer.renderToStaticMarkup(
+    const htmlItem1 = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -896,7 +889,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
       { clientId: "line-new", category: "other" as const, amountSen: 0, note: "" },
     ];
 
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 5000,
@@ -919,7 +912,7 @@ describe("DailySheetForm component cost item accordion and close behavior", () =
 
 describe("DailySheetForm long money amount dynamic sizing", () => {
   it("applies shrink classes when formatted money amounts exceed 11 characters", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 100568612,
@@ -947,7 +940,7 @@ describe("DailySheetForm long money amount dynamic sizing", () => {
   });
 
   it("keeps standard base classes when formatted money amounts are <= 11 characters", () => {
-    const html = ReactDOMServer.renderToStaticMarkup(
+    const html = renderInRouter(
       React.createElement(DailySheetForm, {
         date: "2026-05-15",
         initialCashSen: 500000,
@@ -1231,7 +1224,7 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
   const SAVED = { id: 1, updatedAt: "2026-05-15T10:00:00.000Z" };
 
   function render(props: Partial<React.ComponentProps<typeof DailySheetForm>>) {
-    return ReactDOMServer.renderToStaticMarkup(
+    return renderInRouter(
       React.createElement(DailySheetForm, { ...baseProps, ...props })
     );
   }

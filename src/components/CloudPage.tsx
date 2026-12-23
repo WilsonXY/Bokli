@@ -1,7 +1,5 @@
-"use client";
-
-import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useI18n } from "@/lib/i18n";
 import { isValidDateStr, isValidMonthStr } from "@/lib/money";
 import { READ_DEADLINE_MS } from "@/lib/cloud-client";
@@ -25,9 +23,9 @@ function Skeleton() {
   );
 }
 
-function Loader<P>({ param, load, render, skeleton = <Skeleton /> }: CloudPageProps<P>) {
+export function CloudPage<P>({ param, load, render, skeleton = <Skeleton /> }: CloudPageProps<P>) {
   const { t } = useI18n();
-  const value = useSearchParams().get(param);
+  const value = useSearchParams()[0].get(param);
   const query = value ? `?${param}=${encodeURIComponent(value)}` : "";
   const [state, setState] = useState<{ query: string; props?: P; stale?: boolean } | null>(null);
   const latest = useRef(0);
@@ -216,12 +214,4 @@ function Loader<P>({ param, load, render, skeleton = <Skeleton /> }: CloudPagePr
   if (!state.props) return error;
   // A failed refresh keeps the screen (and drafts) but says it may be out of date.
   return <>{state.stale && error}{render(state.props, reload)}</>;
-}
-
-export function CloudPage<P>(props: CloudPageProps<P>) {
-  return (
-    <Suspense fallback={props.skeleton ?? <Skeleton />}>
-      <Loader {...props} />
-    </Suspense>
-  );
 }

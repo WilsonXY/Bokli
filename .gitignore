@@ -1,11 +1,9 @@
 node_modules/
-.next/
 data/
 data-dev/
 *.db
 *.db-wal
 *.db-shm
-next-env.d.ts
 *.tsbuildinfo
 
 # Environment secrets

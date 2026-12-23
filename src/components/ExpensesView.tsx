@@ -1,12 +1,10 @@
-"use client";
-
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput } from "@/lib/money";
 import { checkUnconfirmed, save } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
-import { useUnsavedGuard } from "@/lib/unsaved-guard";
+import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import type { OperatingExpenseType } from "@/lib/vocab";
@@ -156,7 +154,7 @@ export function ExpensesView({
   initialNewType = "rental",
   initialNoteInput = "",
 }: ExpensesViewProps) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const refresh = onRefresh;
   const { t } = useI18n();
   const [, startTransition] = useTransition();
@@ -296,58 +294,39 @@ export function ExpensesView({
   const addExpenseBtnRef = useRef<HTMLButtonElement>(null);
   const expenseFormRef = useRef<HTMLFormElement>(null);
   const [pendingNavigation, setPendingNavigation] = useState<{
-    href: string;
-    historyDelta?: number;
     returnFocusTo: HTMLElement | null;
-    isMonthSwitch?: boolean;
+    isMonthSwitch: boolean;
   } | null>(null);
   const discardModalRef = useRef<HTMLDivElement | null>(null);
-  const { registerGuard, proceedHistoryNavigation } = useUnsavedGuard();
 
   const isDraftDirty =
     isDraftOpen &&
     !isClosed &&
     (amountInput.trim() !== "" || noteInput.trim() !== "" || newType !== initialNewType);
 
-  const isDraftDirtyRef = useRef(isDraftDirty);
-  const addingRef = useRef(adding);
-  const deletingKeyRef = useRef(deletingKey);
-  const pendingDeleteExpenseRef = useRef(pendingDeleteExpense);
-  useEffect(() => {
-    isDraftDirtyRef.current = isDraftDirty;
-    addingRef.current = adding;
-    deletingKeyRef.current = deletingKey;
-    pendingDeleteExpenseRef.current = pendingDeleteExpense;
-  }, [isDraftDirty, adding, deletingKey, pendingDeleteExpense]);
-
-  useEffect(() => {
-    return registerGuard({
-      isDirty: () =>
-        isDraftDirtyRef.current || addingRef.current || deletingKeyRef.current !== null,
-      onRequestLeave: ({ href, historyDelta, triggerEl }) => {
-        if (addingRef.current || deletingKeyRef.current !== null) {
-          return;
-        }
-        const deleteWasOpen = pendingDeleteExpenseRef.current !== null;
-        if (deleteWasOpen) {
-          setDeleteExpenseError(null);
-          setPendingDeleteExpense(null);
-        }
-        const fallbackFocus =
-          expenseFormRef.current?.querySelector<HTMLElement>("input, button") ??
-          addExpenseBtnRef.current;
-        const resolvedReturnFocus = deleteWasOpen
-          ? deleteExpenseTriggerRef.current
-          : (triggerEl ??
-            (document.activeElement instanceof HTMLElement ? document.activeElement : null));
-        setPendingNavigation({
-          href,
-          historyDelta,
-          returnFocusTo: resolvedReturnFocus ?? fallbackFocus,
-        });
-      },
-    });
-  }, [registerGuard]);
+  const { stay, leave } = useUnsavedGuard({
+    isBusy: () => adding || deletingKey !== null,
+    isDirty: isDraftDirty,
+    onLeaveAttempt: ({ triggerEl, isMonthSwitch }) => {
+      const deleteWasOpen = pendingDeleteExpense !== null;
+      if (deleteWasOpen) {
+        setDeleteExpenseError(null);
+        setPendingDeleteExpense(null);
+      }
+      const fallbackFocus =
+        expenseFormRef.current?.querySelector<HTMLElement>("input, button") ??
+        addExpenseBtnRef.current;
+      const resolvedReturnFocus = deleteWasOpen
+        ? deleteExpenseTriggerRef.current
+        : (triggerEl ??
+          (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+      setPendingNavigation({ returnFocusTo: resolvedReturnFocus ?? fallbackFocus, isMonthSwitch });
+    },
+  });
+  const keepEditing = () => {
+    setPendingNavigation(null);
+    stay();
+  };
 
   useEffect(() => {
     if (!isDraftDirty) return;
@@ -379,7 +358,7 @@ export function ExpensesView({
   useModalFocusTrap({
     isOpen: pendingNavigation !== null,
     containerRef: discardModalRef,
-    onClose: () => setPendingNavigation(null),
+    onClose: keepEditing,
     returnFocusTo: pendingNavigation?.returnFocusTo ?? null,
     fallbackFocusRef: amountInputRef,
   });
@@ -538,16 +517,9 @@ export function ExpensesView({
             if (month === currentMonth) return;
             if (adding || deletingKey !== null) return;
             const targetHref = `/expenses?month=${month}`;
-            if (isDraftDirty) {
-              setPendingNavigation({
-                href: targetHref,
-                returnFocusTo:
-                  triggerEl ?? amountInputRef.current ?? addExpenseBtnRef.current,
-                isMonthSwitch: true,
-              });
-              return false;
-            }
-            router.push(targetHref);
+            rememberPressed(triggerEl ?? amountInputRef.current ?? addExpenseBtnRef.current, true);
+            navigate(targetHref);
+            return !isDraftDirty;
           }}
         />
       </div>
@@ -1093,7 +1065,7 @@ export function ExpensesView({
           aria-describedby="discard-expense-desc"
           className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setPendingNavigation(null);
+            if (e.target === e.currentTarget) keepEditing();
           }}
         >
           <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
@@ -1112,7 +1084,7 @@ export function ExpensesView({
               <button
                 type="button"
                 autoFocus
-                onClick={() => setPendingNavigation(null)}
+                onClick={keepEditing}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}
@@ -1120,7 +1092,6 @@ export function ExpensesView({
               <button
                 type="button"
                 onClick={() => {
-                  const target = pendingNavigation;
                   setPendingNavigation(null);
                   setIsDraftOpen(false);
                   setNewType(initialNewType);
@@ -1128,11 +1099,7 @@ export function ExpensesView({
                   setNoteInput("");
                   setAmountError(false);
                   setNoteError(false);
-                  if (typeof target.historyDelta === "number") {
-                    proceedHistoryNavigation(target.historyDelta);
-                  } else {
-                    router.push(target.href);
-                  }
+                  leave();
                 }}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >

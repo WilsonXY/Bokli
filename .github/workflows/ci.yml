@@ -235,7 +235,7 @@ jobs:
           [ "$code" = 302 ] || { echo "::error::$URL opens without a login (HTTP $code): turn Cloudflare Access on (docs/runbook-cloud.md)"; exit 1; }
           trap 'rm -f "$RUNNER_TEMP/access-headers"' EXIT
           (umask 077; printf 'CF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' "$CLIENT_ID" "$CLIENT_SECRET" > "$RUNNER_TEMP/access-headers")
-          (cd out && find _next/static -name '*.js' -printf "url = $URL/%p\noutput = /dev/null\n") > "$RUNNER_TEMP/pages"
+          (cd out && find assets -name '*.js' -printf "url = $URL/%p\noutput = /dev/null\n") > "$RUNNER_TEMP/pages"
           good=0
           while [ $SECONDS -lt 300 ]; do
             got=$(curl -sS --max-time 10 -w ' (HTTP %{http_code})' -H @"$RUNNER_TEMP/access-headers" "$URL/api/health") || true

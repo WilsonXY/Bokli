@@ -1,5 +1,3 @@
-"use client";
-
 import React, { useEffect, useRef, useState } from "react";
 import { useI18n, type Language } from "@/lib/i18n";
 import { useTheme, type ThemeMode } from "@/lib/theme";

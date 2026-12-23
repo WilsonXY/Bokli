@@ -1,5 +1,3 @@
-"use client";
-
 import React, { useState, useRef, useEffect } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { MonthStatus } from "@/lib/cloud-contract";
