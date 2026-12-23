@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { renderInRouter } from "./render-in-router";
 
@@ -6,6 +6,7 @@ import {
   MonthCloseView,
   computeReconciliationGating,
   submitMonthClose,
+  type ReconciliationGatingResult,
 } from "./MonthCloseView";
 import { DICTIONARY } from "@/lib/i18n";
 import { tryParseSen } from "@/lib/money";
@@ -80,6 +81,11 @@ describe("variance colours: short of the books in red, over in blue", () => {
 });
 
 describe("MonthCloseView variance-gating", () => {
+  it("a passed check always has both amounts", () => {
+    type Passed = Extract<ReconciliationGatingResult, { validationError: null }>;
+    expectTypeOf<Passed["cashOnHandSen"]>().toEqualTypeOf<bigint>();
+    expectTypeOf<Passed["tngOnHandSen"]>().toEqualTypeOf<bigint>();
+  });
   describe("variance != 0 requires note (blocks submit and requires explanation)", () => {
     it("pure gating: blocks close when variance is non-zero and note is empty", () => {
       const gating = computeReconciliationGating({
