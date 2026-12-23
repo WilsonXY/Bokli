@@ -1,8 +1,5 @@
-"use client";
-
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
 import { useI18n } from "@/lib/i18n";
 import { amountSizeClass } from "@/lib/money";
 import type { MonthStatus } from "@/lib/cloud-contract";
@@ -253,7 +250,7 @@ export function DashboardView({
   split,
   costByCategory,
 }: DashboardViewProps) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { t, lang } = useI18n();
 
   const [pinnedDate, setPinnedDate] = useState<string | null>(null);
@@ -512,11 +509,13 @@ export function DashboardView({
               month: tile.month,
               status: tile.status,
             }))}
-            onSelect={(month) => router.push(`/dashboard?month=${month}`)}
+            onSelect={(month) => {
+              navigate(`/dashboard?month=${month}`);
+            }}
           />
 
           <Link
-            href="/"
+            to="/"
             aria-label={t.recordTodaySheet}
             className="inline-flex items-center gap-1.5 min-h-[48px] h-12 lg:min-h-[44px] lg:h-11 px-3 sm:px-4 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-brand-cta-ink text-sm font-semibold btn-tactile shadow-card whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas focus-visible:ring-brand-broccoli"
           >
@@ -1488,7 +1487,7 @@ export function DashboardView({
                     return (
                       <Link
                         key={row.date}
-                        href={`/?date=${row.date}`}
+                        to={`/?date=${row.date}`}
                         className="group grid grid-cols-2 sm:grid-cols-12 items-center px-5 sm:px-6 py-3.5 hover:bg-surface-subtle/55 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli"
                       >
                         <div className="sm:col-span-4 flex items-center gap-2 min-w-0">

@@ -1,6 +1,3 @@
-"use client";
-
-import React from "react";
 import { useI18n } from "@/lib/i18n";
 
 const bar = "rounded-lg bg-surface-subtle animate-pulse";

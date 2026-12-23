@@ -1,5 +1,3 @@
-"use client";
-
 import { CloudPage } from "@/components/CloudPage";
 import { DailySheetForm } from "@/components/DailySheetForm";
 import { DailySheetSkeleton } from "@/components/Skeletons";

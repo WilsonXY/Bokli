@@ -46,7 +46,7 @@ setsid nohup npm run cloud:local -- --port 3000 --public-origin https://boklidev
 echo $! > "$PGID_FILE"
 for _ in $(seq 1 60); do
   sleep 5
-  CSS=$(curl -sf -m 30 http://127.0.0.1:3000/ | grep -o '/_next/static/css/[^"]*' | head -1)
+  CSS=$(curl -sf -m 30 http://127.0.0.1:3000/ | grep -o '/assets/[^"]*\.css' | head -1)
   if [ -n "$CSS" ] && curl -sf -o /dev/null -m 10 "http://127.0.0.1:3000$CSS"; then
     echo "READY: https://boklidev.ktte.me  (branch $BRANCH, fake data)"
     echo "Note: you cannot log in for the owner; only page+CSS were checked."

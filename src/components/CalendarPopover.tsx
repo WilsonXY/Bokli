@@ -1,5 +1,3 @@
-"use client";
-
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { acquireDocumentScrollLock } from "@/lib/use-modal-focus-trap";

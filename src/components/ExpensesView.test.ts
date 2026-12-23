@@ -1,13 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import React from "react";
-import ReactDOMServer from "react-dom/server";
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-  }),
-}));
+import { renderInRouter } from "./render-in-router";
 
 import {
   ExpensesView,
@@ -88,7 +81,7 @@ describe("ExpensesView frontend review fixes", () => {
         records: [{ id: 101, amountSen: 5000 }, { id: 102, amountSen: 3000 }, { id: 103, amountSen: 2000 }],
       };
 
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -112,7 +105,7 @@ describe("ExpensesView frontend review fixes", () => {
     });
 
     it("renders simplified headers, 本月毛利润, and omits the total count badge from list header", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -146,7 +139,7 @@ describe("ExpensesView frontend review fixes", () => {
     });
 
     it("has no share-of-gross-profit bar, even when expenses exceed Gross Profit (owner removed it)", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -179,7 +172,7 @@ describe("ExpensesView frontend review fixes", () => {
   });
   describe("Invalid amount error inline parity", () => {
     it("renders inline amount error under input without top banner when amountError is true", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -200,7 +193,7 @@ describe("ExpensesView frontend review fixes", () => {
     });
 
     it("renders top banner when inlineError is present (e.g. API error or other errors)", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -217,7 +210,7 @@ describe("ExpensesView frontend review fixes", () => {
     });
 
     it("renders inline note-required error under note input with boxed styling and no top banner when other category has empty note", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -252,7 +245,7 @@ describe("ExpensesView frontend review fixes", () => {
 
   describe("long amount dynamic sizing", () => {
     it("applies dynamic shrink classes on long money amounts > 11 chars", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],
@@ -302,7 +295,7 @@ describe("ExpensesView frontend review fixes", () => {
     });
 
     it("keeps standard base classes on money amounts <= 11 chars", () => {
-      const html = ReactDOMServer.renderToStaticMarkup(
+      const html = renderInRouter(
         React.createElement(ExpensesView, {
           currentMonth: "2026-05",
           monthOptions: [{ month: "2026-05", status: "open" }],

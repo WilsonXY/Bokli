@@ -1,11 +1,8 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useI18n } from "@/lib/i18n";
 import { cloudIdentity } from "@/lib/cloud-client";
-import { useUnsavedGuard } from "@/lib/unsaved-guard";
+import { rememberPressed } from "@/lib/unsaved-guard";
 import { BokliMark } from "@/components/BokliIcons";
 import type { UserRole } from "@/db/schema";
 
@@ -29,10 +26,9 @@ export function skipToMainContent(
 }
 
 export function AppShell({ children, userRole }: AppShellProps) {
-  const pathname = usePathname();
-  const router = useRouter();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { t, lang } = useI18n();
-  const { confirmNavigation } = useUnsavedGuard();
   const lastNonSettingsHrefRef = useRef<string | null>(null);
   const [resolvedRole, setResolvedRole] = useState<UserRole | null>(
     userRole === "Admin" || userRole === "Operator" ? userRole : null,
@@ -64,7 +60,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
         } catch {
         }
       }
-      router.push(returnHref && !returnHref.startsWith("/settings") ? returnHref : "/");
+      navigate(returnHref && !returnHref.startsWith("/settings") ? returnHref : "/");
       return;
     }
     const currentSearch = typeof window !== "undefined" ? window.location.search : "";
@@ -85,9 +81,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
       e.preventDefault();
       return;
     }
-    if (!confirmNavigation(href, e.currentTarget)) {
-      e.preventDefault();
-    }
+    rememberPressed(e.currentTarget);
   };
 
   useEffect(() => {
@@ -177,7 +171,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
       >
         <div className="sticky top-0 h-screen flex flex-col">
         <Link
-          href="/dashboard"
+          to="/dashboard"
           onClick={(e) => handleNavClick(e, "/dashboard")}
           className="px-5 pt-6 pb-5 flex items-center gap-3 select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli"
         >
@@ -207,7 +201,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                to={item.href}
                 onClick={(e) => handleNavClick(e, item.href)}
                 aria-current={active ? "page" : undefined}
                 className={`group relative flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
@@ -227,7 +221,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
 
         <div className="px-3 py-4 border-t border-surface-border">
           <Link
-            href="/settings"
+            to="/settings"
             onClick={handleSettingsToggleClick}
             aria-current={isNavActive("/settings") ? "page" : undefined}
             aria-label={isNavActive("/settings") ? t.closeSettings : t.navSettings}
@@ -257,7 +251,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="lg:hidden sticky top-0 z-30 bg-surface border-b border-surface-border shadow-[0_1px_4px_rgba(22,22,20,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.34)] px-4 h-12 sm:h-14 flex items-center justify-between">
           <Link
-            href="/dashboard"
+            to="/dashboard"
             onClick={(e) => handleNavClick(e, "/dashboard")}
             className="flex items-center gap-2.5 min-h-[44px] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli rounded-lg"
           >
@@ -277,7 +271,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
           </Link>
 
           <Link
-            href="/settings"
+            to="/settings"
             onClick={handleSettingsToggleClick}
             aria-label={isNavActive("/settings") ? t.closeSettings : t.navSettings}
             aria-current={isNavActive("/settings") ? "page" : undefined}
@@ -315,7 +309,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  to={item.href}
                   onClick={(e) => handleNavClick(e, item.href)}
                   aria-current={active ? "page" : undefined}
                   className={`relative flex flex-col items-center justify-center gap-1 min-h-[48px] px-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${

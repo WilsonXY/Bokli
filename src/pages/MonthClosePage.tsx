@@ -1,5 +1,3 @@
-"use client";
-
 import { CloudPage } from "@/components/CloudPage";
 import { MonthCloseSkeleton } from "@/components/Skeletons";
 import { MonthCloseView } from "@/components/MonthCloseView";

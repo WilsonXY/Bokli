@@ -26,7 +26,7 @@ Used primarily on mobile devices inside bright, fast-paced food stall environmen
 - **Month Close**: Formal review and locking of monthly financial snapshots, with reconciliation warning check between physical funds and Net Profit.
 - **Bilingual Interface**: Chinese primary terms paired with English secondary subtitles for family collaboration.
 - **Currency Standard**: All monetary values represented and computed in integer sen (MYR) with no floating-point rounding errors.
-- **Tech Stack**: Next.js App Router (static export), Tailwind CSS, Cloudflare Worker with D1 (Drizzle ORM), Cloudflare Access email login.
+- **Tech Stack**: React with React Router, built by Vite into static pages, Tailwind CSS, Cloudflare Worker with D1 (Drizzle ORM), Cloudflare Access email login.
 
 ## Brand Commitments
 - **Name**: Bokli (簿里 — literally "inside the ledger").
@@ -35,7 +35,7 @@ Used primarily on mobile devices inside bright, fast-paced food stall environmen
 - **Semantic Financial Colors**: Cash Emerald (#059669), TnG Royal Blue (#2563eb), Cost Amber (#d97706), Profit Forest Green (#16a34a), and Loss Crimson (#dc2626).
 
 ## Evidence on Hand
-Fully functional codebase with 22 test suites and 293 passing unit/integration tests. Working UI components in `src/components/` (`DailySheetForm`, `DashboardView`, `ExpensesView`, `MonthCloseView`, `AppShell`, `CalendarPopover`, `MonthSelectorDropdown`) and routes in `app/`.
+Fully functional codebase with unit, Worker and browser tests. Working UI components in `src/components/` (`DailySheetForm`, `DashboardView`, `ExpensesView`, `MonthCloseView`, `AppShell`, `CalendarPopover`, `MonthSelectorDropdown`), one page per screen in `src/pages/`, and the list of addresses in `src/routes.tsx`.
 
 ## Product Principles
 1. **Kitchen Ergonomics Over Decorative SaaS**: 48px+ touch floors, clear button boundaries, and zero micro-taps.

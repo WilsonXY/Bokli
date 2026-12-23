@@ -13,7 +13,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # Major version updates (Next, vitest, better-sqlite3, ...) are planned
+    # Major version updates (Vite, vitest, better-sqlite3, ...) are planned
     # tasks, not weekly PRs; this also keeps @types/node on prod's Node major
     # (22). Security updates are not affected by this rule.
     ignore:

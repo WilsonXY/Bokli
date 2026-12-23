@@ -1,8 +1,7 @@
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { FlatCompat } from "@eslint/eslintrc";
-
-const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
+import jsxA11y from "eslint-plugin-jsx-a11y";
+import react from "eslint-plugin-react";
+import reactHooks from "eslint-plugin-react-hooks";
+import tseslint from "typescript-eslint";
 
 const noComments = {
   meta: { type: "suggestion", messages: { comment: "No comments: rename, extract or test it; put decisions in docs/adr/." } },
@@ -26,9 +25,25 @@ const noComments = {
 
 const eslintConfig = [
   {
-    ignores: ["node_modules/**", ".next/**", ".next-prod/**", "next-env.d.ts", "drizzle/**", ".scratch/**", ".agents/**", "out/**"],
+    ignores: ["node_modules/**", "drizzle/**", ".scratch/**", ".agents/**", "out/**"],
   },
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...tseslint.configs.recommended,
+  react.configs.flat.recommended,
+  react.configs.flat["jsx-runtime"],
+  reactHooks.configs["recommended-latest"],
+  {
+    plugins: { "jsx-a11y": jsxA11y },
+    settings: { react: { version: "detect" } },
+    rules: {
+      "react/prop-types": "off",
+      "jsx-a11y/alt-text": "error",
+      "jsx-a11y/aria-props": "error",
+      "jsx-a11y/aria-proptypes": "error",
+      "jsx-a11y/aria-unsupported-elements": "error",
+      "jsx-a11y/role-has-required-aria-props": "error",
+      "jsx-a11y/role-supports-aria-props": "error",
+    },
+  },
   {
     plugins: { local: { rules: { "no-comments": noComments } } },
     rules: { "local/no-comments": "error" },

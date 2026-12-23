@@ -1,15 +1,5 @@
 {
-  "app/close/page.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "eslint.config.mjs": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
-  "next.config.ts": {
     "local/no-comments": {
       "count": 1
     }
@@ -119,11 +109,6 @@
       "count": 4
     }
   },
-  "src/lib/unsaved-guard.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/lib/use-modal-focus-trap.ts": {
     "local/no-comments": {
       "count": 9
@@ -132,6 +117,11 @@
   "src/lib/vocab.test.ts": {
     "local/no-comments": {
       "count": 1
+    }
+  },
+  "src/pages/MonthClosePage.tsx": {
+    "local/no-comments": {
+      "count": 2
     }
   },
   "workers/api-tests/auth.test.ts": {

@@ -79,7 +79,7 @@ function contrastRatio(a: [number, number, number], b: [number, number, number])
 }
 
 describe("semantic color token separation", () => {
-  const css = fs.readFileSync(path.resolve(process.cwd(), "app/globals.css"), "utf8");
+  const css = fs.readFileSync(path.resolve(process.cwd(), "src/globals.css"), "utf8");
   const financeTokens = [
     "--channel-cash",
     "--channel-tng",
