@@ -24,5 +24,8 @@ updates:
       # behaviour, so it gets its own PR instead of riding with safe patches.
       drizzle:
         patterns: ["drizzle-orm", "drizzle-kit"]
+      # npx wrangler migrates and deploys production, so a new version is its own decision.
+      wrangler:
+        patterns: ["wrangler"]
       npm-minor-patch:
         update-types: ["minor", "patch"]

@@ -1,4 +1,5 @@
-import { env, fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../index";
 import { jwks } from "./jwt-fixtures";

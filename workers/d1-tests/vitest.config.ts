@@ -1,14 +1,11 @@
-import { defineWorkersConfig, readD1Migrations } from "@cloudflare/vitest-pool-workers/config";
+import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
 import { assertLocalD1TestConfig } from "./safety";
-import { stabilizeTestLoopback } from "../test-loopback";
-stabilizeTestLoopback();
 
-export default defineWorkersConfig(async () => {
+export default defineConfig(async () => {
+  const { cloudflareTest, readD1Migrations } = await import("@cloudflare/vitest-pool-workers");
   // No Wrangler config/account. The pool owns ephemeral, per-test storage.
   const workers = {
-    singleWorker: true,
-    isolatedStorage: true,
     remoteBindings: false,
     miniflare: {
       compatibilityDate: "2026-03-10",
@@ -18,9 +15,10 @@ export default defineWorkersConfig(async () => {
   };
   assertLocalD1TestConfig(workers);
   return {
+    plugins: [cloudflareTest(workers)],
     test: {
       include: ["workers/d1-tests/**/*.test.ts"],
-      poolOptions: { workers },
+      setupFiles: ["workers/d1-tests/reset-storage.ts"],
     },
   };
 });

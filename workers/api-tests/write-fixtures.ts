@@ -1,4 +1,5 @@
-import { applyD1Migrations, env, fetchMock } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import worker from "../index";
 import { runOperation, type Operation } from "../writes";
 import { signingKey, token, jwks, seedIdentity, momActor, adminActor } from "./jwt-fixtures";

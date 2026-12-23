@@ -1,4 +1,5 @@
-import { env, fetchMock, createScheduledController, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { env, createScheduledController, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import worker from "../index";
 

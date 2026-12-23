@@ -1,4 +1,5 @@
-import { applyD1Migrations, env, fetchMock } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import worker from "../index";
 import type { WorkerEnv } from "../auth";

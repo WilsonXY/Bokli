@@ -1,4 +1,5 @@
-import { env,fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { beforeEach,afterEach,expect,it } from "vitest";
 import type { D1Database,D1PreparedStatement } from "@cloudflare/workers-types";
 import { writeFixture,daily,expense,shown } from "./write-fixtures";
