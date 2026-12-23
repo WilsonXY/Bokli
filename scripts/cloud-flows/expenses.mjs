@@ -19,27 +19,26 @@ async function messageLeavesFormAlone(page, category) {
     const misplaced = () => {
       const { left, top, right, bottom } = box.getBoundingClientRect();
       if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) return "is partly off screen";
-      if (topBarShows && top <= topBar.getBoundingClientRect().bottom) return "touches the top bar";
+      if (topBarShows && [topBar, ...topBar.querySelectorAll("a")].some((el) => top <= el.getBoundingClientRect().bottom)) return "touches the top bar";
       if ([box, ...box.querySelectorAll("span")].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline")) return "is cut off";
       const insideCorner = parseFloat(getComputedStyle(box).borderTopLeftRadius) * 0.3 + 1;
       for (let x = left + insideCorner; x < right - insideCorner; x += 4) {
         for (let y = top + insideCorner; y < bottom - insideCorner; y += 4) {
-          if (!box.contains(document.elementFromPoint(x, y))) return "lets a tap through to the page";
-          const under = document.elementsFromPoint(x, y).find((el) => !box.contains(el))?.closest("button, a, input");
-          if (!topBarShows && under) return `covers ${under.getAttribute("aria-label") ?? under.textContent}`;
+          const stack = document.elementsFromPoint(x, y);
+          if (!box.contains(stack[0])) return "lets a tap through to the page";
+          const under = !topBarShows && stack.find((el) => !box.contains(el))?.closest("button, a, input");
+          if (under) return `covers ${under.getAttribute("aria-label") ?? under.textContent}`;
         }
       }
     };
     const start = scrollY;
     try {
       let found = misplaced();
-      if (found) return found;
-      if (topBarShows) {
-        for (const y of [0, document.body.scrollHeight]) {
-          scrollTo(0, y);
-          found = misplaced();
-          if (found) return `${found} when scrolled to ${scrollY}`;
-        }
+      if (found || !topBarShows) return found;
+      for (const y of [0, document.body.scrollHeight]) {
+        scrollTo(0, y);
+        found = misplaced();
+        if (found) return `${found} when scrolled to ${scrollY}`;
       }
       document.documentElement.style.fontSize = "32px";
       found = misplaced();
