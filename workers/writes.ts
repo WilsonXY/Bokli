@@ -151,8 +151,7 @@ export async function mutate(request: Request, env: WorkerEnv, identity: CloudId
     if (!bodylessDelete || [...url.searchParams.keys()].some(k=>!["date","id","updatedAt"].includes(k)) || [...url.searchParams.keys()].some(k=>url.searchParams.getAll(k).length!==1)) invalid("Invalid Daily Sheet delete query");
     input = {date:url.searchParams.get("date"),id:url.searchParams.get("id"),updatedAt:url.searchParams.get("updatedAt")};
   } else if (url.search) invalid("Unexpected query parameters");
-  const key = operation === "expense.add" && !request.headers.has("Idempotency-Key") ? crypto.randomUUID() : request.headers.get("Idempotency-Key");
-  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string}, operation, key, input);
+  return runOperation(env.BOKLI_DB, {identity, email: emailClaim as string}, operation, request.headers.get("Idempotency-Key"), input);
 }
 
 export interface Actor { identity: CloudIdentity; email: string }
