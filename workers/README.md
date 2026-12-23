@@ -91,7 +91,7 @@ Import/ownership approval is a later prerequisite.
 
 A Daily Sheet save replaces the whole sheet, and only the version its screen showed;
 the ID is kept and `updatedAt` always moves forward. Cost Lines are capped at 30 before/after grouping;
-its `cashSen` is the whole Cash Revenue, so it is refused (`invalidAmount`) when below the Cost Lines marked `paidFromCash`
+its `cashSen` is the whole Cash Revenue, so a save with Cost Lines marked `paidFromCash` is refused (`invalidAmount`) when it is below them or left out, even if the stored amount would cover them
 ([ADR-0017](../docs/adr/0017-cash-revenue-is-stored-whole.md));
 bulk expense deletion at 50 IDs. Close compares exact component totals and sheet
 count in the commit and makes at most three stale-snapshot attempts, then 409.
