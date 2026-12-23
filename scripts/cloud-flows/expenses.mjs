@@ -8,7 +8,32 @@ const stored = (page) => page.evaluate(async (m) => {
 async function added(page) {
   const banner = page.getByText("Expense added successfully").filter({ visible: true }).first();
   await banner.waitFor();
-  await banner.waitFor({ state: "detached" });
+}
+async function messageLeavesFormAlone(page, category) {
+  const message = page.locator("[data-save-message]");
+  await message.waitFor();
+  await page.waitForLoadState("networkidle");
+  const problem = await message.evaluate(async (box) => {
+    await Promise.all(box.getAnimations().map((animation) => animation.finished));
+    const { left, top, right, bottom } = box.getBoundingClientRect();
+    if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) return "is partly off screen";
+    if ([box, ...box.querySelectorAll("span")].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline")) return "is cut off";
+    for (let x = left + 1; x < right; x += 4) {
+      for (let y = top + 1; y < bottom; y += 4) {
+        const under = document.elementsFromPoint(x, y).find((el) => !box.contains(el))?.closest("button, a, input");
+        if (under && under.getAttribute("href") !== "/dashboard") return `covers ${under.getAttribute("aria-label") ?? under.textContent}`;
+      }
+    }
+  });
+  if (problem) throw new Error(`the message ${problem}`);
+  await page.locator("section button").last().click();
+  const field = page.locator("form").getByRole("button", { name: category });
+  await field.waitFor();
+  const top = () => field.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const before = await top();
+  if (!(await message.isVisible())) throw new Error("the message left before the form was measured");
+  await message.waitFor({ state: "detached" });
+  if (Math.abs((await top()) - before) > 0.5) throw new Error(`the form moved from ${before} to ${await top()} when the message left`);
 }
 async function draft(page, category, amount) {
   await page.getByRole("button", { name: "Add Operating Expense" }).click();
@@ -35,6 +60,8 @@ export default async function flow({ page, shot, openAs }) {
   await added(page);
   await expectStored(page, "other:700:tape");
   await shot("other-needs-note");
+  await messageLeavesFormAlone(page, "Utilities");
+  await page.locator("form").getByRole("button", { name: "Cancel" }).click();
 
   await (await draft(page, "Utilities", "12.34")).dblclick();
   await added(page);
@@ -102,4 +129,14 @@ export default async function flow({ page, shot, openAs }) {
   await warning.getByRole("button", { name: "Discard & Switch" }).click();
   await page.waitForURL((url) => url.searchParams.get("month") < month);
   await expectStored(page, "other:700:tape");
+
+  await setLanguage(page, "zh");
+  await page.goto(`/expenses?month=${month}`);
+  await page.getByRole("button", { name: "添加支出" }).click();
+  await page.locator("form").getByPlaceholder("0.00").fill("3");
+  await page.locator("form").getByRole("button", { name: "添加支出" }).click();
+  await page.locator("[data-save-message]").getByText("固定支出记录添加成功").waitFor();
+  await expectStored(page, "other:700:tape,rental:300:");
+  await shot("message-in-chinese");
+  await messageLeavesFormAlone(page, "水电杂费");
 };

@@ -121,6 +121,40 @@ function ExpenseCategoryIcon({ type }: { type: OperatingExpenseType }) {
   );
 }
 
+function SuccessBanner({
+  text,
+  onClose,
+  closeLabel,
+  className,
+}: {
+  text: string;
+  onClose: () => void;
+  closeLabel: string;
+  className: string;
+}) {
+  return (
+    <div
+      data-save-message
+      className={`rounded-xl bg-brand-broccoli-light border border-brand-broccoli/30 text-sm text-brand-broccoli font-semibold flex items-center justify-between gap-2 shadow-card animate-slide-down ${className}`}
+    >
+      <div className="flex items-start gap-2 min-w-0">
+        <svg className="w-4 h-4 mt-0.5 shrink-0 text-brand-broccoli" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span className="min-w-0 break-words whitespace-normal">{text}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+        aria-label={closeLabel}
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
 interface ExpensesViewProps {
   /** Re-fetches the page data (the page is static, so router.refresh() would not). */
   onRefresh: () => void;
@@ -202,7 +236,7 @@ export function ExpensesView({
   }
 
   const [inlineError, setInlineError] = useState<string | null>(initialInlineError);
-  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<{ text: string; autoHides: boolean } | null>(null);
   // Add and delete share one banner, so both share one timer: every show/dismiss
   // cancels the pending expiry first, otherwise the timeout armed by an earlier
   // action wipes the banner raised by a later one within SUCCESS_BANNER_MS.
@@ -222,7 +256,7 @@ export function ExpensesView({
 
   function showSuccessBanner(message: string) {
     clearSuccessTimer();
-    setSuccessBanner(message);
+    setSuccessBanner({ text: message, autoHides: true });
     successTimerRef.current = setTimeout(() => {
       successTimerRef.current = null;
       setSuccessBanner(null);
@@ -268,9 +302,8 @@ export function ExpensesView({
       if (cancelled || addAttemptedRef.current) return;
       shown();
       if (saved.length > 0) {
-        // No auto-hide: this answers "did my last Save count?".
         clearSuccessTimer();
-        setSuccessBanner(`${t.lastAddSaved} · ${saved.map(describe).join(", ")}`);
+        setSuccessBanner({ text: `${t.lastAddSaved} · ${saved.map(describe).join(", ")}`, autoHides: false });
         // The Save may have landed after this page's list was read.
         startTransition(() => {
           refresh();
@@ -499,7 +532,7 @@ export function ExpensesView({
         aria-live="polite"
         aria-atomic="true"
       >
-        {adding ? t.saving : successBanner ?? ""}
+        {adding ? t.saving : successBanner?.text ?? ""}
       </span>
 
       <div className="space-y-6">
@@ -508,6 +541,17 @@ export function ExpensesView({
         <h1 className="text-2xl font-bold text-ink-primary tracking-tight">
           {t.expensesTitle}
         </h1>
+
+        <div className="pointer-events-none fixed left-4 right-[4.25rem] top-0 z-[35] flex h-12 items-center sm:left-6 sm:h-14 lg:relative lg:inset-auto lg:z-auto lg:h-auto lg:flex-1 lg:self-stretch">
+          {successBanner?.autoHides && (
+            <SuccessBanner
+              text={successBanner.text}
+              onClose={dismissSuccessBanner}
+              closeLabel={t.closeLabel}
+              className="pointer-events-auto min-h-10 w-full max-w-md px-3 py-0.5 leading-tight lg:absolute lg:inset-0 lg:m-auto lg:h-fit lg:w-fit"
+            />
+          )}
+        </div>
 
         <MonthSelectorDropdown
           currentMonth={currentMonth}
@@ -552,23 +596,13 @@ export function ExpensesView({
         </div>
       )}
 
-      {successBanner && (
-        <div className="py-2.5 px-4 rounded-xl bg-brand-broccoli-light border border-brand-broccoli/30 text-sm text-brand-broccoli font-semibold flex items-center justify-between gap-2 shadow-card animate-slide-down">
-          <div className="flex items-start gap-2 min-w-0">
-            <svg className="w-4 h-4 mt-0.5 shrink-0 text-brand-broccoli" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-            <span className="break-words whitespace-normal">{successBanner}</span>
-          </div>
-          <button
-            type="button"
-            onClick={dismissSuccessBanner}
-            className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
-            aria-label={t.closeLabel}
-          >
-            ✕
-          </button>
-        </div>
+      {successBanner && !successBanner.autoHides && (
+        <SuccessBanner
+          text={successBanner.text}
+          onClose={dismissSuccessBanner}
+          closeLabel={t.closeLabel}
+          className="py-2.5 px-4"
+        />
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
