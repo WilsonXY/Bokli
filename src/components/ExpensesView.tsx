@@ -461,7 +461,7 @@ export function ExpensesView({
         setInlineError(translateApiError(reply.error, t));
         return;
       }
-      const saved = reply.result.expense as OperatingExpenseItem;
+      const saved = reply.result.expense;
       setExpenses((prev) => {
         const exists = prev.some((item) => item.id === saved.id);
         return exists
