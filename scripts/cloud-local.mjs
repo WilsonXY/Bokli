@@ -12,6 +12,7 @@ const wrangler = path.join(root, "node_modules/.bin/wrangler");
 export const TEST_EMAILS = { mom: "mom@example.invalid", katte: "admin@example.invalid" };
 const TEST_ISSUER = "https://bokli-local-test.cloudflareaccess.com";
 const TEST_AUD = "bokli-local-test";
+const MAX_STARTS = 4;
 
 function parseDevVars(file) {
   return Object.fromEntries(fs.readFileSync(file, "utf8").split("\n")
@@ -37,7 +38,7 @@ INSERT INTO operating_expenses(month,type,amount_sen,note) VALUES
 `;
 }
 
-export const freePort = () => new Promise((resolve) => {
+const freePort = () => new Promise((resolve) => {
   const probe = net.createServer().listen(0, "127.0.0.1", () => {
     const { port } = probe.address();
     probe.close(() => resolve(port));
@@ -57,10 +58,31 @@ function run(args, env) {
   execFileSync(wrangler, args, { cwd: root, stdio: ["ignore", "ignore", "inherit"], env });
 }
 
-export async function startCloudLocal({ port = 8787, testIdentity = false, build = true, publicOrigin } = {}) {
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Bad --port: ${port}`);
+async function waitUntilReady(child, baseURL) {
+  let output = "";
+  let closed = false;
+  let ready = false;
+  for (const name of ["stdout", "stderr"]) {
+    child[name].setEncoding("utf8").on("data", (text) => { if (!ready) output += text; process[name].write(text); });
+  }
+  child.once("close", () => { closed = true; });
+  for (let i = 0; ; i++) {
+    if (closed) {
+      const takenPort = Number(output.match(/Address already in use\D*127\.0\.0\.1:(\d+)/)?.[1]);
+      const reason = takenPort ? `: port ${takenPort} is already in use` : "";
+      throw Object.assign(new Error(`wrangler dev exited (${child.exitCode})${reason}`), { takenPort });
+    }
+    ready = output.includes("Ready on") && await fetch(baseURL).then((r) => r.ok, () => false);
+    if (ready) return;
+    if (i > 120) throw new Error("wrangler dev did not start within 60 s");
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}
+
+export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin } = {}) {
+  if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error(`Bad --port: ${port}`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-cloud-"));
-  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
+  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_LOG: "log", CI: "1" };
   let vars, main, emails, privateKey, kid;
   if (testIdentity) {
     ({ privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }));
@@ -102,25 +124,32 @@ export async function startCloudLocal({ port = 8787, testIdentity = false, build
   run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
   run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
 
-  let inspectorPort;
-  do inspectorPort = await freePort(); while (inspectorPort === port);
-  const child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(port),
-    // Its own debugger port, so several local servers can run at once.
-    "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "inherit", "inherit"], detached: true });
-  const baseURL = `http://127.0.0.1:${port}`;
+  let child;
   const stop = () => {
-    try { process.kill(-child.pid, "SIGTERM"); } catch {}
-    fs.rmSync(dir, { recursive: true, force: true });
+    try {
+      if (child) process.kill(-child.pid, "SIGTERM");
+    } catch (err) {
+      if (err.code !== "ESRCH") throw err;
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   };
-  // wrangler runs in its own process group: stop it on a signal, also during startup.
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => { stop(); process.exit(signal === "SIGINT" ? 130 : 143); });
-  for (let i = 0; ; i++) {
-    if (child.exitCode !== null) { stop(); throw new Error(`wrangler dev exited (${child.exitCode})`); }
-    if (await fetch(baseURL).then((r) => r.ok, () => false)) break;
-    if (i > 120) { stop(); throw new Error("wrangler dev did not start within 60 s"); }
-    await new Promise((r) => setTimeout(r, 500));
+  for (let starts = 1; ; starts++) {
+    const serverPort = port ?? await freePort();
+    let inspectorPort;
+    do inspectorPort = await freePort(); while (inspectorPort === serverPort);
+    child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(serverPort),
+      "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const baseURL = `http://127.0.0.1:${serverPort}`;
+    try {
+      await waitUntilReady(child, baseURL);
+      return { baseURL, stop, child, privateKey, kid };
+    } catch (err) {
+      if (!err.takenPort || err.takenPort === port || starts === MAX_STARTS) { stop(); throw err; }
+      console.error(`==> ${err.message}; trying again with a new automatic port`);
+    }
   }
-  return { baseURL, stop, child, privateKey, kid };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -136,5 +165,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (server.privateKey) {
     console.log(`    Test header for mom: Cf-Access-Jwt-Assertion: ${signTestJwt(server, TEST_EMAILS.mom)}`);
   }
-  server.child.on("exit", (code) => { server.stop(); process.exit(code ?? 1); });
+  server.child.on("close", (code) => { server.stop(); process.exit(code ?? 1); });
 }
