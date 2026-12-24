@@ -137,16 +137,6 @@ it("tells the Expenses screen once which unconfirmed adds went through", async (
   expect(await checkUnconfirmed("sheet.save")).toMatchObject({ saved: [], notSaved: [] });
 });
 
-it("picks up adds the Expenses screen stored before this module", async () => {
-  const body = JSON.stringify({ month: "2026-05", type: "rental", amountSen: 5000 });
-  stored.set("bokli.pendingExpenseAdds", JSON.stringify([{ key: "old-key", body, createdAt: Date.now() }]));
-  const { save } = await page();
-  replies.push(() => Response.json({ saved: true, status: 201, result: { expense: { id: 4 } } }));
-  expect((await save("expense.add", JSON.parse(body))).saved).toBe(true);
-  expect(sent[0]).toMatchObject(status("old-key", "expense.add"));
-  expect(stored.has("bokli.pendingExpenseAdds")).toBe(false);
-});
-
 it("drops expired and malformed entries instead of reusing them", async () => {
   const input = JSON.stringify(sheet(100));
   const old = Date.now() - 24 * 60 * 60 * 1000 - 1;

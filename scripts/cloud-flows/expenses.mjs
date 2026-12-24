@@ -8,7 +8,55 @@ const stored = (page) => page.evaluate(async (m) => {
 async function added(page) {
   const banner = page.getByText("Expense added successfully").filter({ visible: true }).first();
   await banner.waitFor();
-  await banner.waitFor({ state: "detached" });
+}
+async function messageLeavesFormAlone(page, category) {
+  const message = page.locator("[data-save-message]");
+  await message.waitFor();
+  const problem = await message.evaluate(async (box) => {
+    await Promise.all(box.getAnimations().map((animation) => animation.finished));
+    const topBar = document.querySelector("header");
+    const topBarShows = topBar.offsetHeight > 0;
+    const misplaced = () => {
+      const { left, top, right, bottom } = box.getBoundingClientRect();
+      if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) return "is partly off screen";
+      if (topBarShows && [topBar, ...topBar.querySelectorAll("a")].some((el) => top <= el.getBoundingClientRect().bottom)) return "touches the top bar";
+      if ([box, ...box.querySelectorAll("span")].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== "inline")) return "is cut off";
+      const insideCorner = parseFloat(getComputedStyle(box).borderTopLeftRadius) * 0.3 + 1;
+      for (let x = left + insideCorner; x < right - insideCorner; x += 4) {
+        for (let y = top + insideCorner; y < bottom - insideCorner; y += 4) {
+          const stack = document.elementsFromPoint(x, y);
+          if (!box.contains(stack[0])) return "lets a tap through to the page";
+          const under = !topBarShows && stack.find((el) => !box.contains(el))?.closest("button, a, input");
+          if (under) return `covers ${under.getAttribute("aria-label") ?? under.textContent}`;
+        }
+      }
+    };
+    const start = scrollY;
+    try {
+      let found = misplaced();
+      if (found || !topBarShows) return found;
+      for (const y of [0, document.body.scrollHeight]) {
+        scrollTo(0, y);
+        found = misplaced();
+        if (found) return `${found} when scrolled to ${scrollY}`;
+      }
+      document.documentElement.style.fontSize = "32px";
+      found = misplaced();
+      if (found) return `${found} with large text`;
+    } finally {
+      document.documentElement.style.fontSize = "";
+      scrollTo(0, start);
+    }
+  });
+  if (problem) throw new Error(`the message ${problem}`);
+  await page.locator("section button").last().click();
+  const field = page.locator("form").getByRole("button", { name: category });
+  await field.waitFor();
+  const top = () => field.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  const before = await top();
+  if (!(await message.isVisible())) throw new Error("the message left before the form was measured");
+  await message.waitFor({ state: "detached" });
+  if (Math.abs((await top()) - before) > 0.5) throw new Error(`the form moved from ${before} to ${await top()} when the message left`);
 }
 async function draft(page, category, amount) {
   await page.getByRole("button", { name: "Add Operating Expense" }).click();
@@ -16,6 +64,53 @@ async function draft(page, category, amount) {
   await form.getByRole("button", { name: category }).click();
   await form.getByPlaceholder("0.00").fill(amount);
   return form.getByRole("button", { name: "Add Operating Expense" });
+}
+async function addWithLostReply(page, category, amount, whileUnsure = () => {}) {
+  let lost = 0;
+  await page.route("**/api/cloud-v1/{expenses,operations/status}*", async (route) => {
+    if (route.request().method() === "GET" && !route.request().url().includes("operations/status")) return route.continue();
+    lost++;
+    if (route.request().method() === "POST") await route.fetch();
+    await route.abort("failed");
+  });
+  await (await draft(page, category, amount)).click();
+  await page.getByText("Not sure it saved").filter({ visible: true }).first().waitFor();
+  await whileUnsure();
+  await page.unrouteAll({ behavior: "wait" });
+  if (lost < 2) throw new Error(`only ${lost} requests were dropped`);
+}
+async function unconfirmedAddsAreCheckedOncePerLoad(page, shot) {
+  const lastAdd = page.locator("[data-save-message]").getByText("Last add was saved");
+  const cancel = () => page.locator("form").getByRole("button", { name: "Cancel" }).click();
+  let checks = 0;
+  const countChecks = (request) => { if (request.url().includes("operations/status")) checks++; };
+
+  await addWithLostReply(page, "Utilities", "8");
+  await cancel();
+  page.on("request", countChecks);
+  await page.reload();
+  await lastAdd.getByText(/Utilities RM\s?8\.00/).waitFor();
+  await new Promise((r) => setTimeout(r, 3500));
+  if (!(await lastAdd.isVisible())) throw new Error("the last add message hid itself");
+  if (checks !== 1) throw new Error(`the unconfirmed add was checked ${checks} times in one page load`);
+  await shot("last-add-was-saved");
+  page.off("request", countChecks);
+
+  await addWithLostReply(page, "Utilities", "4");
+  await cancel();
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route("**/api/cloud-v1/operations/status*", async (route) => { await held; await route.continue(); });
+  await page.reload();
+  await (await draft(page, "Monthly Wages", "6")).click();
+  await added(page);
+  const answered = page.waitForResponse((r) => r.url().includes("operations/status"));
+  release();
+  await answered;
+  await page.locator("[data-save-message]").waitFor({ state: "detached" });
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await lastAdd.getByText(/Utilities RM\s?4\.00/).waitFor();
 }
 const expectStored = async (page, want) => {
   let got;
@@ -33,26 +128,22 @@ export default async function flow({ page, shot, openAs }) {
   await page.locator("form").getByPlaceholder("Describe this cost (required)").fill("tape");
   await page.locator("form").getByRole("button", { name: "Add Operating Expense" }).click();
   await added(page);
-  await expectStored(page, "other:700:tape");
   await shot("other-needs-note");
+  await messageLeavesFormAlone(page, "Utilities");
+  await page.locator("form").getByRole("button", { name: "Cancel" }).click();
+  await expectStored(page, "other:700:tape");
 
   await (await draft(page, "Utilities", "12.34")).dblclick();
   await added(page);
-  await expectStored(page, "other:700:tape,utilities:1234:");
   await shot("double-click-one-row");
+  const message = page.locator("[data-save-message]");
+  await message.getByText("Expense added successfully").click();
+  if (!(await message.isVisible())) throw new Error("a tap on the message text closed it");
+  await message.getByRole("button", { name: "Close" }).click();
+  await message.waitFor({ state: "detached", timeout: 1000 });
+  await expectStored(page, "other:700:tape,utilities:1234:");
 
-  let lost = 0;
-  await page.route("**/api/cloud-v1/{expenses,operations/status}*", async (route) => {
-    if (route.request().method() === "GET" && !route.request().url().includes("operations/status")) return route.continue();
-    lost++;
-    if (route.request().method() === "POST") await route.fetch();
-    await route.abort("failed");
-  });
-  await (await draft(page, "Stall Rent", "50")).click();
-  await page.getByText("Not sure it saved").filter({ visible: true }).first().waitFor();
-  await shot("lost-reply");
-  await page.unrouteAll({ behavior: "wait" });
-  if (lost < 2) throw new Error(`only ${lost} requests were dropped`);
+  await addWithLostReply(page, "Stall Rent", "50", () => shot("lost-reply"));
   await expectStored(page, "other:700:tape,rental:5000:,utilities:1234:");
 
   await page.locator("form").getByRole("button", { name: "Add Operating Expense" }).click();
@@ -102,4 +193,18 @@ export default async function flow({ page, shot, openAs }) {
   await warning.getByRole("button", { name: "Discard & Switch" }).click();
   await page.waitForURL((url) => url.searchParams.get("month") < month);
   await expectStored(page, "other:700:tape");
+
+  await page.goto(`/expenses?month=${month}`);
+  await unconfirmedAddsAreCheckedOncePerLoad(page, shot);
+  await expectStored(page, "other:700:tape,utilities:1200:,wages:600:");
+
+  await setLanguage(page, "zh");
+  await page.goto(`/expenses?month=${month}`);
+  await page.getByRole("button", { name: "添加支出" }).click();
+  await page.locator("form").getByPlaceholder("0.00").fill("3");
+  await page.locator("form").getByRole("button", { name: "添加支出" }).click();
+  await page.locator("[data-save-message]").getByText("固定支出记录添加成功").waitFor();
+  await shot("message-in-chinese");
+  await messageLeavesFormAlone(page, "水电杂费");
+  await expectStored(page, "other:700:tape,rental:300:,utilities:1200:,wages:600:");
 };

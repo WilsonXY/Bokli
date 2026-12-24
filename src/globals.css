@@ -20,6 +20,7 @@
     color-scheme: light;
     --font-noto-sans-sc: "Noto Sans SC Variable", "Noto Sans SC Fallback";
     --mobile-nav-height: calc(4rem + env(safe-area-inset-bottom, 0px));
+    --top-bar-height: 3rem;
 
     /* Warm paper-porcelain surfaces (Bright Mode default) */
     --surface-default: 255 255 255;       /* #ffffff */
@@ -229,6 +230,12 @@
   select,
   textarea {
     font-family: inherit;
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --top-bar-height: 3.5rem;
+    }
   }
 
   /* Phones: everything 10% bigger, like 110% browser zoom (owner, Dec 2026). From 360px
