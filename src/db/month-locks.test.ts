@@ -5,14 +5,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach } from "vitest";
+import { copyMigrationsBefore, migrationHashes } from "./migration-folder";
 import { monthLockCases, type LockDb } from "./month-lock-cases";
 
 const baseline = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-lock-baseline-"));
-fs.mkdirSync(path.join(baseline, "meta"));
-const journal = JSON.parse(fs.readFileSync("drizzle/meta/_journal.json", "utf8"));
-journal.entries = journal.entries.slice(0, 9);
-fs.writeFileSync(path.join(baseline, "meta/_journal.json"), JSON.stringify(journal));
-for (const entry of journal.entries) fs.copyFileSync(`drizzle/${entry.tag}.sql`, path.join(baseline, `${entry.tag}.sql`));
+copyMigrationsBefore("0009_month_close_protections", baseline);
 
 let sqlite: Database.Database;
 beforeEach(() => {
@@ -31,5 +28,6 @@ const db: LockDb = {
   async batch(statements) { sqlite.transaction(() => statements.forEach(sql => sqlite.exec(sql)))(); },
   async baseline() { migrate(drizzle(sqlite), { migrationsFolder: baseline }); },
   async expand() { migrate(drizzle(sqlite), { migrationsFolder: "drizzle" }); },
+  migrations: migrationHashes(),
 };
 monthLockCases(() => db);
