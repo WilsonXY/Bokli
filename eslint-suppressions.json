@@ -51,7 +51,7 @@
   },
   "src/components/DailySheetForm.tsx": {
     "local/no-comments": {
-      "count": 45
+      "count": 44
     }
   },
   "src/components/DashboardView.tsx": {
@@ -76,7 +76,7 @@
   },
   "src/components/daily-sheet-draft.ts": {
     "local/no-comments": {
-      "count": 17
+      "count": 16
     }
   },
   "src/db/month-lock-cases.ts": {

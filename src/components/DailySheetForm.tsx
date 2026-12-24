@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
@@ -24,12 +25,11 @@ import {
   findZeroCostLineIndex,
   getCostLineKey,
   isDraftModified,
-  loadKeepsDraft,
   mergeCostLines,
   newDraft,
   paidFromCashSen,
   senToDecimalStr,
-  toggleCostLineExpansion,
+  type CostLineError,
   type CostLineItem,
 } from "@/components/daily-sheet-draft";
 import type { CostLine } from "@/db/schema";
@@ -106,15 +106,23 @@ export function DailySheetForm({
 
   const initCashStr = initialCashInput !== undefined ? initialCashInput : cashLeftInput(initialCashSen, initialCostLines);
   const initTngStr = initialTngInput !== undefined ? initialTngInput : senToDecimalStr(initialTngSen);
-  const [draft, dispatch] = useReducer(draftReducer, null, () =>
-    newDraft(date, { updatedAt: initialSavedSheet?.updatedAt ?? null, cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) })
-  );
-  const { cashInput, tngInput, costLines, baseline } = draft;
+  const [draft, dispatch] = useReducer(draftReducer, null, () => {
+    const fresh = newDraft(date, { updatedAt: initialSavedSheet?.updatedAt ?? null, cashInput: initCashStr, tngInput: initTngStr, costLines: mergeCostLines(initialCostLines) });
+    return {
+      ...fresh,
+      noteErrorIndex: initialNoteErrorIndex,
+      costAmountErrorIndex: initialCostAmountErrorIndex,
+      expandedIndex: initialExpandedIndex !== undefined
+        ? initialExpandedIndex
+        : (initialCostAmountErrorIndex ?? initialNoteErrorIndex ?? fresh.expandedIndex),
+    };
+  });
+  const { cashInput, tngInput, costLines, baseline, filledFrom } = draft;
+  const { pendingDeleteIndex, expandedIndex, noteErrorIndex, costAmountErrorIndex } = draft;
   const isModified = isDraftModified(draft);
 
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [saveModalError, setSaveModalError] = useState<string | null>(null);
-  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
   const [showDeleteSheetModal, setShowDeleteSheetModal] = useState(false);
   const [showDiscardDraftModal, setShowDiscardDraftModal] = useState(false);
   const [deletingSheet, setDeletingSheet] = useState(false);
@@ -160,19 +168,6 @@ export function DailySheetForm({
     showConfirmModalRef.current = showConfirmModal;
   }, [showConfirmModal]);
 
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(() => {
-    if (initialExpandedIndex !== undefined) return initialExpandedIndex;
-    if (initialCostAmountErrorIndex !== null && initialCostAmountErrorIndex !== undefined) {
-      return initialCostAmountErrorIndex;
-    }
-    if (initialNoteErrorIndex !== null && initialNoteErrorIndex !== undefined) {
-      return initialNoteErrorIndex;
-    }
-    const merged = mergeCostLines(initialCostLines);
-    const zeroIdx = merged.findIndex((l) => l.amountSen === 0);
-    return zeroIdx !== -1 ? zeroIdx : (merged.length === 1 ? 0 : null);
-  });
-
   const [pendingNavigation, setPendingNavigation] = useState<{ returnFocusTo: HTMLElement | null } | null>(null);
   const discardModalRef = useRef<HTMLDivElement | null>(null);
 
@@ -206,7 +201,7 @@ export function DailySheetForm({
   useModalFocusTrap({
     isOpen: pendingDeleteIndex !== null && Boolean(costLines[pendingDeleteIndex]),
     containerRef: deleteCostLineModalRef,
-    onClose: () => setPendingDeleteIndex(null),
+    onClose: () => dispatch({ type: "deleteAsked", index: null }),
     returnFocusTo: deleteCostLineTriggerRef.current,
     fallbackFocusRef: addCostBtnRef,
     suppressFocusRestore: pendingNavigation !== null,
@@ -283,27 +278,8 @@ export function DailySheetForm({
     };
   }, []);
 
-  const [noteErrorIndex, setNoteErrorIndex] = useState<number | null>(initialNoteErrorIndex);
-  const [costAmountErrorIndex, setCostAmountErrorIndex] = useState<number | null>(initialCostAmountErrorIndex);
-  const noteErrorRef = useRef<HTMLInputElement | null>(null);
-  const costAmountErrorRef = useRef<HTMLInputElement | null>(null);
+  const lineErrorRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    if (noteErrorIndex !== null) {
-      noteErrorRef.current?.focus();
-    }
-  }, [noteErrorIndex]);
-
-  useEffect(() => {
-    if (costAmountErrorIndex !== null) {
-      costAmountErrorRef.current?.focus();
-    }
-  }, [costAmountErrorIndex]);
-
-  const draftRef = useRef(draft);
-  useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
   // The date this form shows now: a save or delete that returns after she moved
   // to another date shows no banner for it.
   const dateRef = useRef(date);
@@ -343,28 +319,18 @@ export function DailySheetForm({
       costLines: mergeCostLines(initialCostLines),
     };
     dateRef.current = date;
-    if (!loadKeepsDraft(draftRef.current, date)) {
-      const figuresChanged = isDraftModified({ ...draftRef.current, baseline: snapshot });
-      if (figuresChanged) {
-        setPendingDeleteIndex(null);
-        const zeroIdx = snapshot.costLines.findIndex((l) => l.amountSen === 0);
-        setExpandedIndex(zeroIdx !== -1 ? zeroIdx : (snapshot.costLines.length === 1 ? 0 : null));
-      }
-      setShowDiscardDraftModal(false);
-      setErrorMessage(null);
-    }
     dispatch({ type: "loaded", date, snapshot });
   }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines, savedSheetUpdatedAt]);
 
+  useEffect(() => {
+    setShowDiscardDraftModal(false);
+    setErrorMessage(null);
+  }, [filledFrom]);
+
   function handleRevert() {
     dispatch({ type: "reverted" });
-    setExpandedIndex((prev) =>
-      prev !== null && prev < baseline.costLines.length ? prev : null
-    );
     setShowDiscardDraftModal(false);
     setErrorMessage(datesBlockedUntilPageReload.has(date) ? t.sheetChangedSaveError : null);
-    setNoteErrorIndex(null);
-    setCostAmountErrorIndex(null);
   }
 
   const cashLeftSen = tryParseSen(cashInput);
@@ -384,7 +350,6 @@ export function DailySheetForm({
     (acc, line) => acc + BigInt(line.amountSen),
     0n,
   );
-  const hasZeroCostLine = costLines.some((line) => line.amountSen <= 0);
 
   const grossProfitSen =
     totalRevenueSen !== null ? totalRevenueSen - totalCostSen : null;
@@ -398,11 +363,8 @@ export function DailySheetForm({
 
   function handleCreateNewCostLine() {
     if (isClosed) return;
-    setNoteErrorIndex(null);
-    setCostAmountErrorIndex(null);
     const result = createNewCostLine(costLines);
-    dispatch({ type: "edited", field: "costLines", lines: result.lines });
-    setExpandedIndex(result.expandedIndex);
+    dispatch({ type: "lineAdded", lines: result.lines, expandedIndex: result.expandedIndex });
     requestAnimationFrame(() => {
       const editor = expandedEditorRef.current;
       editor?.scrollIntoView({
@@ -419,50 +381,27 @@ export function DailySheetForm({
   }
 
   function handleUpdateCostLine(index: number, patch: Partial<CostLineItem>) {
-    if (
-      (patch.note !== undefined && index === noteErrorIndex) ||
-      (patch.category !== undefined && patch.category !== "other" && index === noteErrorIndex)
-    ) {
-      setNoteErrorIndex(null);
-    }
-    if (
-      (patch.amountSen !== undefined || patch.amountInput !== undefined) &&
-      index === costAmountErrorIndex
-    ) {
-      setCostAmountErrorIndex(null);
-    }
     if (successMessage) dismissSuccessMessage();
-    setExpandedIndex(index);
-    dispatch({
-      type: "edited",
-      field: "costLines",
-      lines: (prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)),
-    });
+    dispatch({ type: "lineEdited", index, patch });
   }
 
   function handleRemoveCostLine(index: number) {
-    if (isClosed) return;
-    setNoteErrorIndex(null);
-    setCostAmountErrorIndex(null);
-    dispatch({ type: "edited", field: "costLines", lines: (prev) => prev.filter((_, i) => i !== index) });
-    setExpandedIndex((prev) => {
-      if (prev === null) return null;
-      if (prev === index) return null;
-      if (prev > index) return prev - 1;
-      return prev;
-    });
+    dispatch(isClosed ? { type: "deleteAsked", index: null } : { type: "lineRemoved", index });
   }
 
   function handleToggleCostLine(index: number) {
     if (isClosed) return;
-    const result = toggleCostLineExpansion(costLines, index, expandedIndex, {
-      noteErrorIndex,
-      costAmountErrorIndex,
+    dispatch({ type: "rowToggled", index });
+  }
+
+  function showCostLineError(lines: CostLineItem[], error: CostLineError) {
+    flushSync(() => {
+      dispatch({ type: "saveChecked", costLines: lines, error });
+      setShowConfirmModal(false);
+      setErrorMessage(null);
     });
-    dispatch({ type: "tidied", costLines: result.lines });
-    setExpandedIndex(result.expandedIndex);
-    setNoteErrorIndex(result.noteErrorIndex);
-    setCostAmountErrorIndex(result.costAmountErrorIndex);
+    lineErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
+    lineErrorRef.current?.focus();
   }
 
   async function handleSave(): Promise<boolean> {
@@ -474,36 +413,16 @@ export function DailySheetForm({
       return false;
     }
     const { lines: consolidated, amountErrorIndex } = consolidateCostLinesForSave(costLines);
-    dispatch({ type: "tidied", costLines: consolidated });
-
     if (amountErrorIndex !== null) {
-      // The field error sits behind the confirm dialog: close it so focus can land.
-      setShowConfirmModal(false);
-      setExpandedIndex(amountErrorIndex);
-      setCostAmountErrorIndex(amountErrorIndex);
-      setNoteErrorIndex(null);
-      setErrorMessage(null);
-      requestAnimationFrame(() => {
-        costAmountErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-        costAmountErrorRef.current?.focus();
-      });
+      showCostLineError(consolidated, { index: amountErrorIndex, field: "amount" });
       return false;
     }
-    setCostAmountErrorIndex(null);
-
     const missingNoteIdx = findMissingOtherNoteIndex(consolidated);
     if (missingNoteIdx !== -1) {
-      setShowConfirmModal(false);
-      setExpandedIndex(missingNoteIdx);
-      setNoteErrorIndex(missingNoteIdx);
-      setErrorMessage(null);
-      requestAnimationFrame(() => {
-        noteErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-        noteErrorRef.current?.focus();
-      });
+      showCostLineError(consolidated, { index: missingNoteIdx, field: "note" });
       return false;
     }
-    setNoteErrorIndex(null);
+    dispatch({ type: "saveChecked", costLines: consolidated, error: null });
     setErrorMessage(null);
     setSaveModalError(null);
     dismissSuccessMessage();
@@ -629,9 +548,6 @@ export function DailySheetForm({
       // Moved to another date during the flight: the form holds that date now.
       dispatch({ type: "deleted", date: savedDate });
       if (dateRef.current === savedDate) {
-        setExpandedIndex(null);
-        setNoteErrorIndex(null);
-        setCostAmountErrorIndex(null);
         setSavedSheet(null);
         showSuccessMessage(t.deleteSheetSuccess);
       }
@@ -665,7 +581,7 @@ export function DailySheetForm({
 
       if (calendarWasOpen) setIsCalendarOpen(false);
       if (confirmSaveWasOpen) setShowConfirmModal(false);
-      if (deleteCostWasOpen) setPendingDeleteIndex(null);
+      if (deleteCostWasOpen) dispatch({ type: "deleteAsked", index: null });
       if (deleteSheetWasOpen) setShowDeleteSheetModal(false);
       if (discardDraftWasOpen) setShowDiscardDraftModal(false);
 
@@ -733,52 +649,26 @@ export function DailySheetForm({
       setErrorMessage(t.invalidAmount);
       return;
     }
-    if (hasZeroCostLine) {
-      const zeroIdx = findZeroCostLineIndex(costLines);
-      if (zeroIdx !== -1) {
-        setExpandedIndex(zeroIdx);
-        setCostAmountErrorIndex(zeroIdx);
-        setNoteErrorIndex(null);
-        setErrorMessage(null);
-        requestAnimationFrame(() => {
-          costAmountErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-          costAmountErrorRef.current?.focus();
-        });
-        return;
-      }
+    const zeroIdx = findZeroCostLineIndex(costLines);
+    if (zeroIdx !== -1) {
+      showCostLineError(costLines, { index: zeroIdx, field: "amount" });
+      return;
     }
     // Validate what will actually be saved: duplicate lines merge on save, and a
     // merged total can overflow. Catch it here, before the confirm dialog opens,
     // so the error never lands behind the dialog.
     const { lines: consolidated, amountErrorIndex } = consolidateCostLinesForSave(costLines);
     if (amountErrorIndex !== null) {
-      dispatch({ type: "tidied", costLines: consolidated });
-      setExpandedIndex(amountErrorIndex);
-      setCostAmountErrorIndex(amountErrorIndex);
-      setNoteErrorIndex(null);
-      setErrorMessage(null);
-      requestAnimationFrame(() => {
-        costAmountErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-        costAmountErrorRef.current?.focus();
-      });
+      showCostLineError(consolidated, { index: amountErrorIndex, field: "amount" });
       return;
     }
     const missingNoteIdx = findMissingOtherNoteIndex(costLines);
     if (missingNoteIdx !== -1) {
-      setExpandedIndex(missingNoteIdx);
-      setNoteErrorIndex(missingNoteIdx);
-      setCostAmountErrorIndex(null);
-      setErrorMessage(null);
-      requestAnimationFrame(() => {
-        noteErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-        noteErrorRef.current?.focus();
-      });
+      showCostLineError(costLines, { index: missingNoteIdx, field: "note" });
       return;
     }
-    setCostAmountErrorIndex(null);
-    setNoteErrorIndex(null);
+    dispatch({ type: "saveChecked", error: null });
     setSaveModalError(null);
-    setExpandedIndex(null);
     setShowConfirmModal(true);
   }
 
@@ -1222,7 +1112,7 @@ export function DailySheetForm({
                               type="button"
                               onClick={(e) => {
                                 deleteCostLineTriggerRef.current = e.currentTarget;
-                                setPendingDeleteIndex(idx);
+                                dispatch({ type: "deleteAsked", index: idx });
                               }}
                               aria-label={(() => {
                                 const trimmedNote = line.note?.trim() ?? "";
@@ -1292,7 +1182,7 @@ export function DailySheetForm({
                                   inputMode="decimal"
                                   disabled={isClosed || saving}
                                   value={line.amountInput ?? (line.amountSen > 0 ? senToDecimalStr(line.amountSen) : "")}
-                                  ref={idx === costAmountErrorIndex ? costAmountErrorRef : undefined}
+                                  ref={idx === costAmountErrorIndex ? lineErrorRef : undefined}
                                   aria-invalid={idx === costAmountErrorIndex || undefined}
                                   aria-describedby={idx === costAmountErrorIndex ? `cost-amount-error-${idx}` : undefined}
                                   onChange={(e) => {
@@ -1305,7 +1195,7 @@ export function DailySheetForm({
                                       });
                                     }
                                   }}
-                                  onFocus={() => setExpandedIndex(idx)}
+                                  onFocus={() => dispatch({ type: "rowOpened", index: idx })}
                                   placeholder="0.00"
                                   className={`w-full h-12 pl-11 pr-3 scroll-mb-40 rounded-xl bg-surface-input border text-base font-bold text-ink-primary num-tabular focus:outline-none focus:bg-surface focus-visible:ring-2 transition-colors ${
                                     idx === costAmountErrorIndex
@@ -1334,14 +1224,14 @@ export function DailySheetForm({
                                 type="text"
                                 disabled={isClosed || saving}
                                 value={line.note ?? ""}
-                                ref={idx === noteErrorIndex ? noteErrorRef : undefined}
+                                ref={idx === noteErrorIndex ? lineErrorRef : undefined}
                                 aria-required={line.category === "other" || undefined}
                                 aria-invalid={idx === noteErrorIndex || undefined}
                                 aria-describedby={idx === noteErrorIndex ? `other-note-error-${idx}` : undefined}
                                 onChange={(e) => {
                                   handleUpdateCostLine(idx, { note: e.target.value });
                                 }}
-                                onFocus={() => setExpandedIndex(idx)}
+                                onFocus={() => dispatch({ type: "rowOpened", index: idx })}
                                 placeholder={line.category === "other" ? t.noteRequired : t.noteOptional}
                                 className={`w-full h-12 px-3.5 scroll-mb-40 rounded-xl bg-surface-input border text-base sm:text-sm [@media(pointer:coarse)]:text-base text-ink-primary focus:outline-none focus:bg-surface focus-visible:ring-2 transition-colors ${
                                   idx === noteErrorIndex
@@ -1717,7 +1607,7 @@ export function DailySheetForm({
           aria-describedby="confirm-delete-cost-desc"
           className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down focus:outline-none"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setPendingDeleteIndex(null);
+            if (e.target === e.currentTarget) dispatch({ type: "deleteAsked", index: null });
           }}
         >
           <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] flex flex-col bg-surface rounded-2xl p-6 shadow-popover border border-surface-border gap-5 overflow-hidden">
@@ -1789,17 +1679,14 @@ export function DailySheetForm({
               <button
                 type="button"
                 autoFocus
-                onClick={() => setPendingDeleteIndex(null)}
+                onClick={() => dispatch({ type: "deleteAsked", index: null })}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  handleRemoveCostLine(pendingDeleteIndex);
-                  setPendingDeleteIndex(null);
-                }}
+                onClick={() => handleRemoveCostLine(pendingDeleteIndex)}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >
                 {t.confirmDeleteBtn}
