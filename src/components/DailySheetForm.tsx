@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
 import { save, saveSheet } from "@/lib/cloud-client";
-import { useI18n, translateApiError, apiErrorPayloadFrom } from "@/lib/i18n";
+import { useI18n, translateApiError } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { CalendarPopover } from "@/components/CalendarPopover";
@@ -583,8 +583,8 @@ export function DailySheetForm({
       startTransition(() => {
         refresh();
       });
-    } catch (err) { // save() never throws; this is a local failure after the reply
-      showSaveError(translateApiError(apiErrorPayloadFrom(err), t));
+    } catch { // save() never throws; this is a local failure after the reply
+      showSaveError(t.saveError);
     } finally {
       // Even a refused or unknown outcome may have changed the day (stored before the reply was lost).
       void refreshSheetDates(savedDate.slice(0, 7));

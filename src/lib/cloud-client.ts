@@ -3,7 +3,9 @@ import type { ApiErrorPayload } from "./i18n";
 import { CloudOutcomeUnknownError, sendCloudWrite } from "./cloud-write";
 
 async function getJson<T>(url: string, headers?: HeadersInit, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(url, { headers, signal, cache: "no-store", credentials: "same-origin" });
+  const res = await fetch(url, { headers, signal, cache: "no-store", credentials: "same-origin" }).catch((err: unknown) => {
+    throw err instanceof TypeError ? Object.assign(err, { code: "network" }) : err;
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error ?? `HTTP ${res.status}`), { code: data.code });
   return data;
@@ -167,11 +169,11 @@ export async function save<O extends CloudOperation>(operation: O, input: SaveIn
     const reply = await sendCloudWrite(new Request(url, init));
     const data = await reply.json().catch(() => ({}));
     settle(key);
-    return reply.ok ? { saved: true, result: data } : { saved: false, error: { error: data.error, code: data.code } };
+    return reply.ok ? { saved: true, result: data } : { saved: false, error: { error: data.error, code: data.code ?? "saveError" } };
   } catch (err) {
     if (err instanceof CloudOutcomeUnknownError) return unknownOutcome(key);
     const { message, code } = err as { message?: string; code?: string };
-    return { saved: false, error: { error: message, code } };
+    return { saved: false, error: { error: message, code: code ?? "saveError" } };
   }
 }
 
