@@ -2,15 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@font-face {
-  font-family: "Noto Sans SC Fallback";
-  src: local("Arial");
-  ascent-override: 110.73%;
-  descent-override: 27.49%;
-  line-gap-override: 0%;
-  size-adjust: 104.76%;
-}
-
 @layer base {
   main > [aria-busy="true"] {
     overflow-anchor: none;
@@ -18,7 +9,6 @@
 
   :root {
     color-scheme: light;
-    --font-noto-sans-sc: "Noto Sans SC Variable", "Noto Sans SC Fallback";
     --mobile-nav-height: calc(4rem + env(safe-area-inset-bottom, 0px));
     --top-bar-height: 3rem;
 
@@ -211,7 +201,7 @@
     background-color: rgb(var(--surface-canvas));
     color: rgb(var(--ink-primary));
     -webkit-tap-highlight-color: transparent;
-    font-family: var(--font-noto-sans-sc), "Noto Sans SC", "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
     font-weight: 500;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
