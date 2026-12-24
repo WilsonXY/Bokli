@@ -114,6 +114,14 @@ describe("Daily Sheet save", () => {
   });
 });
 
+describe("Login email", () => {
+  it.each([[undefined],[null],[42],[""],["mom"],["mom@example.invalid@example.invalid"]])("refuses %j as an unknown identity, saving nothing", async email => {
+    const f = await operationFixture();
+    await expect(f.run("sheet.save", day("2026-01-02"), {...momActor,email})).rejects.toMatchObject({status:403,code:"unknownIdentity"});
+    expect(await count("cloud_operation_receipts")).toBe(0);
+  });
+});
+
 describe("Daily Sheet delete", () => {
   it("is notFound for a missing sheet and monthClosed in a closed month", async () => {
     const f = await operationFixture();
@@ -203,6 +211,47 @@ describe("Month Close", () => {
     await expect(f.run("month.reopen", {month:"2026-01",reason:"again"}, adminActor)).rejects.toMatchObject({status:400,code:"saveError"});
     expect((await f.run("sheet.save", day("2026-01-05"))).status).toBe(201);
     expect(await env.BOKLI_DB.prepare("SELECT group_concat(action) AS a FROM (SELECT action FROM month_close_events ORDER BY id)").first("a")).toBe("close,reopen");
+  });
+});
+
+describe("Active Month", () => {
+  const sheet = (month: string) => ["sheet.save", day(`${month}-03`, [line("gas",300)])] as const;
+  const rental = (month: string) => ["expense.add", {month,type:"rental",amountSen:200,note:null}] as const;
+  const closed = (month: string) => ["month.close", {month,cashOnHandSen:0,tngOnHandSen:0,note:null,confirmEmpty:true}] as const;
+  const sum = (amounts: number[]) => amounts.reduce((total, sen) => total + sen, 0);
+
+  it.each([
+    ["no data at all", [], undefined, "2026-06"],
+    ["newest data is a Daily Sheet", [rental("2026-02"),closed("2026-03"),sheet("2026-04")], undefined, "2026-04"],
+    ["newest data is an Operating Expense", [sheet("2026-02"),closed("2026-03"),rental("2026-04")], undefined, "2026-04"],
+    ["newest data is a Month Close", [sheet("2026-02"),rental("2026-03"),closed("2026-04")], undefined, "2026-04"],
+    ["only an Operating Expense", [rental("2026-04")], undefined, "2026-04"],
+    ["only a Month Close", [closed("2026-04")], undefined, "2026-04"],
+    ["only future data", [sheet("2026-07"),rental("2026-07"),closed("2026-08")], undefined, "2026-06"],
+    ["future data after past data", [sheet("2026-04"),sheet("2026-07"),rental("2026-07"),closed("2026-08")], undefined, "2026-04"],
+    ["a requested month", [sheet("2026-02"),rental("2026-02"),sheet("2026-04")], "2026-02", "2026-02"],
+    ["a requested month without data", [sheet("2026-04")], "2026-03", "2026-03"],
+    ["a requested future month", [sheet("2026-04"),sheet("2026-06"),sheet("2026-07")], "2026-07", "2026-06"],
+    ["an invalid requested month", [sheet("2026-04"),rental("2026-04")], "2026-13", "2026-04"],
+  ])("is the same for the month selector and the figures: %s", async (_name, writes, requested, expected) => {
+    vi.useFakeTimers({toFake:["Date"]}); vi.setSystemTime(new Date("2026-08-10T04:00:00Z"));
+    const f = await operationFixture();
+    for (const [operation, input] of writes) await f.run(operation, input);
+    vi.setSystemTime(new Date("2026-06-10T04:00:00Z"));
+    const read = (page: "dashboard"|"expenses"|"close") => readMonthPage(createD1Adapter(env.BOKLI_DB), page, momActor.identity, requested);
+
+    const dashboard = await read("dashboard") as CloudReads["dashboard"];
+    expect(dashboard).toMatchObject({activeMonth:expected,tile:{month:expected}});
+    expect(dashboard.trend.filter(d => !d.date.startsWith(expected))).toEqual([]);
+    expect(sum(dashboard.trend.map(d => d.totalSen))).toBe(dashboard.tile.revenueSen);
+    expect(sum(Object.values(dashboard.costByCategory))).toBe(dashboard.tile.dailyCostSen);
+
+    const expenses = await read("expenses") as CloudReads["expenses"];
+    expect(expenses).toMatchObject({activeMonth:expected,summary:{month:expected}});
+    expect(expenses.expenses.filter(e => e.month !== expected)).toEqual([]);
+    expect(sum(expenses.expenses.map(e => e.amountSen))).toBe(expenses.summary.operatingSen);
+
+    expect(await read("close")).toMatchObject({activeMonth:expected,financials:{month:expected}});
   });
 });
 

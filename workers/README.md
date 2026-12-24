@@ -61,7 +61,7 @@ the `X-Bokli-Api-Generation: cloud-v1` CSRF marker and JSON content type when a
 body is present. The marker is not authentication. Reopen and its status/replay
 remain Admin-only. Unsupported methods return 405.
 
-Every keyed mutation scopes its durable operation ID to the mapped actor and
+Every mutation scopes its durable operation ID to the mapped actor and
 operation. Retry consumers persist the mapped actor ID with the draft/key and
 send `X-Bokli-Actor-Id` on writes and status. The server compares it with the signed
 mapped identity; an account switch returns 403 `identityChanged` before reading
@@ -80,7 +80,7 @@ caller-scoped results with a `first-primary` D1 session. Names are `sheet.save`,
 It returns `{saved:false}` or `{saved:true,status,result}`. The older
 `GET expenses?idempotencyKey=<key>` uses the same caller-scoped resolution (the screens no longer call it).
 Expense adds preserve 200/201, `merged`, `alreadySaved` and replay semantics.
-Unkeyed expense POSTs are compatibility-only and never automatically retried.
+Every write without an `Idempotency-Key` is refused with 400 `saveError`; the Worker never makes one up.
 
 Historical ledger rows contain no actor. `legacy_expense_receipt_owners` supplies
 explicit, verified imported ownership without editing the ledger or guessing.
@@ -105,7 +105,7 @@ Unknown write failures return 503 `outcomeUnknown`: a lost response/1102 does no
 prove rollback. `src/lib/cloud-write.ts` resolves authenticated status and permits
 one same-key retry after `saved:false`; it consumes successful bodies within the
 recovery boundary, so lost/malformed bodies cannot escape as accepted headers. It
-never retries unkeyed requests. Callers
+never retries a request without a key. Callers
 must durably persist the ID, mapped actor and normalized request before using it, retain drafts
 on unknown outcomes and preserve the existing pending-expense storage contract.
 Read replication stays off.
