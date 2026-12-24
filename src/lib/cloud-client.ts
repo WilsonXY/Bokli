@@ -46,7 +46,6 @@ const routes = Object.fromEntries(
 
 interface PendingSave { operation: CloudOperation; input: string; key: string; createdAt: number; reported?: boolean }
 const PENDING_SAVES_KEY = "bokli.pendingSaves";
-const LEGACY_EXPENSE_KEY = "bokli.pendingExpenseAdds";
 const PENDING_SAVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 let unstored: PendingSave[] = [];
 const settled = new Set<string>();
@@ -72,12 +71,7 @@ function isPendingSave(v: Partial<PendingSave> | null): v is PendingSave {
 function load(now = Date.now()): PendingSave[] {
   let stored: unknown[] = [];
   try {
-    const storage = window.localStorage;
-    const legacy = parse(storage.getItem(LEGACY_EXPENSE_KEY)).map((e) => {
-      const { key, body, createdAt, reported } = (e ?? {}) as { key?: string; body?: string; createdAt?: number; reported?: boolean };
-      return { operation: "expense.add", input: body, key, createdAt, reported };
-    });
-    stored = [...parse(storage.getItem(PENDING_SAVES_KEY)), ...legacy];
+    stored = parse(window.localStorage.getItem(PENDING_SAVES_KEY));
   } catch {}
   const seen = new Set<string>();
   return [...stored, ...unstored].filter((e): e is PendingSave => {
@@ -92,7 +86,6 @@ function store(entries: PendingSave[]) {
     const storage = window.localStorage;
     if (entries.length) storage.setItem(PENDING_SAVES_KEY, JSON.stringify(entries));
     else storage.removeItem(PENDING_SAVES_KEY);
-    storage.removeItem(LEGACY_EXPENSE_KEY);
     unstored = [];
   } catch {
     unstored = entries;
