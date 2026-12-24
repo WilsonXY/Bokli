@@ -2,9 +2,8 @@ import { expect,it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
-import { readD1Migrations } from "@cloudflare/vitest-pool-workers/config";
-import { stabilizeTestLoopback } from "../../workers/test-loopback";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import { readD1Migrations } from "@cloudflare/vitest-pool-workers";
 
 it("restarts real workerd with owned local D1 and resolves a discarded committed response",async()=>{
   const root=fs.realpathSync(process.cwd()),parent=path.join(root,"data-dev/stage4");
@@ -21,15 +20,14 @@ it("restarts real workerd with owned local D1 and resolves a discarded committed
     return data+"."+Buffer.from(await crypto.subtle.sign(algorithm,pair.privateKey,new TextEncoder().encode(data))).toString("base64url");
   }
   const compiled=await build({entryPoints:["workers/index.ts"],bundle:true,write:false,format:"esm",platform:"browser",target:"es2022"});
-  stabilizeTestLoopback();
-  const options={modules:true,script:compiled.outputFiles[0].text,compatibilityDate:"2026-03-10",host:"127.0.0.1",port:0,
-    d1Databases:{BOKLI_DB:"stage4-local-restart"},d1Persist:folder,
+  const options=convertV4MiniflareOptions({modules:true,script:compiled.outputFiles[0].text,compatibilityDate:"2026-03-10",host:"127.0.0.1",port:0,
+    d1Databases:{BOKLI_DB:"stage4-local-restart"},resourcePersistencePath:folder,
     bindings:{ACCESS_ISSUER:issuer,ACCESS_AUD:"synthetic-audience",ACCESS_ALLOWED_EMAILS:"mom@example.invalid",ACCESS_HEALTH_SERVICE_ID:"synthetic-monitor.access",APP_VERSION:"stage4-synthetic"},
     outboundService:async request=>{
       if(request.method!=="GET"||request.url!==issuer+"/cdn-cgi/access/certs") throw new Error("External network forbidden in local restart qualification");
       return Response.json({keys:[jwk]});
     },
-  };
+  });
   let runtime;
   try {
     runtime=new Miniflare(options);

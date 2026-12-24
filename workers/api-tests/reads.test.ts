@@ -1,11 +1,12 @@
-import { applyD1Migrations, env, SELF, fetchMock } from "cloudflare:test";
+import { applyD1Migrations, env, SELF } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { beforeAll, beforeEach, afterEach, expect, it,vi } from "vitest";
 import worker from "../index";
 import { getTodayInKualaLumpur } from "../../src/lib/datetime";
 import { signingKey, token, jwks, seedIdentity, type SigningKey } from "./jwt-fixtures";
 let key: SigningKey;
 beforeAll(async()=>{key=await signingKey();});
-beforeEach(async()=>{fetchMock.activate();fetchMock.disableNetConnect();await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS);await seedIdentity();});
+beforeEach(async()=>{fetchMock.activate();await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS);await seedIdentity();});
 afterEach(()=>{vi.useRealTimers();fetchMock.assertNoPendingInterceptors();fetchMock.deactivate();});
 it("loads an absent Daily Sheet as null through the real Worker and D1",async()=>{
   jwks([key]);

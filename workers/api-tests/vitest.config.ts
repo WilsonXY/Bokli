@@ -1,14 +1,11 @@
-import { defineWorkersConfig, readD1Migrations } from "@cloudflare/vitest-pool-workers/config";
+import { defineConfig } from "vitest/config";
 import { assertLocalWorkerTestConfig } from "./safety";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { stabilizeTestLoopback } from "../test-loopback";
-stabilizeTestLoopback();
-export default defineWorkersConfig(async () => {
+export default defineConfig(async () => {
+ const { cloudflareTest, readD1Migrations } = await import("@cloudflare/vitest-pool-workers");
  const workers = {
       main: resolve("workers/index.ts"),
-      singleWorker: true,
-      isolatedStorage: true,
       remoteBindings: false,
       miniflare: {
         compatibilityDate: "2026-03-10",
@@ -25,5 +22,5 @@ export default defineWorkersConfig(async () => {
       },
     };
  assertLocalWorkerTestConfig(workers);
- return {resolve:{alias:{"@":resolve("src")}},test:{include:["workers/api-tests/**/*.test.ts"],poolOptions:{workers}}};
+ return {plugins:[cloudflareTest(workers)],resolve:{alias:{"@":resolve("src")}},test:{include:["workers/api-tests/**/*.test.ts"],setupFiles:["workers/d1-tests/reset-storage.ts"]}};
 });

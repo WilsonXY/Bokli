@@ -1,4 +1,5 @@
-import { env,fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { expect,it } from "vitest";
 import { shown,writeFixture } from "./write-fixtures";
 interface WriteReference {path:string;method:string;body?:unknown;key:string;admin?:boolean;status:number;expected:unknown}

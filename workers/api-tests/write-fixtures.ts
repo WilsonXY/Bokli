@@ -1,11 +1,12 @@
-import { applyD1Migrations, env, fetchMock } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import worker from "../index";
 import { runOperation, type Operation } from "../writes";
 import { signingKey, token, jwks, seedIdentity, momActor, adminActor } from "./jwt-fixtures";
 import type { D1Database, D1DatabaseSession, D1PreparedStatement } from "@cloudflare/workers-types";
 
 export async function writeFixture() {
-  fetchMock.activate(); fetchMock.disableNetConnect();
+  fetchMock.activate();
   await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS); await seedIdentity();
   const key = await signingKey();
   const mom = await token(key), admin = await token(key,{email:"admin@example.invalid",sub:"synthetic-admin"});
