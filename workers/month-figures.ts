@@ -5,12 +5,13 @@ export interface MonthTotals { month: string; cash: string; tng: string; cost: s
 
 export function monthTotalsQuery(month: SQL): SQL {
   // The month is bound once: as a subquery expression it may carry several parameters of its own.
-  return sql`WITH m AS (SELECT ${month} AS month) SELECT m.month AS month,
-    (SELECT CAST(COALESCE(SUM(cash_sen),0) AS TEXT) FROM daily_sheets, m WHERE substr(date,1,7)=m.month) AS cash,
-    (SELECT CAST(COALESCE(SUM(tng_sen),0) AS TEXT) FROM daily_sheets, m WHERE substr(date,1,7)=m.month) AS tng,
-    (SELECT CAST(COALESCE(SUM(l.amount_sen),0) AS TEXT) FROM cost_lines l JOIN daily_sheets s ON s.id=l.daily_sheet_id, m WHERE substr(s.date,1,7)=m.month) AS cost,
-    (SELECT CAST(COALESCE(SUM(e.amount_sen),0) AS TEXT) FROM operating_expenses e, m WHERE e.month=m.month) AS operating,
-    (SELECT CAST(COUNT(*) AS TEXT) FROM daily_sheets, m WHERE substr(date,1,7)=m.month) AS sheetCount FROM m`;
+  return sql`WITH m AS MATERIALIZED (SELECT ${month} AS month),
+    s AS MATERIALIZED (SELECT id,cash_sen,tng_sen FROM m CROSS JOIN daily_sheets ON date BETWEEN (m.month || '-01') AND (m.month || '-31'))
+    SELECT m.month AS month,st.cash AS cash,st.tng AS tng,
+      (SELECT CAST(COALESCE(SUM(l.amount_sen),0) AS TEXT) FROM s CROSS JOIN cost_lines l ON l.daily_sheet_id=s.id) AS cost,
+      (SELECT CAST(COALESCE(SUM(e.amount_sen),0) AS TEXT) FROM m CROSS JOIN operating_expenses e ON e.month=m.month) AS operating,
+      st.sheetCount AS sheetCount
+    FROM m,(SELECT CAST(COALESCE(SUM(cash_sen),0) AS TEXT) AS cash,CAST(COALESCE(SUM(tng_sen),0) AS TEXT) AS tng,CAST(COUNT(*) AS TEXT) AS sheetCount FROM s) st`;
 }
 
 export function monthFigures(totals: MonthTotals) {
