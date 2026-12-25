@@ -39,15 +39,14 @@ async function seedYears(startYear: number, yearCount: number) {
 }
 
 function measureRowsRead(binding: D1Database) {
-  let totalRowsRead = 0;
+  let rowsRead = 0;
   const original = new WeakMap<object, D1PreparedStatement>();
-
-  function record(result: D1Result) {
-    totalRowsRead += result.meta?.rows_read ?? 0;
-  }
-
-  function wrap(client: D1Database | D1DatabaseSession): D1Database | D1DatabaseSession {
-    return new Proxy(client, {
+  const record = (result: D1Result) => {
+    if (typeof result.meta?.rows_read !== "number") throw new Error("Missing D1 meta.rows_read");
+    rowsRead += result.meta.rows_read;
+  };
+  const wrap = (client: D1Database | D1DatabaseSession): D1Database | D1DatabaseSession =>
+    new Proxy(client, {
       get(target, property) {
         if (property === "withSession" && "withSession" in target) {
           return (constraint: Parameters<D1Database["withSession"]>[0]) => wrap(target.withSession(constraint));
@@ -55,7 +54,7 @@ function measureRowsRead(binding: D1Database) {
         if (property === "batch") {
           return async (statements: D1PreparedStatement[]) => {
             const results = await target.batch(statements.map((s) => original.get(s) ?? s));
-            for (const result of results) record(result);
+            results.forEach(record);
             return results;
           };
         }
@@ -77,6 +76,11 @@ function measureRowsRead(binding: D1Database) {
                     return result;
                   };
                 }
+                if (p === "first" || p === "raw") {
+                  return () => {
+                    throw new Error(`Unmeasured D1 statement method: ${String(p)}`);
+                  };
+                }
                 return value.bind(t);
               },
             });
@@ -87,12 +91,11 @@ function measureRowsRead(binding: D1Database) {
         };
       },
     });
-  }
 
   return {
     binding: wrap(binding) as D1Database,
     get rowsRead() {
-      return totalRowsRead;
+      return rowsRead;
     },
   };
 }
@@ -159,7 +162,9 @@ it("uses indexed range and foreign-key lookups and keeps rows_read O(single mont
   expect(planText).toMatch(/SEARCH \w+ USING INDEX ix_operating_expenses_month/);
   expect(planText).not.toMatch(/\bSCAN (?:daily_sheets|cost_lines|l|operating_expenses|e)\b/);
 
+  expect(oneYearRowsRead).toBeGreaterThan(0);
   expect(fiveYearRowsRead).toBe(oneYearRowsRead);
   expect(fiveYearRowsRead).toBeLessThan(1000);
+  expect(measured.rowsRead).toBeGreaterThan(fiveYearRowsRead);
   expect(measured.rowsRead).toBeLessThan(2500);
 }, 60000);
