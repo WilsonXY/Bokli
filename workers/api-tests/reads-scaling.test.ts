@@ -114,15 +114,18 @@ async function seedFiveYears() {
     statements.push(env.BOKLI_DB.prepare(`INSERT INTO operating_expenses(month,type,amount_sen,note) VALUES ${opexRows.join(",")}`));
 
     if (mi < 58) {
+      const snapRev = month === "2024-06" ? 41000 : 39000;
+      const snapGross = snapRev - 2600;
+      const snapNet = snapGross - 1000;
       statements.push(
         env.BOKLI_DB.prepare(
-          `INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen,closed_at) VALUES ('${month}',39000,2600,36400,1000,35400,22400,13000,'2025-12-31T00:00:00Z')`,
+          `INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen,closed_at) VALUES ('${month}',${snapRev},2600,${snapGross},1000,${snapNet},22400,${snapNet - 22400},'2025-12-31T00:00:00Z')`,
         ),
       );
     } else if (mi === 58) {
       statements.push(
         env.BOKLI_DB.prepare(
-          `INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen,closed_at,reopened_at,reopen_reason) VALUES ('${month}',39000,2600,36400,1000,35400,22400,13000,'2025-12-31T00:00:00Z','2026-01-02T00:00:00Z','audit')`,
+          `INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen,closed_at,reopened_at,reopen_reason) VALUES ('${month}',10000,500,9500,500,9000,5000,4000,'2025-12-31T00:00:00Z','2026-01-02T00:00:00Z','audit')`,
         ),
       );
     }
@@ -180,20 +183,21 @@ it("skips closed months and uses indexed date ranges on multi-year dashboard, ex
   expect(dashDefault.body.split).toEqual({ cashSen: 26000, tngSen: 13000, totalSen: 39000 });
   expect(dashClosed.body.activeMonth).toBe("2024-06");
   expect(dashClosed.body.split).toEqual({ cashSen: 26000, tngSen: 13000, totalSen: 39000 });
-  expect(dashClosed.body.tile).toMatchObject({ month: "2024-06", status: "closed", revenueSen: 39000, dailyCostSen: 2600, netSen: 35400, balanced: true });
+  expect(dashClosed.body.tile).toMatchObject({ month: "2024-06", status: "closed", revenueSen: 41000, dailyCostSen: 2600, netSen: 37400, balanced: true });
   expect(dashReopened.body.tile).toMatchObject({ month: "2025-12", status: "reopened", revenueSen: 39000, dailyCostSen: 2600, operatingSen: 1000, netSen: 35400 });
   expect(expDefault.body.availableMonths).toHaveLength(60);
   expect(closeDefault.body.availableMonths).toHaveLength(60);
-  expect(closeClosed.body.closeRecord).toMatchObject({ month: "2024-06", revenueSen: 39000, balanced: true });
+  expect(closeClosed.body.closeRecord).toMatchObject({ month: "2024-06", revenueSen: 41000, balanced: true });
 
   for (const [label, result] of [["dashboard", dashDefault], ["dashboard?month=2024-06", dashClosed]] as const) {
     const readPlans = result.plans.slice(1);
     for (const [idx, plan] of readPlans.entries()) {
       const text = plan.join("\n");
-      expect(text, `${label} query ${idx + 1} must not full-scan cost_lines or daily_sheets:\n${text}`).not.toMatch(/SCAN (?:cost_lines|l|daily_sheets|s)\b/);
+      expect(text, `${label} query ${idx + 1} must not full-scan cost_lines, daily_sheets, or operating_expenses:\n${text}`).not.toMatch(/SCAN (?:cost_lines|l|daily_sheets|s|operating_expenses)\b/);
       expect(text, `${label} query ${idx + 1} must use uq_daily_sheets_date:\n${text}`).toContain("uq_daily_sheets_date");
       expect(text, `${label} query ${idx + 1} must use ix_cost_lines_sheet:\n${text}`).toContain("ix_cost_lines_sheet");
     }
+    expect(result.plans[1].join("\n"), `${label} monthsQuery must use ix_operating_expenses_month`).toContain("ix_operating_expenses_month");
     for (const idx of [2, 3]) {
       const text = result.plans[idx].join("\n");
       expect(text, `${label} query ${idx} must use indexed date range:\n${text}`).toContain("uq_daily_sheets_date (date>? AND date<?)");
@@ -202,13 +206,25 @@ it("skips closed months and uses indexed date ranges on multi-year dashboard, ex
 
   const expMonthListPlan = expDefault.plans[1].join("\n");
   expect(expMonthListPlan, `expenses monthList must not touch cost_lines:\n${expMonthListPlan}`).not.toContain("cost_lines");
+  expect(expMonthListPlan, `expenses monthList must not full-scan operating_expenses:\n${expMonthListPlan}`).not.toMatch(/SCAN operating_expenses\b/);
   expect(expMonthListPlan, `expenses monthList must use uq_daily_sheets_date:\n${expMonthListPlan}`).toContain("uq_daily_sheets_date (date<?)");
+  expect(expMonthListPlan, `expenses monthList must use ix_operating_expenses_month:\n${expMonthListPlan}`).toContain("ix_operating_expenses_month (month<?)");
   const expListPlan = expDefault.plans[2].join("\n");
   expect(expListPlan, `expenses list active subquery must use bounded uq_daily_sheets_date:\n${expListPlan}`).toContain("uq_daily_sheets_date (date<?)");
 
   const closeMonthListPlan = closeDefault.plans[1].join("\n");
   expect(closeMonthListPlan, `close monthList must not touch cost_lines:\n${closeMonthListPlan}`).not.toContain("cost_lines");
+  expect(closeMonthListPlan, `close monthList must not full-scan operating_expenses:\n${closeMonthListPlan}`).not.toMatch(/SCAN operating_expenses\b/);
   expect(closeMonthListPlan, `close monthList must use uq_daily_sheets_date:\n${closeMonthListPlan}`).toContain("uq_daily_sheets_date (date<?)");
+  expect(closeMonthListPlan, `close monthList must use ix_operating_expenses_month:\n${closeMonthListPlan}`).toContain("ix_operating_expenses_month (month<?)");
+
+  expect(dashDefault.totalRowsRead, "dashboard total rows_read > 0").toBeGreaterThan(0);
+  expect(dashDefault.queries[1].rowsRead, "dashboard monthsQuery rows_read > 0").toBeGreaterThan(0);
+  expect(dashDefault.queries[2].rowsRead, "dashboard trend rows_read > 0").toBeGreaterThan(0);
+  expect(dashDefault.queries[3].rowsRead, "dashboard category rows_read > 0").toBeGreaterThan(0);
+  expect(expDefault.queries[1].rowsRead, "expenses month-list rows_read > 0").toBeGreaterThan(0);
+  expect(expDefault.queries[2].rowsRead, "expenses list rows_read > 0").toBeGreaterThan(0);
+  expect(closeDefault.queries[1].rowsRead, "close month-list rows_read > 0").toBeGreaterThan(0);
 
   expect(dashDefault.totalRowsRead, "dashboard total rows_read").toBeLessThan(8000);
   expect(dashDefault.queries[2].rowsRead, "dashboard trend rows_read").toBeLessThan(800);

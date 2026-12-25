@@ -73,7 +73,7 @@ function monthsQuery(current: string) {
       SELECT id,substr(date,1,7) AS month FROM daily_sheets
       WHERE date<=${`${current}-31`} AND substr(date,1,7) NOT IN (SELECT month FROM closed)
     ),
-    sheets AS (SELECT o.month,SUM(s.cash_sen) AS cash,SUM(s.tng_sen) AS tng FROM open_sheets o JOIN daily_sheets s ON s.id=o.id GROUP BY o.month),
+    sheets AS (SELECT o.month,SUM(s.cash_sen) AS cash,SUM(s.tng_sen) AS tng FROM open_sheets o CROSS JOIN daily_sheets s ON s.id=o.id GROUP BY o.month),
     costs AS (SELECT o.month,SUM(l.amount_sen) AS cost FROM open_sheets o CROSS JOIN cost_lines l ON l.daily_sheet_id=o.id GROUP BY o.month),
     expenses AS (
       SELECT month,SUM(amount_sen) AS operating FROM operating_expenses
