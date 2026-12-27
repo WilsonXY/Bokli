@@ -74,15 +74,16 @@ async function waitUntilReady(child, baseURL) {
     child[name].setEncoding("utf8").on("data", (text) => { if (!ready) output += text; process[name].write(text); });
   }
   child.once("close", () => { closed = true; });
-  for (let i = 0; ; i++) {
+  const deadline = Date.now() + 60_000;
+  for (;;) {
     if (closed) {
       const takenPort = Number(output.match(/Address already in use\D*127\.0\.0\.1:(\d+)/)?.[1]);
       const reason = takenPort ? `: port ${takenPort} is already in use` : "";
       throw Object.assign(new Error(`wrangler dev exited (${child.exitCode})${reason}`), { takenPort });
     }
-    ready = output.includes("Ready on") && await fetch(baseURL).then((r) => r.ok, () => false);
+    ready = output.includes("Ready on") && await fetch(baseURL, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
     if (ready) return;
-    if (i > 120) throw new Error('wrangler dev did not print "Ready on" and answer within 60 s');
+    if (Date.now() > deadline) throw new Error('wrangler dev did not print "Ready on" and answer within 60 s');
     await new Promise((r) => setTimeout(r, 500));
   }
 }
@@ -138,11 +139,11 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
     try {
       if (child) stopGroup(child);
     } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
     }
   };
   process.once("exit", stop);
-  for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(128 + os.constants.signals[signal]));
+  for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(128 + os.constants.signals[signal]));
   for (let starts = 1; ; starts++) {
     const serverPort = port ?? await freePort();
     let inspectorPort;
