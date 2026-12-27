@@ -17,7 +17,7 @@ export default defineConfig(async () => {
     plugins: [cloudflareTest(workers)],
     test: {
       include: ["workers/d1-tests/**/*.test.ts"],
-      setupFiles: ["workers/d1-tests/reset-storage.ts"],
+      setupFiles: ["workers/d1-tests/reset-storage.ts", "workers/d1-tests/unfinished-calls.ts"],
     },
   };
 });

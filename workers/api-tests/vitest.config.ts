@@ -22,5 +22,5 @@ export default defineConfig(async () => {
       },
     };
  assertLocalWorkerTestConfig(workers);
- return {plugins:[cloudflareTest(workers)],resolve:{alias:{"@":resolve("src")}},test:{include:["workers/api-tests/**/*.test.ts"],setupFiles:["workers/d1-tests/reset-storage.ts"]}};
+ return {plugins:[cloudflareTest(workers)],resolve:{alias:{"@":resolve("src")}},test:{include:["workers/api-tests/**/*.test.ts"],setupFiles:["workers/d1-tests/reset-storage.ts","workers/d1-tests/unfinished-calls.ts"]}};
 });
