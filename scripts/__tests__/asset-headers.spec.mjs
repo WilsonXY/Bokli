@@ -19,8 +19,8 @@ describe("static asset cache headers", () => {
   });
 
   it("never answers a missing asset with a page, which browsers would keep for a year", () => {
-    const config = JSON.parse(fs.readFileSync(path.join(root, "workers/wrangler.json"), "utf8"));
-    expect(config.assets.not_found_handling).toBe("none");
+    const config = fs.readFileSync(path.join(root, "workers/wrangler.json"), "utf8");
+    expect(config.match(/"not_found_handling".*/g)).toEqual(['"not_found_handling": "none"']);
   });
 
   it("keeps public/assets absent, because Vite copies public files without a content hash", () => {
@@ -33,6 +33,7 @@ describe("static asset cache headers", () => {
       cwd: root,
       stdio: "pipe",
       env: { ...process.env, NODE_ENV: "production" },
+      timeout: 110_000,
     });
     expect(fs.readFileSync(outHeadersPath, "utf8")).toBe(fs.readFileSync(publicHeadersPath, "utf8"));
     const assets = fs.readdirSync(outAssetsDir);
