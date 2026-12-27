@@ -14,8 +14,8 @@ exactly their existing SQLite/unit/deploy commands; run `test:d1` separately. CI
 
 No Cloudflare account, credentials, network deployment, Wrangler configuration
 or app SQLite path is used. The only database binding is `BOKLI_TEST_DB`. The
-configuration guard rejects remote bindings, Wrangler configs, shared storage,
-extra bindings and persistence overrides (including `data/` and `data-dev/`).
+configuration guard rejects remote bindings, Wrangler configs, extra
+bindings and persistence overrides (including `data/` and `data-dev/`).
 Use the checked-in command without pool/config CLI overrides: the guard checks
 this config object, not arbitrary overrides Vitest applies afterwards.
 The Cloudflare pool owns temporary storage, gives each test file its own and
@@ -50,8 +50,8 @@ under that name: its successor is `@cloudflare/vitest-plugin`. It brings its own
 newer Wrangler. The root `wrangler` dev dependency is the one `npx wrangler` runs,
 so it decides what deploys production; change it on purpose, never as a side
 effect of a test upgrade. The root `miniflare` is for
-`scripts/__tests__/worker-restart.spec.mjs`, at the pool's version so npm installs one
-copy. Worker types match the root Wrangler's runtime and the compatibility date (2026-03-10).
+`scripts/__tests__/worker-restart.spec.mjs`, at the pool's version so npm does
+not install another copy for it. Worker types match the root Wrangler's runtime and the compatibility date (2026-03-10).
 Local D1 does not establish remote CPU/quota limits, production auth, real-data imports,
 concurrent application saves or backup/restore readiness.
 
