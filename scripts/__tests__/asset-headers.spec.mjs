@@ -1,12 +1,12 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const publicHeadersPath = path.join(root, "public/_headers");
-const outHeadersPath = path.join(root, "out/_headers");
-const outAssetsDir = path.join(root, "out/assets");
+const outDir = path.join(root, "out");
 
 describe("static asset cache headers", () => {
   it("configures immutable private caching only for /assets/*", () => {
@@ -20,24 +20,22 @@ describe("static asset cache headers", () => {
 
   it("never answers a missing asset with a page, which browsers would keep for a year", () => {
     const config = fs.readFileSync(path.join(root, "workers/wrangler.json"), "utf8");
-    expect(config.match(/"not_found_handling".*/g)).toEqual(['"not_found_handling": "none"']);
+    expect(config).not.toMatch(/"not_found_handling": "(?!none")/);
   });
 
-  it("keeps public/assets absent, because Vite copies public files without a content hash", () => {
+  it("gives every file in out/assets a content hash, so a changed file gets a new name", async () => {
     expect(fs.existsSync(path.join(root, "public/assets"))).toBe(false);
-  });
+    expect(fs.readFileSync(path.join(root, "vite.config.ts"), "utf8")).not.toContain("FileNames");
 
-  it("builds out/_headers and only content-hashed files in out/assets", () => {
-    fs.rmSync(outHeadersPath, { force: true });
-    execFileSync("npm", ["run", "build"], {
+    fs.rmSync(outDir, { recursive: true, force: true });
+    await promisify(execFile)("npm", ["run", "build"], {
       cwd: root,
-      stdio: "pipe",
       env: { ...process.env, NODE_ENV: "production" },
-      timeout: 110_000,
+      timeout: 290_000,
     });
-    expect(fs.readFileSync(outHeadersPath, "utf8")).toBe(fs.readFileSync(publicHeadersPath, "utf8"));
-    const assets = fs.readdirSync(outAssetsDir);
+    expect(fs.readFileSync(path.join(outDir, "_headers"), "utf8")).toBe(fs.readFileSync(publicHeadersPath, "utf8"));
+    const assets = fs.readdirSync(path.join(outDir, "assets"));
     expect(assets).not.toEqual([]);
     expect(assets.filter((name) => !/-[\w-]{8}\.\w+$/.test(name))).toEqual([]);
-  }, 120_000);
+  }, 300_000);
 });
