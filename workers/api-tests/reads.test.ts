@@ -119,6 +119,9 @@ it("refuses a month with an out-of-range total without blocking the Operating Ex
   for(const path of ["dashboard?month=2026-02","dashboard?month=2026-01","expenses?month=2026-01","close?month=2026-01"]) expect((await read(path)).status,path).toBe(422);
   expect(await (await read("expenses?month=2026-02")).json()).toMatchObject({activeMonth:"2026-02",availableMonths:["2026-03","2026-02","2026-01"],summary:{revenueSen:700}});
   expect(await (await read("close?month=2026-02")).json()).toMatchObject({activeMonth:"2026-02",financials:{revenueSen:700}});
+  await env.BOKLI_DB.prepare("INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen) VALUES ('2026-01',100,0,100,0,100,100,0)").run();
+  expect((await read("dashboard?month=2026-01")).status,"the selected closed month still checks its live rows").toBe(422);
+  expect(await (await read("dashboard?month=2026-02")).json()).toMatchObject({tile:{month:"2026-02",revenueSen:700},tiles:[{month:"2026-02"},{month:"2026-01",status:"closed",revenueSen:100}]});
 });
 it.each([
   ["snapshot", "9007199254740992,0,0,0,0,0,0"],

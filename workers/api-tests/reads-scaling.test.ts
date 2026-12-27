@@ -141,7 +141,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("skips closed months and uses indexed date ranges on multi-year dashboard, expenses, and close reads", async () => {
+it("skips closed months and uses indexed date ranges on multi-year dashboard reads and month lists", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-01-15T04:00:00Z"));
   await seedFiveYears();
