@@ -82,7 +82,7 @@ async function waitUntilReady(child, baseURL) {
       throw Object.assign(new Error(`wrangler dev exited (${child.exitCode})${reason}`), { takenPort });
     }
     ready = output.includes("Ready on") && await fetch(baseURL, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
-    if (ready) return;
+    if (ready && !closed) return;
     if (Date.now() > deadline) throw new Error('wrangler dev did not print "Ready on" and answer within 60 s');
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -137,7 +137,7 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
   const stop = () => {
     process.off("exit", stop);
     try {
-      if (child) stopGroup(child);
+      if (child?.pid) stopGroup(child);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
     }
@@ -148,13 +148,13 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
     const serverPort = port ?? await freePort();
     let inspectorPort;
     do inspectorPort = await freePort(); while (inspectorPort === serverPort);
-    child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(serverPort),
+    const server = child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(serverPort),
       "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
-    child.once("exit", stopGroup.bind(null, child));
+    server.once("exit", () => { stopGroup(server); child = undefined; });
     const baseURL = `http://127.0.0.1:${serverPort}`;
     try {
-      await waitUntilReady(child, baseURL);
-      return { baseURL, stop, child, privateKey, kid };
+      await waitUntilReady(server, baseURL);
+      return { baseURL, stop, child: server, privateKey, kid };
     } catch (err) {
       if (!err.takenPort || err.takenPort === port || starts === MAX_STARTS) { stop(); throw err; }
       console.error(`==> ${err.message}; trying again with a new automatic port`);

@@ -115,7 +115,7 @@ it.each([
     const { child } = await startCloudLocal({ testIdentity: true, build: false });
     console.log("STARTED " + child.pid);
     ${ending};`;
-  const child = spawn(process.execPath, ["--input-type=module", "--eval", script], { stdio: ["ignore", "pipe", "ignore"] });
+  const child = spawn(process.execPath, ["--input-type=module", "--eval", script], { stdio: ["ignore", "pipe", "inherit"] });
   let output = "";
   child.stdout.setEncoding("utf8").on("data", (text) => { output += text; });
   await new Promise((resolve) => child.once("close", resolve));
