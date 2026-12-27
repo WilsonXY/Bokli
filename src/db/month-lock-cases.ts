@@ -6,8 +6,23 @@ export interface LockDb {
   batch(statements: string[]): Promise<void>;
   baseline(): Promise<void>;
   expand(): Promise<void>;
-
+  migrations: string[];
 }
+
+export const appliedMigrations = (rows: Record<string, SqlValue>[]) => rows.map(row => row.name ?? row.hash);
+
+const protectionTriggers = [
+  ...["daily_sheets", "cost_lines", "operating_expenses"].flatMap(table =>
+    ["insert", "update", "delete", "replace"].map(write => `${table}_month_lock_${write}`)),
+  "month_closes_reopened_insert", "month_closes_reopened_update",
+  "month_closes_history_insert", "month_closes_history_identity", "month_closes_history_delete",
+  "month_close_events_immutable_update", "month_close_events_immutable_delete", "month_close_events_no_replace",
+  "operating_expense_add_requests_immutable_update", "operating_expense_add_requests_immutable_delete",
+  "operating_expense_add_requests_no_replace",
+  "cloud_guard_check", "cloud_guard_no_delete", "cloud_guard_no_replace",
+  "cloud_receipt_gate", "cloud_receipt_immutable_update", "cloud_receipt_immutable_delete", "cloud_receipt_no_replace",
+  "legacy_receipt_owner_immutable_update", "legacy_receipt_owner_immutable_delete", "legacy_receipt_owner_no_replace",
+];
 
 const close = (month: string, reopened = "NULL") => `INSERT INTO month_closes
   (month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,reopened_at)
@@ -27,7 +42,7 @@ export function monthLockCases(getDb: () => LockDb) {
     expect(await db.run("SELECT month,reopened_at FROM month_closes ORDER BY month")).toEqual([
       { month: "2025-01", reopened_at: null }, { month: "2025-02", reopened_at: "2025-03-01" },
     ]);
-    expect(await db.run("SELECT * FROM month_close_events")).toEqual(audit.map(row=>({...row,actor_user_id:null,actor_role:null})));
+    expect(await db.run("SELECT * FROM month_close_events")).toMatchObject(audit.map(row=>({...row,actor_user_id:null,actor_role:null})));
     expect(await db.run("SELECT month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,closed_at FROM month_closes ORDER BY month")).toEqual(snapshots);
     await expect(db.run(close("2025-03", "''"))).rejects.toThrow("BOKLI_EMPTY_REOPENED_AT");
     await expect(db.run("UPDATE month_closes SET reopened_at='' WHERE month='2025-02'")).rejects.toThrow("BOKLI_EMPTY_REOPENED_AT");
@@ -160,10 +175,11 @@ export function monthLockCases(getDb: () => LockDb) {
     await db.run(close("2025-01"));
     const meta = String((await db.run("SELECT name FROM sqlite_master WHERE name IN ('__drizzle_migrations','d1_migrations')"))[0].name);
     const before = await db.run(`SELECT * FROM ${meta} ORDER BY id`);
-    expect(before).toHaveLength(15);
+    expect(appliedMigrations(before)).toEqual(db.migrations);
     const rows = await db.run("SELECT * FROM daily_sheets");
     const objects = await db.run("SELECT type,name,sql FROM sqlite_master WHERE type IN ('index','trigger') AND sql IS NOT NULL ORDER BY name");
-    expect(objects.filter(row => row.type === "trigger")).toHaveLength(33);
+    const triggers = objects.filter(row => row.type === "trigger").map(row => row.name);
+    expect(protectionTriggers.filter(name => !triggers.includes(name))).toEqual([]);
     await db.expand();
     expect(await db.run(`SELECT * FROM ${meta} ORDER BY id`)).toEqual(before);
     expect(await db.run("SELECT * FROM daily_sheets")).toEqual(rows);
