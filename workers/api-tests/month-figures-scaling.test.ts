@@ -166,7 +166,7 @@ it("uses indexed range and foreign-key lookups and keeps rows_read O(single mont
   expect(fiveYearRowsRead).toBe(oneYearRowsRead);
   expect(fiveYearRowsRead).toBeLessThan(1000);
   expect(measured.rowsRead).toBeGreaterThan(fiveYearRowsRead);
-  expect(measured.rowsRead).toBeLessThan(2500);
+  expect(measured.rowsRead).toBeLessThan(1500);
 }, 60000);
 
 it("totals exactly the Daily Sheets whose date starts with the month, as the month locks do", async () => {
