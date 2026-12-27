@@ -1,5 +1,6 @@
 import type { Actor } from "../writes";
-import { env, fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 export const issuer = "https://bokli-synthetic.cloudflareaccess.com";
 const algorithm = {name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"};
 export async function signingKey(kid = "synthetic-key") {

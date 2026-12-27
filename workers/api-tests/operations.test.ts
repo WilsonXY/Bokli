@@ -1,4 +1,5 @@
-import { env, fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { expect, it } from "vitest";
 import { adminActor, daily, expense, operationFixture, shown, writeFixture } from "./write-fixtures";
 

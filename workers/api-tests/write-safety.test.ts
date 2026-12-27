@@ -1,4 +1,5 @@
-import { env,fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { beforeEach,afterEach,expect,it,onTestFinished,vi } from "vitest";
 import { writeFixture,shown,daily,expense,records,instrument } from "./write-fixtures";
 let f:Awaited<ReturnType<typeof writeFixture>>;

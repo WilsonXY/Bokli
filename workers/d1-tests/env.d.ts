@@ -1,10 +1,7 @@
-/// <reference types="@cloudflare/vitest-pool-workers" />
-import type { D1Migration } from "cloudflare:test";
-import type { D1Database } from "@cloudflare/workers-types";
-
-declare module "cloudflare:test" {
-  interface ProvidedEnv {
-    BOKLI_TEST_DB: D1Database;
-    TEST_MIGRATIONS: D1Migration[];
+/// <reference types="@cloudflare/vitest-pool-workers/types" />
+declare namespace Cloudflare {
+  interface Env {
+    BOKLI_TEST_DB: import("@cloudflare/workers-types").D1Database;
+    TEST_MIGRATIONS: import("cloudflare:test").D1Migration[];
   }
 }

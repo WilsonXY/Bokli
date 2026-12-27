@@ -1,4 +1,5 @@
-import { applyD1Migrations, env, fetchMock } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import worker from "../index";
 import type { WorkerEnv } from "../auth";
@@ -7,7 +8,7 @@ let key: SigningKey;
 const staging = {APP_VERSION:"staging-0f720d6",ACCESS_HEALTH_SERVICE_ID:"operator-id.access",ACCESS_TEST_SERVICE_IDS:"operator-id.access,admin-id.access"};
 beforeAll(async()=>{key=await signingKey();});
 beforeEach(async()=>{
-  fetchMock.activate();fetchMock.disableNetConnect();
+  fetchMock.activate();
   await applyD1Migrations(env.BOKLI_DB,env.TEST_MIGRATIONS);
   await env.BOKLI_DB.batch([
     env.BOKLI_DB.prepare("INSERT INTO users(id,username,password_hash,role) VALUES (1,'mom','x','Operator'),(2,'katte','x','Admin')"),

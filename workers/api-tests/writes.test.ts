@@ -1,4 +1,5 @@
-import { applyD1Migrations, env, fetchMock } from "cloudflare:test";
+import { applyD1Migrations, env } from "cloudflare:test";
+import { fetchMock } from "./fetch-mock";
 import { beforeEach, afterEach, expect, it } from "vitest";
 import worker from "../index";
 import { signingKey, token, jwks, seedIdentity, type SigningKey } from "./jwt-fixtures";
@@ -6,7 +7,7 @@ import { signingKey, token, jwks, seedIdentity, type SigningKey } from "./jwt-fi
 let key: SigningKey;
 let jwt: string;
 beforeEach(async () => {
-  fetchMock.activate(); fetchMock.disableNetConnect();
+  fetchMock.activate();
   await applyD1Migrations(env.BOKLI_DB, env.TEST_MIGRATIONS);
   await seedIdentity();
   key = await signingKey(); jwt = await token(key);
