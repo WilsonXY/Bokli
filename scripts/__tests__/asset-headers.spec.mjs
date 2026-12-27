@@ -18,7 +18,16 @@ describe("static asset cache headers", () => {
     ]);
   });
 
-  it("emits out/_headers matching public/_headers during npm run build", () => {
+  it("never answers a missing asset with a page, which browsers would keep for a year", () => {
+    const config = JSON.parse(fs.readFileSync(path.join(root, "workers/wrangler.json"), "utf8"));
+    expect(config.assets.not_found_handling).toBe("none");
+  });
+
+  it("keeps public/assets absent, because Vite copies public files without a content hash", () => {
+    expect(fs.existsSync(path.join(root, "public/assets"))).toBe(false);
+  });
+
+  it("builds out/_headers and only content-hashed files in out/assets", () => {
     fs.rmSync(outHeadersPath, { force: true });
     execFileSync("npm", ["run", "build"], {
       cwd: root,
@@ -26,6 +35,8 @@ describe("static asset cache headers", () => {
       env: { ...process.env, NODE_ENV: "production" },
     });
     expect(fs.readFileSync(outHeadersPath, "utf8")).toBe(fs.readFileSync(publicHeadersPath, "utf8"));
-    expect(fs.readdirSync(outAssetsDir).length).toBeGreaterThan(0);
+    const assets = fs.readdirSync(outAssetsDir);
+    expect(assets).not.toEqual([]);
+    expect(assets.filter((name) => !/-[\w-]{8}\.\w+$/.test(name))).toEqual([]);
   }, 120_000);
 });
