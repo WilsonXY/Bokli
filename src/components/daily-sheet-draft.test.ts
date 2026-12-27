@@ -36,9 +36,9 @@ describe("a save in flight", () => {
   it("keeps a Cost Line edited mid-flight and gives unchanged rows their saved ids", () => {
     const saved = snapshot("100.00", "20.00", [line(500, "ice", 1), line(300, "gas", 2)]);
     const draft = run(
-      { type: "edited", field: "costLines", lines: [line(500, "ice", 1), line(300, "gas")] },
+      { type: "lineAdded", lines: [line(500, "ice", 1), line(300, "gas")], expandedIndex: 1 },
       { type: "saveStarted" },
-      { type: "edited", field: "costLines", lines: (prev) => prev.map((l, i) => (i === 1 ? { ...l, amountSen: 350 } : l)) },
+      { type: "lineEdited", index: 1, patch: { amountSen: 350 } },
       { type: "saved", date: day, snapshot: saved },
     );
     expect(draft.costLines).toEqual([line(500, "ice", 1), line(350, "gas")]);
@@ -61,7 +61,7 @@ describe("a save in flight", () => {
   });
 
   it("does not count the save gate tidying the rows as her edit", () => {
-    const draft = run({ type: "saveStarted" }, { type: "tidied", costLines: [line(500, "ice", 1)] });
+    const draft = run({ type: "saveStarted" }, { type: "saveChecked", costLines: [line(500, "ice", 1)], error: null });
     expect(draft.touched).toBe(false);
     expect(draft.touchedDuringSave).toEqual(new Set());
   });
@@ -153,7 +153,7 @@ describe("delete and revert", () => {
   it("reverts to the last saved figures", () => {
     const draft = run(
       { type: "edited", field: "cash", value: "5" },
-      { type: "edited", field: "costLines", lines: [] },
+      { type: "lineRemoved", index: 0 },
       { type: "reverted" },
     );
     expect(draft).toMatchObject({ cashInput: "100.00", costLines: [line(500, "ice", 1)] });
@@ -211,8 +211,7 @@ describe("Cost Lines paid from today's cash", () => {
   });
 
   it("counts ticking the box as an unsaved change, and unticking it as none", () => {
-    const tick = (paidFromCash: boolean): DraftEvent =>
-      ({ type: "edited", field: "costLines", lines: (prev) => prev.map((l) => ({ ...l, paidFromCash })) });
+    const tick = (paidFromCash: boolean): DraftEvent => ({ type: "lineEdited", index: 0, patch: { paidFromCash } });
     expect(isDraftModified(run(tick(true)))).toBe(true);
     expect(isDraftModified(run(tick(true), tick(false)))).toBe(false);
   });
@@ -240,5 +239,122 @@ describe("Cost Lines paid from today's cash", () => {
     const blank: CostLineItem = { category: "restock", amountSen: 0, amountInput: "", note: "", ids: [] };
     expect(createNewCostLine([{ ...blank, paidFromCash: true }])).toMatchObject({ reopenedPartial: true, expandedIndex: 0 });
     expect(createNewCostLine([blank])).toMatchObject({ reopenedPartial: false });
+  });
+});
+
+describe("the question, the open row and the error markers", () => {
+  const restock = line(8000, "veg", 1);
+  const gas = line(2000, "gas", 2);
+  const other: CostLineItem = { category: "other", amountSen: 1250, note: "ice", id: 3, ids: [3] };
+  const three = snapshot("100", "20", [restock, gas, other], "v1");
+  const nothing = { pendingDeleteIndex: null, expandedIndex: null, noteErrorIndex: null, costAmountErrorIndex: null };
+  const pointingAt = (index: number): DailySheetDraft =>
+    ({ ...newDraft(day, three), pendingDeleteIndex: index, expandedIndex: index, noteErrorIndex: index, costAmountErrorIndex: index });
+  const from = (draft: DailySheetDraft, ...events: DraftEvent[]) => events.reduce(draftReducer, draft);
+  const load = (costLines: CostLineItem[], cash = "100", date = day): DraftEvent => ({ type: "loaded", date, snapshot: snapshot(cash, "20", costLines) });
+
+  it("let go of the line when a refresh brings different rows", () => {
+    expect(from(pointingAt(0), load([gas, other]))).toMatchObject({ ...nothing, costLines: [gas, other] });
+  });
+
+  it("open the only row a refresh leaves, or its unfinished one, and nothing else", () => {
+    expect(from(pointingAt(2), load([gas]))).toMatchObject({ ...nothing, expandedIndex: 0 });
+    expect(from(pointingAt(0), load([gas, line(0)]))).toMatchObject({ ...nothing, expandedIndex: 1 });
+  });
+
+  it("stay put when a refresh brings the same figures, also under new ids", () => {
+    const at1 = { pendingDeleteIndex: 1, expandedIndex: 1, noteErrorIndex: 1, costAmountErrorIndex: 1 };
+    const resaved = [restock, gas, other].map((l, i) => ({ ...l, id: 11 + i, ids: [11 + i] }));
+    expect(from(pointingAt(1), load([restock, gas, other]))).toMatchObject(at1);
+    expect(from(pointingAt(1), load(resaved))).toMatchObject({ ...at1, costLines: resaved });
+    expect(from(newDraft(day, snapshot("100", "20", [gas])), { type: "rowToggled", index: 0 }, load([gas])).expandedIndex).toBeNull();
+  });
+
+  it("let go on another date, even one with the same figures", () => {
+    expect(from(pointingAt(1), load([restock, gas, other], "100", "2026-05-16"))).toMatchObject(nothing);
+  });
+
+  it("stay on her rows when a refresh keeps what she typed", () => {
+    const draft = from(pointingAt(1), { type: "edited", field: "cash", value: "5" }, load([gas]));
+    expect(draft).toMatchObject({ pendingDeleteIndex: 1, expandedIndex: 1, costLines: [restock, gas, other] });
+  });
+
+  it("let go when a save returns different rows, and stay when it returns the same ones", () => {
+    const saved = (costLines: CostLineItem[]): DraftEvent => ({ type: "saved", date: day, snapshot: snapshot("100", "20", costLines) });
+    expect(from(pointingAt(0), { type: "saveStarted" }, saved([other, gas, restock]))).toMatchObject(nothing);
+    expect(from(pointingAt(1), { type: "saveStarted" }, saved([restock, gas, other]))).toMatchObject({ expandedIndex: 1, pendingDeleteIndex: 1 });
+  });
+
+  it("keep the same line open after Discard, wherever it is in the saved rows", () => {
+    const removedThenOpened = from(newDraft(day, three), { type: "lineRemoved", index: 0 }, { type: "rowToggled", index: 0 });
+    expect(removedThenOpened.expandedIndex).toBe(0);
+    expect(from(removedThenOpened, { type: "reverted" })).toMatchObject({ ...nothing, expandedIndex: 1 });
+    expect(from(newDraft(day, three), { type: "lineEdited", index: 2, patch: { amountSen: 0, note: "" } }, { type: "reverted" }).expandedIndex).toBe(2);
+  });
+
+  it("close on Discard when another device saved since, as its rows cannot be matched to hers", () => {
+    const resaved = [gas, restock, other].map((l, i) => ({ ...l, id: 11 + i, ids: [11 + i] }));
+    const draft = from(pointingAt(1), { type: "lineEdited", index: 1, patch: { amountSen: 1 } }, load(resaved));
+    expect(draft.expandedIndex).toBe(1);
+    expect(from(draft, { type: "reverted" })).toMatchObject({ ...nothing, costLines: resaved });
+  });
+
+  it("close when the check before saving passes, and leave rows a refresh just brought", () => {
+    expect(from(pointingAt(1), load([gas, other], "90"), { type: "saveChecked", error: null })).toMatchObject({ ...nothing, costLines: [gas, other] });
+  });
+
+  it("close a line that Discard throws away", () => {
+    const added = from(newDraft(day, three), { type: "lineRemoved", index: 0 }, { type: "lineAdded", lines: [gas, other, line(0)], expandedIndex: 2 });
+    expect(added.expandedIndex).toBe(2);
+    expect(from(added, { type: "reverted" }).expandedIndex).toBeNull();
+  });
+
+  it("follow the open row when a line above it is removed, and close with their own line", () => {
+    expect(from(pointingAt(2), { type: "lineRemoved", index: 0 })).toMatchObject({ ...nothing, expandedIndex: 1 });
+    expect(from(pointingAt(1), { type: "lineRemoved", index: 1 })).toMatchObject(nothing);
+    expect(from(pointingAt(0), { type: "lineRemoved", index: 2 })).toMatchObject({ ...nothing, expandedIndex: 0 });
+  });
+
+  it("follow their lines when opening a row merges the rows", () => {
+    const unnamed: CostLineItem = { category: "other", amountSen: 1250, note: "" };
+    const draft = from(
+      newDraft(day, three),
+      { type: "saveChecked", costLines: [gas, line(300, "gas"), unnamed, restock], error: { index: 2, field: "note" } },
+      { type: "rowToggled", index: 3 },
+    );
+    expect(draft.costLines.map((l) => l.amountSen)).toEqual([2300, 1250, 8000]);
+    expect(draft).toMatchObject({ ...nothing, expandedIndex: 2, noteErrorIndex: 1 });
+  });
+
+  it("clear a marker once its own field is edited, not another line's", () => {
+    const flagged = (field: "amount" | "note") => from(newDraft(day, three), { type: "saveChecked", costLines: three.costLines, error: { index: 2, field } });
+    expect(flagged("amount")).toMatchObject({ ...nothing, expandedIndex: 2, costAmountErrorIndex: 2 });
+    expect(flagged("note")).toMatchObject({ ...nothing, expandedIndex: 2, noteErrorIndex: 2 });
+    const edit = (index: number, patch: Partial<CostLineItem>): DraftEvent => ({ type: "lineEdited", index, patch });
+    expect(from(flagged("note"), edit(2, { note: "i" })).noteErrorIndex).toBeNull();
+    expect(from(flagged("note"), edit(2, { category: "gas" })).noteErrorIndex).toBeNull();
+    expect(from(flagged("note"), edit(2, { amountSen: 5 })).noteErrorIndex).toBe(2);
+    expect(from(flagged("note"), edit(1, { note: "x" }))).toMatchObject({ noteErrorIndex: 2, expandedIndex: 1 });
+    expect(from(flagged("amount"), edit(2, { amountInput: "5" })).costAmountErrorIndex).toBeNull();
+    expect(from(flagged("amount"), edit(2, { note: "i" })).costAmountErrorIndex).toBe(2);
+  });
+
+  it("all close when the day is deleted", () => {
+    expect(from(pointingAt(1), { type: "deleted", date: day })).toMatchObject(nothing);
+  });
+});
+
+describe("what a refresh does to the screen", () => {
+  const fresh = snapshot("130.00", "20.00", [line(500, "ice", 1)]);
+  const load: DraftEvent = { type: "loaded", date: day, snapshot: fresh };
+
+  it("is decided from the edits before it, even one made in the same moment", () => {
+    expect(run({ type: "edited", field: "cash", value: "5" }, load)).toMatchObject({ cashInput: "5", filledFrom: loaded.filledFrom });
+    expect(run(load, { type: "edited", field: "cash", value: "5" })).toMatchObject({ cashInput: "5", filledFrom: fresh });
+  });
+
+  it("reports a refill each time the page data replaces the draft, also with the same figures", () => {
+    const again = { ...loaded.baseline };
+    expect(run({ type: "loaded", date: day, snapshot: again }).filledFrom).toBe(again);
   });
 });
