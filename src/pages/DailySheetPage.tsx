@@ -17,6 +17,7 @@ async function load(query: string) {
       category: l.category as CostCategory,
       amountSen: l.amountSen,
       note: l.note,
+      paidFromCash: l.paidFromCash,
     })),
     savedSheet: data ? { id: data.sheet.id, updatedAt: data.sheet.updatedAt } : null,
   };

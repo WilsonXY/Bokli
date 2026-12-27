@@ -75,14 +75,15 @@ export const costLines = sqliteTable(
     category: text("category").notNull(),
     note: text("note"),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    paidFromCash: integer("paid_from_cash", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     index("ix_cost_lines_sheet").on(t.dailySheetId),
     uniqueIndex("uq_cost_lines_sheet_category_note")
-      .on(t.dailySheetId, t.category, t.note)
+      .on(t.dailySheetId, t.category, t.note, t.paidFromCash)
       .where(sql`${t.note} IS NOT NULL`),
     uniqueIndex("uq_cost_lines_sheet_category_null_note")
-      .on(t.dailySheetId, t.category)
+      .on(t.dailySheetId, t.category, t.paidFromCash)
       .where(sql`${t.note} IS NULL`),
     check(
       "chk_cost_lines_category",

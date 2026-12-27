@@ -14,6 +14,7 @@ export interface CostLineItem {
   note?: string | null;
   clientId?: string;
   amountInput?: string;
+  paidFromCash?: boolean;
 }
 
 export function normalizeNote(note?: unknown): string {
@@ -62,6 +63,14 @@ export function senToDecimalStr(sen: number): string {
   return cents === "00" ? `${ringgit}` : `${ringgit}.${cents}`;
 }
 
+export function paidFromCashSen(lines: Pick<CostLineItem, "amountSen" | "paidFromCash">[]): bigint {
+  return lines.reduce((acc, line) => (line.paidFromCash ? acc + BigInt(line.amountSen) : acc), 0n);
+}
+
+export function cashLeftInput(cashRevenueSen: number, lines: CostLineItem[]): string {
+  return senToDecimalStr(Number(BigInt(cashRevenueSen) - paidFromCashSen(lines)));
+}
+
 function extractCostLineIds(line: CostLineItem): number[] {
   return [
     ...(line.ids ?? []),
@@ -87,6 +96,7 @@ function toMergedCostLine(group: CostLineGroup<CostLineItem>): CostLineItem {
     amountInput: senToDecimalStr(group.amountSen),
     ids,
     clientId: group.members.find((m) => m.clientId !== undefined)?.clientId,
+    paidFromCash: group.paidFromCash,
   };
 }
 
@@ -135,6 +145,7 @@ function normalizeLoadedCostLine(line: CostLineItem): CostLineItem {
     amountInput: line.amountInput ?? senToDecimalStr(line.amountSen),
     ids: extractCostLineIds(line),
     clientId: line.clientId,
+    paidFromCash: line.paidFromCash,
   };
 }
 
@@ -178,7 +189,8 @@ function isUntouchedCostLinePlaceholder(line: CostLineItem): boolean {
     line.amountSen <= 0 &&
     (line.amountInput ?? "").trim() === "" &&
     (line.note ?? "").trim() === "" &&
-    line.category === NEW_COST_LINE_CATEGORY
+    line.category === NEW_COST_LINE_CATEGORY &&
+    !line.paidFromCash
   );
 }
 
@@ -242,9 +254,9 @@ export function findConsolidatedLineIndex(
       if (mergedWithIdsIdx !== -1) return mergedWithIdsIdx;
     }
 
-    const targetKey = costLineIdentityKey(targetLine.category, targetLine.note);
+    const targetKey = costLineIdentityKey(targetLine);
     const keyIdx = consolidated.findIndex(
-      (l) => l.amountSen > 0 && costLineIdentityKey(l.category, l.note) === targetKey
+      (l) => l.amountSen > 0 && costLineIdentityKey(l) === targetKey
     );
     if (keyIdx !== -1) return keyIdx;
   }
@@ -316,11 +328,11 @@ export function toggleCostLineExpansion(
     }
   }
 
-  const clickedKey = costLineIdentityKey(clickedLine.category, clickedLine.note);
+  const clickedKey = costLineIdentityKey(clickedLine);
   const wasMergedAway =
     clickedLine.amountSen > 0 &&
     lines.slice(0, clickedIndex).some(
-      (l) => l.amountSen > 0 && costLineIdentityKey(l.category, l.note) === clickedKey
+      (l) => l.amountSen > 0 && costLineIdentityKey(l) === clickedKey
     );
 
   const targetIdx = findConsolidatedLineIndex(clickedLine, consolidated);
@@ -357,6 +369,7 @@ export function rebaseCostLinesAfterSave(
         !claimed.has(i) &&
         saved.category === line.category &&
         saved.amountSen === line.amountSen &&
+        Boolean(saved.paidFromCash) === Boolean(line.paidFromCash) &&
         normalizeNote(saved.note) === normalizeNote(line.note)
     );
     if (matchIdx === -1) {
@@ -415,6 +428,7 @@ export function isDraftModified(draft: DraftFigures & { baseline: DraftFigures }
     return (
       curr.category !== base.category ||
       curr.amountSen !== base.amountSen ||
+      Boolean(curr.paidFromCash) !== Boolean(base.paidFromCash) ||
       normalizeNote(curr.note) !== normalizeNote(base.note) ||
       !areIdsEqual(curr.ids, base.ids)
     );

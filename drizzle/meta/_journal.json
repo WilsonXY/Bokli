@@ -99,6 +99,13 @@
       "when": 1797695645805,
       "tag": "0013_expense_changed_code",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797980625986,
+      "tag": "0014_cost_line_paid_from_cash",
+      "breakpoints": true
     }
   ]
 }

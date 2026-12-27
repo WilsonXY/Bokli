@@ -292,6 +292,18 @@ describe("schema sanity", () => {
       expect(rows.n).toBe(7);
     });
 
+    it("allows one row paid from today's cash beside one that was not, but not two of a kind", () => {
+      const id = sheet("2025-01-06");
+      for (const note of ["Rice", null]) {
+        const insertPaid = () =>
+          db.insert(costLines).values({ dailySheetId: id, amountSen: 100, category: "restock", note, paidFromCash: true }).run();
+        insertLine(id, "restock", note);
+        insertPaid();
+        expect(insertPaid).toThrow(/UNIQUE/);
+        expect(() => insertLine(id, "restock", note)).toThrow(/UNIQUE/);
+      }
+    });
+
     it("rejects an UPDATE that moves a row onto an existing identity", () => {
       const id = sheet("2025-01-05");
       insertLine(id, "restock", null);
@@ -437,7 +449,9 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
 
         migrate(opened.db, { migrationsFolder: full });
 
-        expect(raw.prepare("SELECT * FROM cost_lines ORDER BY id").all()).toEqual(before);
+        expect(raw.prepare("SELECT * FROM cost_lines ORDER BY id").all()).toEqual(
+          before.map((row) => ({ ...(row as object), paid_from_cash: 0 })),
+        );
         expect(raw.prepare("SELECT * FROM month_closes").all()).toEqual(closeBefore);
         const seq = Object.fromEntries(
           (

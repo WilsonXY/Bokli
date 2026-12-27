@@ -2,12 +2,14 @@ export interface GroupableCostLine {
   category: string;
   note?: unknown;
   amountSen: number | bigint;
+  paidFromCash?: boolean;
 }
 
 export interface CostLineGroup<T extends GroupableCostLine> {
   category: T["category"];
   note: string | null;
   amountSen: number;
+  paidFromCash: boolean;
   members: T[];
   indexes: number[];
 }
@@ -24,8 +26,8 @@ export function normalizeCostLineNote(note: unknown): string | null {
   return note.trim() || null;
 }
 
-export function costLineIdentityKey(category: string, note: unknown): string {
-  return `${category}\u0000${normalizeCostLineNote(note) ?? ""}`;
+export function costLineIdentityKey(line: Omit<GroupableCostLine, "amountSen">): string {
+  return `${line.category}\u0000${line.paidFromCash ? "cash" : ""}\u0000${normalizeCostLineNote(line.note) ?? ""}`;
 }
 
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
@@ -55,7 +57,7 @@ export function groupCostLines<T extends GroupableCostLine>(
 
   lines.forEach((line, index) => {
     const amount = toSafeSen(line.amountSen, index);
-    const key = costLineIdentityKey(line.category, line.note);
+    const key = costLineIdentityKey(line);
     const groupIdx = byKey.get(key);
 
     if (groupIdx === undefined) {
@@ -65,6 +67,7 @@ export function groupCostLines<T extends GroupableCostLine>(
         category: line.category,
         note: normalizeCostLineNote(line.note),
         amountSen: Number(amount),
+        paidFromCash: line.paidFromCash ?? false,
         members: [line],
         indexes: [index],
       });
