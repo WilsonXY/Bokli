@@ -249,6 +249,35 @@ async function doubleTapIsOneStepBack(page) {
   await page.waitForURL((url) => url.pathname === "/" && !url.search);
   await page.locator('button[title="Next Day"]:disabled').waitFor();
 }
+const expectFocused = async (field, what) => {
+  for (let i = 0; i < 20; i++) {
+    if (await field.evaluate((el) => el === document.activeElement)) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`${what} is not focused`);
+};
+async function savingTwiceFocusesTheFieldWithTheError(page, field, message) {
+  for (const attempt of ["first", "second"]) {
+    await page.getByRole("button", { name: "Save Sheet" }).click();
+    await costs(page).getByRole("alert").filter({ hasText: message }).waitFor();
+    await expectFocused(field, `the field with the error, ${attempt} save,`);
+    await field.blur();
+  }
+}
+async function discardKeepsTheSameLineOpen(page, shot) {
+  await costs(page).getByRole("button", { name: /^Delete.*Restock/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expectRows(page, "RM12.50");
+  await costRows(page).first().click();
+  await expectValue(costs(page).getByPlaceholder("Describe this cost (required)"), "ice");
+  await page.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard Changes" }).click();
+  await expectRows(page, "RM90.00 RM12.50");
+  const open = await costRows(page).evaluateAll((rows) => rows.map((row) => row.getAttribute("aria-expanded")).join(" "));
+  if (open !== "false true") throw new Error(`open rows after Discard: ${open}, want the second`);
+  await shot("discard-keeps-line-open");
+  await costRows(page).nth(1).click();
+}
 async function costPaidFromTodaysCashIsAddedBackOnce(page, shot) {
   const cash = page.locator("#cash-input");
   const addedBack = page.locator("#cash-input-added-back");
@@ -342,9 +371,11 @@ export default async function flow({ page, shot, openAs }) {
   await page.locator("#cash-input").fill("500.00");
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
-  await page.locator('input[inputmode="decimal"]').last().fill("12.50");
-  await page.getByRole("button", { name: "Save Sheet" }).click();
-  await page.getByText("Note is required when category is 'Other'").filter({ visible: true }).first().waitFor();
+  const newAmount = page.locator('input[inputmode="decimal"]').last();
+  await savingTwiceFocusesTheFieldWithTheError(page, newAmount, "Please enter a valid amount");
+  await shot("zero-amount-focused");
+  await newAmount.fill("12.50");
+  await savingTwiceFocusesTheFieldWithTheError(page, page.getByPlaceholder("Describe this cost (required)"), "Note is required when category is 'Other'");
   if (await page.getByRole("button", { name: "Confirm & Save" }).count()) throw new Error("confirm dialog opened without the note");
   await expectStored(page, "cash 45000, tng 12050, costs restock:8000:");
   await shot("other-needs-note");
@@ -375,6 +406,7 @@ export default async function flow({ page, shot, openAs }) {
   await expectStored(page, "cash 50000, tng 12050, costs other:1250:ice,restock:9000:");
   await page.reload();
   await expectRows(page, "RM90.00 RM12.50");
+  await discardKeepsTheSameLineOpen(page, shot);
 
   const other = await openAs("mom");
   await setLanguage(other, "en");
