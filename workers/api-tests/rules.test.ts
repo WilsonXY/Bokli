@@ -115,10 +115,15 @@ describe("Daily Sheet save", () => {
 });
 
 describe("Login email", () => {
-  it.each([[undefined],[null],[42],[""],["mom"],["mom@example.invalid@example.invalid"]])("refuses %j as an unknown identity, saving nothing", async email => {
+  it.each([[undefined],[null],[42],[""],["  "],["mom"],["mo m@example.invalid"],["m\u00f3m@example.invalid"],[["mom@example.invalid"]],["mom@example.invalid@example.invalid"]])("refuses %j as an unknown identity, saving nothing", async email => {
     const f = await operationFixture();
     await expect(f.run("sheet.save", day("2026-01-02"), {...momActor,email})).rejects.toMatchObject({status:403,code:"unknownIdentity"});
     expect(await count("cloud_operation_receipts")).toBe(0);
+  });
+
+  it("saves for a login email with capitals and outer spaces", async () => {
+    const f = await operationFixture();
+    expect((await f.run("sheet.save", day("2026-01-02"), {...momActor,email:" MOM@Example.Invalid "})).status).toBe(201);
   });
 });
 
