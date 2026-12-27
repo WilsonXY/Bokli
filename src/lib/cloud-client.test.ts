@@ -106,10 +106,26 @@ it("sends a Daily Sheet delete as a query with no body", async () => {
   expect(sent[0]).toMatchObject({ method: "DELETE", url: "/api/cloud-v1/sheets?date=2026-10-01&id=3&updatedAt=2026-10-01T01%3A00%3A00.000Z", body: "" });
 });
 
-it("turns a failure before sending into a translatable error", async () => {
-  vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
+it.each<[string, () => Promise<Response>, string]>([
+  ["no connection", async () => lost(), "network"],
+  ["a refusal with a code", async () => Response.json({ code: "unknownIdentity" }, { status: 403 }), "unknownIdentity"],
+  ["an error page with no code", async () => new Response("<h1>Bad gateway</h1>", { status: 502 }), "saveError"],
+])("gives a failure before sending a code: %s", async (_, answer, code) => {
+  vi.stubGlobal("fetch", answer);
   const { save } = await page();
-  expect(await save("expense.delete", { expenses: [{ id: 1, amountSen: 100 }] })).toEqual({ saved: false, error: { error: "Failed to fetch", code: undefined } });
+  expect(await save("expense.delete", { expenses: [{ id: 1, amountSen: 100 }] })).toMatchObject({ saved: false, error: { code } });
+});
+
+it("gives a refusal that arrives without a code the general one", async () => {
+  const { save } = await page();
+  replies.push(() => new Response("<h1>Too many requests</h1>", { status: 429 }));
+  expect(await save("sheet.save", sheet(100))).toMatchObject({ saved: false, error: { code: "saveError" } });
+});
+
+it("leaves a read's own timeout as a timeout, not a lost connection", async () => {
+  vi.stubGlobal("fetch", async () => { throw new DOMException("too slow", "TimeoutError"); });
+  const { cloudRead } = await page();
+  await expect(cloudRead("history")).rejects.toMatchObject({ name: "TimeoutError" });
 });
 
 it("tells the Expenses screen once which unconfirmed adds went through", async () => {

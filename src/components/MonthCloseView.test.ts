@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
 import { renderInRouter } from "./render-in-router";
 
@@ -6,6 +6,7 @@ import {
   MonthCloseView,
   computeReconciliationGating,
   submitMonthClose,
+  type ReconciliationGatingResult,
 } from "./MonthCloseView";
 import { DICTIONARY } from "@/lib/i18n";
 import { tryParseSen } from "@/lib/money";
@@ -80,6 +81,11 @@ describe("variance colours: short of the books in red, over in blue", () => {
 });
 
 describe("MonthCloseView variance-gating", () => {
+  it("a passed check always has both amounts", () => {
+    type Passed = Extract<ReconciliationGatingResult, { validationError: null }>;
+    expectTypeOf<Passed["cashOnHandSen"]>().toEqualTypeOf<bigint>();
+    expectTypeOf<Passed["tngOnHandSen"]>().toEqualTypeOf<bigint>();
+  });
   describe("variance != 0 requires note (blocks submit and requires explanation)", () => {
     it("pure gating: blocks close when variance is non-zero and note is empty", () => {
       const gating = computeReconciliationGating({
@@ -272,7 +278,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     hasSheetsInMonth?: boolean;
     confirmEmpty?: boolean;
     submitting?: boolean;
-    reply?: { saved: true; result: never } | { saved: false; error: { error?: string; code?: string } };
+    reply?: { saved: true; result: never } | { saved: false; error: { error?: string; code: string } };
   }) {
     const closeNote = overrides.closeNote ?? "";
     const confirmEmpty = overrides.confirmEmpty ?? false;
@@ -402,12 +408,12 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     const deps = setup({
       cashInput: "300.00",
       tngInput: "200.00",
-      reply: { saved: false, error: { error: "Unauthorized" } },
+      reply: { saved: false, error: { code: "closeChanged" } },
     });
     await submitMonthClose(deps);
 
     expect(deps.saveImpl).toHaveBeenCalledTimes(1);
-    expect(deps.setErrorMessage).toHaveBeenLastCalledWith(t.unauthorizedError);
+    expect(deps.setErrorMessage).toHaveBeenLastCalledWith(t.closeChangedError);
     expect(deps.setSuccessMessage).not.toHaveBeenCalled();
     expect(deps.onClosed).not.toHaveBeenCalled();
     expect(deps.setSubmitting.mock.calls).toEqual([[true], [false]]);

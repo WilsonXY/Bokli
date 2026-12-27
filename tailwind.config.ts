@@ -70,12 +70,12 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          "var(--font-noto-sans-sc)",
-          "'Noto Sans SC'",
-          "'PingFang SC'",
-          "'Microsoft YaHei'",
           "-apple-system",
           "BlinkMacSystemFont",
+          '"PingFang SC"',
+          '"Hiragino Sans GB"',
+          '"Noto Sans CJK SC"',
+          '"Microsoft YaHei"',
           "sans-serif",
         ],
       },

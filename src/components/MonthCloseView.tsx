@@ -52,18 +52,22 @@ export interface MonthCloseViewProps {
   initialErrorMessage?: string | null;
 }
 
-export interface ReconciliationGatingResult {
-  cashOnHandSen: bigint | null;
-  tngOnHandSen: bigint | null;
+export type ReconciliationGatingResult = {
   cashError: boolean;
   tngError: boolean;
   hasParseError: boolean;
   actualCountedSen: bigint | null;
   varianceSen: bigint | null;
   isBalanced: boolean;
-  canClose: boolean;
-  validationError: "invalidAmount" | "emptyMonthError" | "varianceNoteRequired" | null;
-}
+} & (
+  | { canClose: true; validationError: null; cashOnHandSen: bigint; tngOnHandSen: bigint }
+  | {
+      canClose: false;
+      validationError: "invalidAmount" | "emptyMonthError" | "varianceNoteRequired";
+      cashOnHandSen: bigint | null;
+      tngOnHandSen: bigint | null;
+    }
+);
 
 export function computeReconciliationGating(params: {
   cashInput: string;
@@ -87,27 +91,17 @@ export function computeReconciliationGating(params: {
     actualCountedSen !== null ? actualCountedSen - params.expectedNetSen : null;
   const isBalanced = varianceSen !== null && varianceSen === 0n;
 
-  let validationError: "invalidAmount" | "emptyMonthError" | "varianceNoteRequired" | null = null;
-  if (hasParseError || cashOnHandSen === null || tngOnHandSen === null) {
-    validationError = "invalidAmount";
-  } else if (!params.hasSheetsInMonth && !params.confirmEmpty) {
-    validationError = "emptyMonthError";
-  } else if (!isBalanced && !params.closeNote.trim()) {
-    validationError = "varianceNoteRequired";
+  const figures = { cashError, tngError, hasParseError, actualCountedSen, varianceSen, isBalanced, cashOnHandSen, tngOnHandSen };
+  if (cashOnHandSen === null || tngOnHandSen === null) {
+    return { ...figures, canClose: false, validationError: "invalidAmount" };
   }
-
-  return {
-    cashOnHandSen,
-    tngOnHandSen,
-    cashError,
-    tngError,
-    hasParseError,
-    actualCountedSen,
-    varianceSen,
-    isBalanced,
-    canClose: validationError === null,
-    validationError,
-  };
+  if (!params.hasSheetsInMonth && !params.confirmEmpty) {
+    return { ...figures, canClose: false, validationError: "emptyMonthError" };
+  }
+  if (!isBalanced && !params.closeNote.trim()) {
+    return { ...figures, canClose: false, validationError: "varianceNoteRequired" };
+  }
+  return { ...figures, cashOnHandSen, tngOnHandSen, canClose: true, validationError: null };
 }
 
 export interface SubmitMonthCloseParams {
@@ -146,15 +140,13 @@ export async function submitMonthClose({
     setErrorMessage(t[gating.validationError]);
     return;
   }
-  const cashOnHandSen = gating.cashOnHandSen!;
-  const tngOnHandSen = gating.tngOnHandSen!;
 
   setSubmitting(true);
 
   const reply = await saveImpl("month.close", {
     month: currentMonth,
-    cashOnHandSen: Number(cashOnHandSen),
-    tngOnHandSen: Number(tngOnHandSen),
+    cashOnHandSen: Number(gating.cashOnHandSen),
+    tngOnHandSen: Number(gating.tngOnHandSen),
     note: closeNote.trim() || undefined,
     confirmEmpty,
   });
