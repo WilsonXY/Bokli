@@ -80,7 +80,7 @@ caller-scoped results with a `first-primary` D1 session. Names are `sheet.save`,
 It returns `{saved:false}` or `{saved:true,status,result}`. The older
 `GET expenses?idempotencyKey=<key>` uses the same caller-scoped resolution (the screens no longer call it).
 Expense adds preserve 200/201, `merged`, `alreadySaved` and replay semantics.
-Every write without an `Idempotency-Key` is refused with 400 `saveError`; the Worker never makes one up.
+An otherwise valid write without an `Idempotency-Key` is refused with 400 `saveError`; the Worker never makes one up.
 
 Historical ledger rows contain no actor. `legacy_expense_receipt_owners` supplies
 explicit, verified imported ownership without editing the ledger or guessing.
