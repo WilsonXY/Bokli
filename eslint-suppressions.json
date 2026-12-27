@@ -19,11 +19,6 @@
       "count": 5
     }
   },
-  "scripts/cloud-local.mjs": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "scripts/cloud-soak-report.mjs": {
     "local/no-comments": {
       "count": 2

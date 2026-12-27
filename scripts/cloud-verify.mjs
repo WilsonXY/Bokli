@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { freePort, startCloudLocal, signTestJwt, TEST_EMAILS } from "./cloud-local.mjs";
+import { startCloudLocal, signTestJwt, TEST_EMAILS } from "./cloud-local.mjs";
 
 const args = process.argv.slice(2);
 const flowPath = args.find((a) => a.endsWith(".mjs"));
@@ -32,7 +32,7 @@ fs.mkdirSync(evidence, { recursive: true });
 
 const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 };
 const server = stagingURL ? { baseURL: stagingURL, stop() {} }
-  : await startCloudLocal({ port: await freePort(), testIdentity: true, build: !args.includes("--no-build") });
+  : await startCloudLocal({ testIdentity: true, build: !args.includes("--no-build") });
 const browser = await chromium.launch({ headless: true });
 const contexts = [];
 let shots = 0;
