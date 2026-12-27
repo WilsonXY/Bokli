@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { useEffect, useReducer, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
 import { save, saveSheet } from "@/lib/cloud-client";
@@ -311,7 +311,7 @@ export function DailySheetForm({
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const snapshot = {
       updatedAt: savedSheetUpdatedAt,
       cashInput: initialCashInput !== undefined ? initialCashInput : cashLeftInput(initialCashSen, initialCostLines),
