@@ -220,8 +220,8 @@ describe("Month Close", () => {
 });
 
 describe("Active Month", () => {
-  const sheet = (month: string) => ["sheet.save", day(`${month}-03`, [line("gas",300)])] as const;
-  const rental = (month: string) => ["expense.add", {month,type:"rental",amountSen:200,note:null}] as const;
+  const sheet = (month: string) => ["sheet.save", day(`${month}-03`, [line("gas",Number(month.slice(5))*100)], Number(month.slice(5))*1000)] as const;
+  const rental = (month: string) => ["expense.add", {month,type:"rental",amountSen:Number(month.slice(5))*10,note:null}] as const;
   const closed = (month: string) => ["month.close", {month,cashOnHandSen:0,tngOnHandSen:0,note:null,confirmEmpty:true}] as const;
   const sum = (amounts: number[]) => amounts.reduce((total, sen) => total + sen, 0);
 
