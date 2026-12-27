@@ -20,7 +20,8 @@ describe("static asset cache headers", () => {
 
   it("never answers a missing asset with a page, which browsers would keep for a year", () => {
     const config = fs.readFileSync(path.join(root, "workers/wrangler.json"), "utf8");
-    expect(config).not.toMatch(/"not_found_handling": "(?!none")/);
+    expect(config).not.toMatch(/"not_found_handling"\s*:\s*"(?!none")/);
+    expect(fs.existsSync(path.join(root, "public/_redirects"))).toBe(false);
   });
 
   it("gives every file in out/assets a content hash, so a changed file gets a new name", async () => {
