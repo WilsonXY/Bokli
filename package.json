@@ -2,6 +2,7 @@
   "name": "bokli",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "npm@10.9.9",
   "scripts": {
     "build": "vite build && vite build --ssr src/prerender.tsx --outDir node_modules/.prerender && node node_modules/.prerender/prerender.mjs",
     "prepare": "[ -e .git ] && git config core.hooksPath .githooks || true",
