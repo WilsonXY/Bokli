@@ -23,6 +23,12 @@ npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [
 - `--test-identity`: for automated local tests. Uses `workers/local-test-identity.ts`, which
   trusts only a key generated for this run; sign tokens with `signTestJwt()` for
   `mom@example.invalid` (Operator) or `admin@example.invalid` (Admin).
+- Ports: the server port stays fixed (`--port`, or 8787) and a taken one is an error. The debugger
+  port is picked automatically, and so is the server port in `cloud-verify.mjs`. If another program
+  takes an automatic port before the server starts, it tries again with new ports, 4 starts at most.
+  Several local servers can run side by side.
+- The server stops with the script, also on Ctrl+C, a closed terminal (even with `nohup`) or a
+  crash. Only a forced kill (`kill -9`) of the script leaves it running.
 
 ## cloud-verify.mjs
 
