@@ -70,7 +70,7 @@ jobs:
           rm "$RUNNER_TEMP/access-headers"
           jq -e '.status == "ok" or .code == "forbidden"' <<<"${reply% (HTTP *}" > /dev/null 2>&1 ||
             { body=${reply% (HTTP *}; body=${body:0:300}; echo "::error::Cloudflare Access did not pass the health token to the Worker (docs/runbook-cloud.md). Reply${reply#"${reply% (HTTP *}"}: ${body//$'\n'/ }"; exit 1; }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
