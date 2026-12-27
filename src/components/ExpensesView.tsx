@@ -12,6 +12,8 @@ import { scrollBehavior } from "@/lib/motion";
 
 const SUCCESS_BANNER_MS = 3000;
 
+type UnconfirmedAdds = Awaited<ReturnType<typeof checkUnconfirmed<"expense.add">>>;
+
 export interface OperatingExpenseItem {
   id: number;
   month: string;
@@ -121,6 +123,40 @@ function ExpenseCategoryIcon({ type }: { type: OperatingExpenseType }) {
   );
 }
 
+function SuccessBanner({
+  text,
+  onClose,
+  closeLabel,
+  className,
+}: {
+  text: string;
+  onClose: () => void;
+  closeLabel: string;
+  className: string;
+}) {
+  return (
+    <div
+      data-save-message
+      className={`rounded-xl bg-brand-broccoli-light border border-brand-broccoli/30 text-sm text-brand-broccoli font-semibold flex items-center justify-between gap-2 shadow-card animate-slide-down ${className}`}
+    >
+      <div className="flex items-start gap-2 min-w-0">
+        <svg className="w-4 h-4 mt-0.5 shrink-0 text-brand-broccoli" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+        <span className="min-w-0 break-words whitespace-normal">{text}</span>
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+        aria-label={closeLabel}
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
 interface ExpensesViewProps {
   /** Re-fetches the page data (the page is static, so router.refresh() would not). */
   onRefresh: () => void;
@@ -202,7 +238,7 @@ export function ExpensesView({
   }
 
   const [inlineError, setInlineError] = useState<string | null>(initialInlineError);
-  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<{ text: string; autoHides: boolean } | null>(null);
   // Add and delete share one banner, so both share one timer: every show/dismiss
   // cancels the pending expiry first, otherwise the timeout armed by an earlier
   // action wipes the banner raised by a later one within SUCCESS_BANNER_MS.
@@ -222,7 +258,7 @@ export function ExpensesView({
 
   function showSuccessBanner(message: string) {
     clearSuccessTimer();
-    setSuccessBanner(message);
+    setSuccessBanner({ text: message, autoHides: true });
     successTimerRef.current = setTimeout(() => {
       successTimerRef.current = null;
       setSuccessBanner(null);
@@ -254,36 +290,35 @@ export function ExpensesView({
     return found ? found.label : key;
   };
 
-  // Adds left unconfirmed by an earlier page or another tab (reply lost): ask
-  // the server once whether they went through, so the Operator knows whether to
-  // add them again. Their keys stay stored for reuse until then.
+  const reportUnconfirmedAddsRef = useRef<(answer: UnconfirmedAdds) => void>(() => {});
   useEffect(() => {
-    let cancelled = false;
-    // Stored entries come from browser storage: describe them without trusting them.
-    const describe = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
-      `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
+    reportUnconfirmedAddsRef.current = ({ saved, notSaved, shown }) => {
+      if (addAttemptedRef.current) return;
+      const describeStored = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
+        `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
 
-    checkUnconfirmed("expense.add").then(({ saved, notSaved, shown }) => {
-      // Not shown: the next page load asks again.
-      if (cancelled || addAttemptedRef.current) return;
       shown();
       if (saved.length > 0) {
-        // No auto-hide: this answers "did my last Save count?".
         clearSuccessTimer();
-        setSuccessBanner(`${t.lastAddSaved} · ${saved.map(describe).join(", ")}`);
-        // The Save may have landed after this page's list was read.
+        setSuccessBanner({ text: `${t.lastAddSaved} · ${saved.map(describeStored).join(", ")}`, autoHides: false });
         startTransition(() => {
           refresh();
         });
       }
       if (notSaved.length > 0) {
-        setInlineError(`${t.lastAddNotSaved} · ${notSaved.map(describe).join(", ")}`);
+        setInlineError(`${t.lastAddNotSaved} · ${notSaved.map(describeStored).join(", ")}`);
       }
+    };
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    checkUnconfirmed("expense.add").then((answer) => {
+      if (!cancelled) reportUnconfirmedAddsRef.current(answer);
     });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const deleteExpenseModalRef = useRef<HTMLDivElement>(null);
@@ -426,7 +461,7 @@ export function ExpensesView({
         setInlineError(translateApiError(reply.error, t));
         return;
       }
-      const saved = reply.result.expense as OperatingExpenseItem;
+      const saved = reply.result.expense;
       setExpenses((prev) => {
         const exists = prev.some((item) => item.id === saved.id);
         return exists
@@ -499,7 +534,7 @@ export function ExpensesView({
         aria-live="polite"
         aria-atomic="true"
       >
-        {adding ? t.saving : successBanner ?? ""}
+        {adding ? t.saving : successBanner?.text ?? ""}
       </span>
 
       <div className="space-y-6">
@@ -508,6 +543,17 @@ export function ExpensesView({
         <h1 className="text-2xl font-bold text-ink-primary tracking-tight">
           {t.expensesTitle}
         </h1>
+
+        <div className="pointer-events-none fixed inset-x-4 top-[calc(var(--top-bar-height)+0.5rem)] z-20 flex justify-center lg:relative lg:inset-auto lg:z-auto lg:flex-1 lg:self-stretch">
+          {successBanner?.autoHides && (
+            <SuccessBanner
+              text={successBanner.text}
+              onClose={dismissSuccessBanner}
+              closeLabel={t.closeLabel}
+              className="pointer-events-auto min-h-10 w-full max-w-md px-3 py-2 leading-tight lg:absolute lg:inset-0 lg:m-auto lg:h-fit lg:w-fit lg:py-0.5"
+            />
+          )}
+        </div>
 
         <MonthSelectorDropdown
           currentMonth={currentMonth}
@@ -552,23 +598,13 @@ export function ExpensesView({
         </div>
       )}
 
-      {successBanner && (
-        <div className="py-2.5 px-4 rounded-xl bg-brand-broccoli-light border border-brand-broccoli/30 text-sm text-brand-broccoli font-semibold flex items-center justify-between gap-2 shadow-card animate-slide-down">
-          <div className="flex items-start gap-2 min-w-0">
-            <svg className="w-4 h-4 mt-0.5 shrink-0 text-brand-broccoli" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-            <span className="break-words whitespace-normal">{successBanner}</span>
-          </div>
-          <button
-            type="button"
-            onClick={dismissSuccessBanner}
-            className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
-            aria-label={t.closeLabel}
-          >
-            ✕
-          </button>
-        </div>
+      {successBanner && !successBanner.autoHides && (
+        <SuccessBanner
+          text={successBanner.text}
+          onClose={dismissSuccessBanner}
+          closeLabel={t.closeLabel}
+          className="py-2.5 px-4"
+        />
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

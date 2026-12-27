@@ -1,4 +1,4 @@
-import type { CostCategory } from "./vocab";
+import type { CostCategory, OperatingExpenseType } from "./vocab";
 import type { CostLine, DailySheet, MonthClose, OperatingExpense, UserRole } from "../db/schema";
 import type { MonthOption } from "./months";
 
@@ -16,7 +16,7 @@ export interface DailySheetWithCosts { sheet: DailySheet; costLines: CostLine[];
 export interface MonthPreview { month: string; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint }
 export interface MonthCloseHistoryItem extends MonthClose { expectedSen: bigint; actualSen: bigint; differenceSen: bigint; balanced: boolean }
 export interface MonthCloseWithReconciliation extends MonthCloseHistoryItem { warning?: string }
-export type AddOperatingExpenseResult = OperatingExpense & { merged: boolean; alreadySaved: boolean };
+export type AddOperatingExpenseResult = OperatingExpense & { type: OperatingExpenseType; merged: boolean; alreadySaved: boolean };
 
 export const CLOUD_API_PREFIX = "/api/cloud-v1";
 export type Wire<T> = T extends bigint ? number : T extends readonly (infer U)[] ? Wire<U>[] : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
