@@ -27,6 +27,7 @@ updates:
       drizzle:
         patterns: ["drizzle-orm", "drizzle-kit"]
       wrangler:
-        patterns: ["wrangler"]
+        patterns: ["wrangler", "@cloudflare/workers-types"]
       npm-minor-patch:
         update-types: ["minor", "patch"]
+        exclude-patterns: ["drizzle-orm", "drizzle-kit", "wrangler", "@cloudflare/workers-types"]
