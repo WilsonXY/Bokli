@@ -181,4 +181,8 @@ it("totals exactly the Daily Sheets whose date starts with the month, as the mon
   const totals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all<MonthTotals>();
   const sum = String(2 ** inside.length - 1), count = String(inside.length);
   expect(totals.results).toEqual([{ month: "2024-02", cash: sum, tng: count, cost: sum, operating: "0", sheetCount: count }]);
+
+  const malformedMonth = dialect.sqlToQuery(monthTotalsQuery(sql`${"2024-02-31"}`));
+  const none = await env.BOKLI_DB.prepare(malformedMonth.sql).bind(...malformedMonth.params).all<MonthTotals>();
+  expect(none.results).toEqual([{ month: "2024-02-31", cash: "0", tng: "0", cost: "0", operating: "0", sheetCount: "0" }]);
 });
