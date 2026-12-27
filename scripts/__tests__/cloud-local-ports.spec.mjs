@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -93,6 +94,32 @@ it("does not retry any other startup error", async () => {
   const picks = watchPicks(() => false);
   await expect(start()).rejects.toThrow("wrangler dev exited (3)");
   expect(picks).toHaveLength(2);
+}, 60_000);
+
+const expectStopped = (baseURL) => expect.poll(() => fetch(baseURL).then(() => "running", () => "stopped"), { timeout: 15_000 }).toBe("stopped");
+
+it.each([
+  ["crashes", 'throw new Error("crash on purpose")'],
+  ["loses its terminal", 'process.kill(process.pid, "SIGHUP")'],
+])("leaves no server behind when the script %s", async (_, ending) => {
+  const module = new URL("../cloud-local.mjs", import.meta.url).href;
+  const script = `import { startCloudLocal } from "${module}";
+    const { baseURL } = await startCloudLocal({ testIdentity: true, build: false });
+    console.log("STARTED " + baseURL);
+    ${ending};`;
+  const child = spawn(process.execPath, ["--input-type=module", "--eval", script], { stdio: ["ignore", "pipe", "ignore"] });
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (text) => { output += text; });
+  await new Promise((resolve) => child.once("close", resolve));
+  const baseURL = output.match(/STARTED (\S+)/)?.[1];
+  expect(baseURL).toBeDefined();
+  await expectStopped(baseURL);
+}, 60_000);
+
+it("leaves no server behind when wrangler's main process is killed", async () => {
+  server = await start();
+  server.child.kill("SIGKILL");
+  await expectStopped(server.baseURL);
 }, 60_000);
 
 it("stop() ignores a process that is already gone, and nothing else", async () => {

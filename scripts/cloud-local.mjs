@@ -58,6 +58,14 @@ function run(args, env) {
   execFileSync(wrangler, args, { cwd: root, stdio: ["ignore", "ignore", "inherit"], env });
 }
 
+function stopGroup(child) {
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch (err) {
+    if (err.code !== "ESRCH") throw err;
+  }
+}
+
 async function waitUntilReady(child, baseURL) {
   let output = "";
   let closed = false;
@@ -74,7 +82,7 @@ async function waitUntilReady(child, baseURL) {
     }
     ready = output.includes("Ready on") && await fetch(baseURL).then((r) => r.ok, () => false);
     if (ready) return;
-    if (i > 120) throw new Error("wrangler dev did not start within 60 s");
+    if (i > 120) throw new Error('wrangler dev did not print "Ready on" and answer within 60 s');
     await new Promise((r) => setTimeout(r, 500));
   }
 }
@@ -126,21 +134,22 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
 
   let child;
   const stop = () => {
+    process.off("exit", stop);
     try {
-      if (child) process.kill(-child.pid, "SIGTERM");
-    } catch (err) {
-      if (err.code !== "ESRCH") throw err;
+      if (child) stopGroup(child);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   };
-  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => { stop(); process.exit(signal === "SIGINT" ? 130 : 143); });
+  process.once("exit", stop);
+  for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(128 + os.constants.signals[signal]));
   for (let starts = 1; ; starts++) {
     const serverPort = port ?? await freePort();
     let inspectorPort;
     do inspectorPort = await freePort(); while (inspectorPort === serverPort);
     child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(serverPort),
       "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    child.once("exit", stopGroup.bind(null, child));
     const baseURL = `http://127.0.0.1:${serverPort}`;
     try {
       await waitUntilReady(child, baseURL);
@@ -165,5 +174,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (server.privateKey) {
     console.log(`    Test header for mom: Cf-Access-Jwt-Assertion: ${signTestJwt(server, TEST_EMAILS.mom)}`);
   }
-  server.child.on("close", (code) => { server.stop(); process.exit(code ?? 1); });
+  server.child.on("close", (code) => process.exit(code ?? 1));
 }
