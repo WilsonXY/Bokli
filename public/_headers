@@ -1,0 +1,2 @@
+/assets/*
+  Cache-Control: private, max-age=31536000, immutable
