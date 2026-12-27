@@ -48,7 +48,9 @@ loaders. Closed Dashboard tiles use snapshots; reopened tiles/live summaries use
 current records. SQL is parameterized. INTEGER money/IDs and SQL aggregate sums
 cross D1 as decimal text, then checked bigint arithmetic precedes JSON numbers.
 Unsafe amounts/components/profit/Reconciliation or signed-int64 SUM overflow
-return 422 `moneyRange`; failures never return zero-filled success.
+return 422 `moneyRange`; failures never return zero-filled success. The Dashboard
+checks live totals of the selected month and every open or reopened month; Operating
+Expenses and Month Close pages check the selected month. All three check every snapshot.
 Unknown/duplicate/oversized query parameters return 400 `invalidQuery`.
 Responses are `no-store`; no CORS or alternate authorization bypass is exposed.
 
