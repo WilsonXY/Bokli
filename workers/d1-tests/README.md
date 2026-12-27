@@ -22,7 +22,7 @@ The Cloudflare pool owns temporary storage, gives each test file its own and
 removes it on shutdown. `reset-storage.ts`, a setup file of this suite and of
 `workers/api-tests/`, empties it before each test. It queries every database first:
 Cloudflare's `reset()` skips one that has stopped, which happens after 10 idle seconds
-([workerd#8024](https://github.com/cloudflare/workerd/issues/8024)). Each integration test
+([workerd#8024](https://github.com/cloudflare/workerd/issues/8024)). `foundation.test.ts`
 asserts an empty database before applying migrations. No app database is opened or cleaned up.
 
 `readD1Migrations` / `applyD1Migrations` apply the repository's current `drizzle/`
