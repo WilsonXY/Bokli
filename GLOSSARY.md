@@ -9,8 +9,12 @@ Record for one business day holding that day's revenues and daily costs.
 _Avoid_: daily entry, day book, transaction
 
 **Cash Revenue**:
-Total cash received on a Daily Sheet date.
+Total cash received on a Daily Sheet date, including cash already spent from the cash box on Cost Lines that day.
 _Avoid_: cash sales, cash income
+
+**Cash Left**:
+Cash still in the cash box when the Operator counts it. Cash Revenue is Cash Left plus the Cost Lines paid from today's cash.
+_Avoid_: cash in hand, drawer balance
 
 **TnG Revenue**:
 Total Touch n Go e-wallet received on a Daily Sheet date.
@@ -21,7 +25,7 @@ Cost consumed to operate that day, e.g. restocking, cooking gas.
 _Avoid_: daily expense, variable cost
 
 **Cost Line**:
-One item inside a Daily Cost with amount, category and optional note.
+One item inside a Daily Cost with amount, category and optional note, marked when it was paid from today's cash.
 _Avoid_: cost entry, expense line
 
 **Operating Expense**:

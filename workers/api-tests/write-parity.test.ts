@@ -4,7 +4,7 @@ import { shown,writeFixture } from "./write-fixtures";
 interface WriteReference {path:string;method:string;body?:unknown;key:string;admin?:boolean;status:number;expected:unknown}
 function comparable(value:any):any {
   if(Array.isArray(value)) return value.map(comparable);
-  if(value && typeof value==="object") return Object.fromEntries(Object.entries(value).filter(([key])=>!["id","dailySheetId","createdAt","updatedAt","closedAt","reopenedAt","error"].includes(key)).map(([key,v])=>[key,comparable(v)]));
+  if(value && typeof value==="object") return Object.fromEntries(Object.entries(value).filter(([key])=>!["id","dailySheetId","createdAt","updatedAt","closedAt","reopenedAt","error"].includes(key)&& !(key==="paidFromCash" && value[key]===false)).map(([key,v])=>[key,comparable(v)]));
   return value;
 }
 it("matches the frozen SQLite reference results through all six real D1 consumers",async()=>{

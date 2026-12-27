@@ -114,7 +114,8 @@ async function commit(db: Db, identity: CloudIdentity, email: string, operation:
 }
 
 const sheetJson = sql`json_object('id',s.id,'date',s.date,'cashSen',s.cash_sen,'tngSen',s.tng_sen,'note',s.note,'createdAt',s.created_at,'updatedAt',s.updated_at)`;
-const linesJson = sql`(SELECT json_group_array(json_object('id',l.id,'dailySheetId',l.daily_sheet_id,'amountSen',l.amount_sen,'category',l.category,'note',l.note,'createdAt',l.created_at))
+const linesJson = sql`(SELECT json_group_array(json_object('id',l.id,'dailySheetId',l.daily_sheet_id,'amountSen',l.amount_sen,'category',l.category,'note',l.note,'createdAt',l.created_at,
+  'paidFromCash',json(CASE WHEN l.paid_from_cash THEN 'true' ELSE 'false' END)))
   FROM (SELECT * FROM cost_lines WHERE daily_sheet_id=s.id ORDER BY id) l)`;
 const expenseJson = sql`json_object('id',e.id,'month',e.month,'type',e.type,'amountSen',e.amount_sen,'note',e.note,'createdAt',e.created_at,'updatedAt',e.updated_at,
   'merged',json(CASE WHEN changes()=0 THEN 'true' ELSE 'false' END),'alreadySaved',json('false'))`;
@@ -182,15 +183,18 @@ const saveSheet: Run = async (db, {identity, email}, key, body) => {
     if (!COST_CATEGORIES.includes(line.category)) invalid("Invalid Cost Category");
     const trimmed = note(line.note);
     if (line.category === "other" && !trimmed) invalid("Note is required for other", "otherNoteRequired");
-    return { category: line.category as string, amountSen, note: trimmed };
+    if (![undefined,true,false].includes(line.paidFromCash)) invalid("paidFromCash must be true or false");
+    return { category: line.category as string, amountSen, note: trimmed, paidFromCash: line.paidFromCash as boolean | undefined };
   });
-  let lines: {category:string;amountSen:number;note:string|null}[];
-  try { lines = groupCostLines(validated).map(({category,amountSen,note}) => ({category,amountSen,note})); }
+  let lines: {category:string;amountSen:number;note:string|null;paidFromCash?:true}[];
+  try { lines = groupCostLines(validated).map(({category,amountSen,note,paidFromCash}) => ({category,amountSen,note,...(paidFromCash && {paidFromCash})})); }
   catch(error) { if(error instanceof CostLineAmountOverflowError) invalid(error.message,"invalidAmount"); throw error; }
   if (lines.length > 30) invalid("Too many Cost Lines");
   const cash = body.cashSen === undefined ? null : amount(body.cashSen);
   const tng = body.tngSen === undefined ? null : amount(body.tngSen);
   const totalCost = Number(sumSen(lines.map(l => BigInt(l.amountSen))));
+  const paidFromCash = sumSen(lines.filter(l => l.paidFromCash).map(l => BigInt(l.amountSen)));
+  if (paidFromCash > BigInt(cash ?? 0)) invalid("Cash Revenue must include the Cost Lines paid from today's cash", "invalidAmount");
   if (cash !== null && tng !== null) subSen(sumSen([BigInt(cash),BigInt(tng)]), BigInt(totalCost));
   const {updatedAt} = body;
   if (updatedAt === undefined) throw new WriteError(409,"sheetChanged","Save does not say which Daily Sheet it replaces");
@@ -202,7 +206,7 @@ const saveSheet: Run = async (db, {identity, email}, key, body) => {
       ON CONFLICT(date) DO UPDATE SET cash_sen=COALESCE(${cash},cash_sen),tng_sen=COALESCE(${tng},tng_sen),
       updated_at=max(${new Date().toISOString()},coalesce(strftime('%Y-%m-%dT%H:%M:%fZ',updated_at,'+0.001 seconds'),${new Date().toISOString()}))`,
     sql`DELETE FROM cost_lines WHERE daily_sheet_id=(SELECT id FROM daily_sheets WHERE date=${businessDate}) AND ${pending}`,
-    ...lines.map(l => sql`INSERT INTO cost_lines(daily_sheet_id,amount_sen,category,note) SELECT id,${l.amountSen},${l.category},${l.note} FROM daily_sheets WHERE date=${businessDate} AND ${pending}`),
+    ...lines.map(l => sql`INSERT INTO cost_lines(daily_sheet_id,amount_sen,category,note,paid_from_cash) SELECT id,${l.amountSen},${l.category},${l.note},${l.paidFromCash?1:0} FROM daily_sheets WHERE date=${businessDate} AND ${pending}`),
     guard(sql`EXISTS(SELECT 1 FROM daily_sheets s WHERE date=${businessDate} AND (id<1 OR id>${MAX} OR cash_sen>${MAX} OR tng_sen>${MAX} OR cash_sen+tng_sen>${MAX})) OR
       EXISTS(SELECT 1 FROM cost_lines WHERE daily_sheet_id=(SELECT id FROM daily_sheets WHERE date=${businessDate}) AND (id<1 OR id>${MAX}))`,"BOKLI_MONEY_RANGE"),
     sql`UPDATE cloud_operation_receipts SET status=201,result=(SELECT json_object('sheet',json(${sheetJson}),'costLines',json(${linesJson}),

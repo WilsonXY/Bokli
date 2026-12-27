@@ -2,7 +2,7 @@ import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminActor, momActor, operationFixture, shown } from "./write-fixtures";
 import { createD1Adapter } from "../d1";
-import { readMonthPage } from "../reads";
+import { readDailySheet, readMonthPage } from "../reads";
 import type { CloudReads } from "../../src/lib/cloud-contract";
 
 const day = (date: string, costLines: unknown[] = [], cashSen = 1000, tngSen = 500) => ({date,updatedAt:null as string|null,cashSen,tngSen,costLines});
@@ -49,6 +49,45 @@ describe("Daily Sheet save", () => {
     expect(body.costLines.map((l: {category:string;amountSen:number;note:string|null}) => [l.category,l.amountSen,l.note]))
       .toEqual([["gas",250,null],["gas",7,"tank"],["restock",40,null]]);
     expect(body).toMatchObject({totalCostSen:297,totalRevenueSen:1500,grossProfitSen:1203});
+  });
+
+  it("keeps a Cost Line paid from today's cash apart from one that was not, and merges it only with its own kind", async () => {
+    const f = await operationFixture();
+    const paid = (amountSen: number) => ({...line("restock",amountSen),paidFromCash:true});
+    const {body} = await f.run("sheet.save", day("2026-01-02", [paid(5000),line("restock",2000),paid(3000),{...line("restock",500),paidFromCash:false}], 50000, 20000));
+    const shape = (l: {category:string;amountSen:number;paidFromCash:boolean}) => [l.category,l.amountSen,l.paidFromCash];
+    expect(body.costLines.map(shape)).toEqual([["restock",8000,true],["restock",2500,false]]);
+    expect(body).toMatchObject({sheet:{cashSen:50000},totalRevenueSen:70000,totalCostSen:10500,grossProfitSen:59500});
+    const {data} = await readDailySheet(createD1Adapter(env.BOKLI_DB), "2026-01-02");
+    expect(data!.costLines.map(shape)).toEqual([["restock",8000,true],["restock",2500,false]]);
+    expect(data).toMatchObject({totalRevenueSen:70000,totalCostSen:10500,grossProfitSen:59500});
+  });
+
+  it("refuses Cash Revenue that leaves out a Cost Line paid from today's cash", async () => {
+    const f = await operationFixture();
+    const paid = [{...line("restock",8000),paidFromCash:true}];
+    const refused = {status:400,code:"invalidAmount"};
+    await expect(f.run("sheet.save", day("2026-01-02", paid, 7999))).rejects.toMatchObject(refused);
+    await expect(f.run("sheet.save", {...day("2026-01-02", paid),cashSen:undefined})).rejects.toMatchObject(refused);
+    await expect(f.run("sheet.save", day("2026-01-02", [{...line("gas",1),paidFromCash:1}]))).rejects.toMatchObject({status:400,code:"saveError"});
+    expect(await count("daily_sheets")).toBe(0);
+    expect((await f.run("sheet.save", day("2026-01-02", paid, 8000))).status).toBe(201);
+  });
+
+  it("keeps Cash Revenue whole when a page that does not know paidFromCash saves over a ticked line", async () => {
+    const f = await operationFixture();
+    await f.run("sheet.save", day("2026-01-02", [{...line("restock",8000),paidFromCash:true},line("restock",2000)], 50000));
+    const {body} = await f.run("sheet.save", {date:"2026-01-02",...await shown("2026-01-02"),cashSen:50000,tngSen:20000,costLines:[line("restock",8000),line("restock",2000)]});
+    expect(body).toMatchObject({sheet:{cashSen:50000,tngSen:20000},totalCostSen:10000,costLines:[{amountSen:10000,paidFromCash:false}]});
+  });
+
+  it("recognises a save sent before the app knew paidFromCash", async () => {
+    const f = await operationFixture();
+    const before = day("2026-01-02", [line("gas",100)]);
+    await f.run("sheet.save", before, momActor, "same-key");
+    expect(await env.BOKLI_DB.prepare("SELECT payload FROM cloud_operation_receipts").first("payload"))
+      .toBe('{"date":"2026-01-02","cashSen":1000,"tngSen":500,"costLines":[{"category":"gas","amountSen":100,"note":null}],"updatedAt":null}');
+    expect(await f.run("sheet.save", {...before,costLines:[{...line("gas",100),paidFromCash:false}]}, momActor, "same-key")).toMatchObject({replayed:true});
   });
 
   it("replaces the whole sheet and keeps revenue that a save leaves out", async () => {
