@@ -39,7 +39,7 @@ it("retains an unknown outcome when status fails or the bounded retry is lost",a
     expect(fetcher.mock.calls.length).toBeLessThanOrEqual(3);
   }
 });
-it("never automatically retries unkeyed compatibility or a known business refusal",async()=>{
+it("never automatically retries a request without a key or a known business refusal",async()=>{
   const unkeyed=request();unkeyed.headers.delete("Idempotency-Key");
   const fetcher=vi.fn().mockRejectedValue(new TypeError("lost"));vi.stubGlobal("fetch",fetcher);
   await expect(sendCloudWrite(unkeyed)).rejects.toBeInstanceOf(CloudOutcomeUnknownError);expect(fetcher).toHaveBeenCalledTimes(1);

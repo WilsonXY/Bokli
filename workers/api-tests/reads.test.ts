@@ -101,6 +101,29 @@ it.each([
   const response=await SELF.fetch(`https://synthetic.invalid/api/cloud-v1/dashboard?month=${getTodayInKualaLumpur().slice(0,7)}`,{headers:{"Cf-Access-Jwt-Assertion":jwt}});
   expect(response.status,"missing-month selector still checks existing money").toBe(422);
 });
+it("counts the 31st of the current month and leaves out the day before and after the month",async()=>{
+  vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-01-31T04:00:00Z"));
+  await env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id,date,cash_sen) VALUES (1,'2025-12-31',10),(2,'2026-01-31',700),(3,'2026-02-01',9000)").run();
+  await env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id,amount_sen,category) VALUES (1,1,'gas'),(2,50,'gas'),(3,900,'gas')").run();
+  const jwt=await token(key);
+  const read=async(path:string)=>{jwks([key]);return (await worker.fetch(new Request(`https://synthetic.invalid/api/cloud-v1/${path}`,{headers:{"Cf-Access-Jwt-Assertion":jwt}}),env)).json();};
+  const figures={month:"2026-01",revenueSen:700,dailyCostSen:50,netSen:650};
+  expect(await read("dashboard")).toMatchObject({activeMonth:"2026-01",tile:figures,tiles:[figures,{month:"2025-12",revenueSen:10}],trend:[{date:"2026-01-31",totalSen:700}],split:{totalSen:700},costByCategory:{gas:50}});
+  expect(await read("expenses")).toMatchObject({activeMonth:"2026-01",summary:figures});
+  expect(await read("close")).toMatchObject({activeMonth:"2026-01",financials:figures,availableMonths:["2026-01","2025-12"]});
+});
+it("refuses a month with an out-of-range total without blocking the Operating Expenses and Month Close of other months",async()=>{
+  vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-03-10T04:00:00Z"));
+  await env.BOKLI_DB.prepare("INSERT INTO daily_sheets(date,cash_sen) VALUES ('2026-01-02',9007199254740991),('2026-01-03',1),('2026-02-02',700)").run();
+  const jwt=await token(key);
+  const read=async(path:string)=>{jwks([key]);return worker.fetch(new Request(`https://synthetic.invalid/api/cloud-v1/${path}`,{headers:{"Cf-Access-Jwt-Assertion":jwt}}),env);};
+  for(const path of ["dashboard?month=2026-02","dashboard?month=2026-01","expenses?month=2026-01","close?month=2026-01"]) expect((await read(path)).status,path).toBe(422);
+  expect(await (await read("expenses?month=2026-02")).json()).toMatchObject({activeMonth:"2026-02",availableMonths:["2026-03","2026-02","2026-01"],summary:{revenueSen:700}});
+  expect(await (await read("close?month=2026-02")).json()).toMatchObject({activeMonth:"2026-02",financials:{revenueSen:700}});
+  await env.BOKLI_DB.prepare("INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen) VALUES ('2026-01',100,0,100,0,100,100,0)").run();
+  expect((await read("dashboard?month=2026-01")).status,"the selected closed month still checks its live rows").toBe(422);
+  expect(await (await read("dashboard?month=2026-02")).json()).toMatchObject({tile:{month:"2026-02",revenueSen:700},tiles:[{month:"2026-02"},{month:"2026-01",status:"closed",revenueSen:100}]});
+});
 it.each([
   ["snapshot", "9007199254740992,0,0,0,0,0,0"],
   ["on-hand sum", "0,0,0,0,0,9007199254740991,1"],
