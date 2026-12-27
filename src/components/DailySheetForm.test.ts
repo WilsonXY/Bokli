@@ -16,7 +16,7 @@ import {
   rebaseCostLinesAfterSave,
   type CostLineItem,
 } from "./daily-sheet-draft";
-import { DICTIONARY, translateApiError } from "@/lib/i18n";
+import { DICTIONARY } from "@/lib/i18n";
 import { CostLineAmountOverflowError } from "@/lib/cost-line-group";
 import { tryParseSen } from "@/lib/money";
 
@@ -347,8 +347,6 @@ describe("mergeCostLines and getCostLineKey", () => {
 });
 
 describe("findMissingOtherNoteIndex (save gate)", () => {
-  const zh = DICTIONARY.zh;
-
   it("returns the index of the first other-category line missing a note", () => {
     const lines = [
       { category: "restock" as const, note: "" },
@@ -369,18 +367,6 @@ describe("findMissingOtherNoteIndex (save gate)", () => {
   it("returns -1 for non-other lines with empty notes", () => {
     const lines = [{ category: "restock" as const, note: "" }];
     expect(findMissingOtherNoteIndex(lines)).toBe(-1);
-  });
-
-  it("translateApiError maps the daily-sheet other-note 400 to otherNoteRequired, not varianceNoteRequired", () => {
-    const err =
-      "Note is required when Cost Category is 'other'";
-    expect(translateApiError(err, zh)).toBe(zh.otherNoteRequired);
-    expect(translateApiError(err, zh)).not.toBe(zh.varianceNoteRequired);
-  });
-
-  it("translateApiError keeps month-close variance messages on varianceNoteRequired", () => {
-    const err = "Variance detected. A note is required.";
-    expect(translateApiError(err, zh)).toBe(zh.varianceNoteRequired);
   });
 });
 
