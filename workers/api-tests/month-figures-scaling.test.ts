@@ -168,3 +168,17 @@ it("uses indexed range and foreign-key lookups and keeps rows_read O(single mont
   expect(measured.rowsRead).toBeGreaterThan(fiveYearRowsRead);
   expect(measured.rowsRead).toBeLessThan(2500);
 }, 60000);
+
+it("totals exactly the Daily Sheets whose date starts with the month, as the month locks do", async () => {
+  await applyD1Migrations(env.BOKLI_DB, env.TEST_MIGRATIONS);
+  const inside = ["2024-02", "2024-02-00", "2024-02-01", "2024-02-29", "2024-02-31", "2024-02-31T08:00", "2024-02-32", "2024-02é"];
+  const outside = ["2023-02-28", "2024-01-31", "2024-01-31T23:59", "2024-03-01", "2024-2-15", " 2024-02-15"];
+  await env.BOKLI_DB.batch([...inside, ...outside].flatMap((date, i) => [
+    env.BOKLI_DB.prepare("INSERT INTO daily_sheets(id, date, cash_sen, tng_sen) VALUES (?, ?, ?, 1)").bind(i + 1, date, 2 ** i),
+    env.BOKLI_DB.prepare("INSERT INTO cost_lines(daily_sheet_id, amount_sen, category) VALUES (?, ?, 'gas')").bind(i + 1, 2 ** i),
+  ]));
+  const compiled = dialect.sqlToQuery(monthTotalsQuery(sql`${"2024-02"}`));
+  const totals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all<MonthTotals>();
+  const sum = String(2 ** inside.length - 1), count = String(inside.length);
+  expect(totals.results).toEqual([{ month: "2024-02", cash: sum, tng: count, cost: sum, operating: "0", sheetCount: count }]);
+});
