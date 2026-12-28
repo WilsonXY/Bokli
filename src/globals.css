@@ -215,12 +215,6 @@
     }
   }
 
-  @media (max-height: 280px) {
-    html {
-      scroll-padding-block: 0;
-    }
-  }
-
   input,
   button,
   select,
@@ -240,6 +234,16 @@
     html {
       font-size: 110%;
     }
+  }
+}
+
+@media (max-height: 200px) {
+  html {
+    scroll-padding-block: 0;
+  }
+
+  .scroll-mb-40 {
+    scroll-margin-bottom: 0;
   }
 }
 

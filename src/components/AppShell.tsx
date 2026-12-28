@@ -249,7 +249,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="lg:hidden sticky [@media(max-height:280px)]:static top-0 z-30 bg-surface border-b border-surface-border shadow-[0_1px_4px_rgba(22,22,20,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.34)] px-4 h-[var(--top-bar-height)] flex items-center justify-between">
+        <header className="lg:hidden sticky [@media(max-height:200px)]:static top-0 z-30 bg-surface border-b border-surface-border shadow-[0_1px_4px_rgba(22,22,20,0.06)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.34)] px-4 h-[var(--top-bar-height)] flex items-center justify-between">
           <Link
             to="/dashboard"
             onClick={(e) => handleNavClick(e, "/dashboard")}
@@ -301,7 +301,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
         <nav
           data-bottom-nav="true"
           aria-label={t.navBottomLabel}
-          className="lg:hidden [@media(max-height:280px)]:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-surface-border shadow-[0_-2px_10px_rgba(22,22,20,0.06)] dark:shadow-[0_-4px_14px_rgba(0,0,0,0.36)] pb-[env(safe-area-inset-bottom)] overflow-hidden"
+          className="lg:hidden [@media(max-height:200px)]:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-surface-border shadow-[0_-2px_10px_rgba(22,22,20,0.06)] dark:shadow-[0_-4px_14px_rgba(0,0,0,0.36)] pb-[env(safe-area-inset-bottom)] overflow-hidden"
         >
           <div className="max-w-xl mx-auto grid grid-cols-4 h-16 px-1">
             {primaryNav.map((item) => {

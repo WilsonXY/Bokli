@@ -337,6 +337,7 @@ async function typingAtKeyboardHeightIsNotCovered(page, input) {
   for (const [held, left] of [["upright", { width: 360, height: 420 }], ["sideways", { width: 740, height: 100 }]]) {
     await page.setViewportSize(left);
     const covered = await input.evaluate(async (el) => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
       el.scrollIntoView({ block: "nearest" });
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       const { left: x, width, top, bottom } = el.getBoundingClientRect();
@@ -344,6 +345,8 @@ async function typingAtKeyboardHeightIsNotCovered(page, input) {
     });
     if (covered) throw new Error(`the amount being typed is covered with the phone ${held} and the keyboard open`);
   }
+  await page.setViewportSize({ width: 740, height: 260 });
+  if (!(await page.locator("[data-bottom-nav]").isVisible())) throw new Error("no tab bar with the phone sideways and the keyboard closed");
   await page.setViewportSize(size);
 }
 
