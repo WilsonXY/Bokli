@@ -234,6 +234,7 @@ export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "zh");
   await page.goto(`/expenses?month=${month}`);
   await page.getByRole("button", { name: "添加支出" }).click();
+  await page.locator('form button[aria-pressed="true"]:focus').waitFor();
   await page.locator("form").getByPlaceholder("0.00").fill("3");
   await page.locator("form").getByRole("button", { name: "添加支出" }).click();
   await page.locator("[data-save-message]").getByText("固定支出记录添加成功").waitFor();
