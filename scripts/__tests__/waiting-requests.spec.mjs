@@ -11,7 +11,7 @@ function track(arrivals) {
   let now = 100_000;
   const tracker = trackRequests(arrivals, () => now);
   tracker.watch(context);
-  return { context, waiting: tracker.waiting, wait: (ms) => { now += ms; } };
+  return { context, waiting: () => tracker.waiting()(), snapshot: tracker.waiting, wait: (ms) => { now += ms; } };
 }
 
 it("names a request that is still waiting, for how long, and that the server has it", () => {
@@ -47,6 +47,58 @@ it("says when only the rest of the answer is missing", () => {
   context.emit("request", slow);
   context.emit("response", { request: () => slow, status: () => 200 });
   expect(waiting()).toEqual([`GET ${url} for 0.0 s: answered 200, but the answer never finished`]);
+});
+
+it("counts one arrival for one of two identical requests only", () => {
+  const { context, waiting } = track([arrival(100_000)]);
+  context.emit("request", request());
+  context.emit("request", request());
+  expect(waiting()).toEqual([
+    `GET ${url} for 0.0 s: the server received it and has not answered`,
+    `GET ${url} for 0.0 s: the server never received it`,
+  ]);
+});
+
+it("does not take an answered request's late log line for the waiting one's", () => {
+  const arrivals = [];
+  const { context, waiting, wait } = track(arrivals);
+  const quick = request();
+  context.emit("request", quick);
+  wait(2);
+  context.emit("requestfinished", quick);
+  arrivals.push(arrival(100_001));
+  wait(100);
+  context.emit("request", request());
+  expect(waiting()).toEqual([`GET ${url} for 0.0 s: the server never received it`]);
+});
+
+it("leaves the waiting request its arrival when an earlier one was dropped in the browser", () => {
+  const arrivals = [];
+  const { context, waiting, wait } = track(arrivals);
+  const dropped = request();
+  context.emit("request", dropped);
+  wait(2);
+  context.emit("requestfailed", dropped);
+  wait(100);
+  context.emit("request", request());
+  arrivals.push(arrival(100_105));
+  expect(waiting()).toEqual([`GET ${url} for 0.0 s: the server received it and has not answered`]);
+});
+
+it("judges the requests waiting at the failure by what the log shows a little later", () => {
+  const arrivals = [];
+  const { context, snapshot, wait } = track(arrivals);
+  const [late, ended] = [request("POST"), request()];
+  context.emit("request", late);
+  context.emit("request", ended);
+  const describe = snapshot();
+  arrivals.push(arrival(100_010, "POST"), arrival(100_010));
+  wait(5000);
+  context.emit("requestfinished", ended);
+  expect(describe()).toEqual([
+    `POST ${url} for 0.0 s: the server received it and has not answered`,
+    `GET ${url} for 0.0 s: it ended just after the failure`,
+  ]);
 });
 
 it("lists nothing once every request finished or failed", () => {

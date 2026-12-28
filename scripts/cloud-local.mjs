@@ -14,8 +14,9 @@ export const TEST_EMAILS = { mom: "mom@example.invalid", katte: "admin@example.i
 const TEST_ISSUER = "https://bokli-local-test.cloudflareaccess.com";
 const TEST_AUD = "bokli-local-test";
 const MAX_STARTS = 4;
-const RECEIVED = "[received] ";
+const RECEIVED = /^\[received\] (\d+) (\S+) (\S+)$/;
 const LOG_LINES = 40;
+const MAX_ARRIVALS = 1000;
 
 function parseDevVars(file) {
   return Object.fromEntries(fs.readFileSync(file, "utf8").split("\n")
@@ -78,8 +79,11 @@ async function waitUntilReady(child, baseURL, { arrivals, log }) {
       if (!ready) output += `${line}\n`;
       log.push(line);
       if (log.length > LOG_LINES) log.shift();
-      if (line.startsWith(RECEIVED)) arrivals.push(JSON.parse(line.slice(RECEIVED.length)));
-      else process[name].write(`${line}\n`);
+      const [received, at, method, url] = line.match(RECEIVED) ?? [];
+      if (received) {
+        arrivals.push({ at: Number(at), method, url });
+        if (arrivals.length > MAX_ARRIVALS) arrivals.shift();
+      } else process[name].write(`${line}\n`);
     });
   }
   child.once("close", () => { closed = true; });
@@ -90,7 +94,7 @@ async function waitUntilReady(child, baseURL, { arrivals, log }) {
       const reason = takenPort ? `: port ${takenPort} is already in use` : "";
       throw Object.assign(new Error(`the local server exited (${child.exitCode})${reason}`), { takenPort });
     }
-    ready = output.includes("Ready on") && await fetch(baseURL, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
+    ready = output.includes("Ready on") && await fetch(baseURL, { method: "HEAD", signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
     if (ready && !closed) return;
     if (Date.now() > deadline) throw new Error('the local server did not print "Ready on" and answer within 60 s');
     await new Promise((r) => setTimeout(r, 500));
@@ -99,6 +103,7 @@ async function waitUntilReady(child, baseURL, { arrivals, log }) {
 
 export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin } = {}) {
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error(`Bad --port: ${port}`);
+  const upstream = publicOrigin && new URL(publicOrigin).origin;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-cloud-"));
   const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
   let vars, main, emails, privateKey, kid;
@@ -159,7 +164,7 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
     const serverPort = port ?? await freePort();
     const arrivals = [];
     const log = [];
-    const server = child = spawn(process.execPath, [path.join(root, "scripts/cloud-server.mjs"), config, script, state, String(serverPort), ...(publicOrigin ? [publicOrigin] : [])],
+    const server = child = spawn(process.execPath, [path.join(root, "scripts/cloud-server.mjs"), config, script, state, String(serverPort), ...(upstream ? [upstream] : [])],
       { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
     server.once("exit", () => { stopGroup(server); child = undefined; });
     const baseURL = `http://127.0.0.1:${serverPort}`;

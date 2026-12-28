@@ -40,16 +40,16 @@ const contexts = [];
 let shots = 0;
 let ok = false;
 let explained = false;
+let flowEnded = false;
 const problems = [];
 const requests = trackRequests(server.arrivals);
 
-function explainFailure() {
+function explainFailure(waiting) {
   explained = true;
-  const waiting = requests.waiting();
   for (const line of waiting.length ? waiting : ["no request was waiting for an answer"]) console.error("WAITING:", line);
   if (stagingURL) return;
   const { exitCode, signalCode } = server.child;
-  console.error(`SERVER: its process ${signalCode || exitCode !== null ? `stopped (${signalCode ?? exitCode})` : "is running"}; machine load ${os.loadavg()[0].toFixed(1)} on ${os.availableParallelism()} CPUs`);
+  console.error(`SERVER: its main process ${signalCode || exitCode !== null ? `stopped (${signalCode ?? exitCode})` : "is running"}; machine load ${os.loadavg()[0].toFixed(1)} on ${os.availableParallelism()} CPUs`);
   console.error(`SERVER LOG, last ${server.log.length} lines:\n${server.log.map((line) => `  ${line}`).join("\n")}`);
 }
 
@@ -60,7 +60,17 @@ async function askServer() {
   console.error(`SERVER: a new request to / ${answer} after ${Date.now() - start} ms`);
 }
 
-process.prependListener("exit", () => { if (!ok && !explained) explainFailure(); });
+process.once("SIGTERM", () => process.exit(143));
+process.prependListener("exit", () => { if (!ok && !explained) explainFailure(requests.waiting()()); });
+
+const strayRejection = new Promise((_, reject) => {
+  process.on("unhandledRejection", (err) => {
+    reject(err);
+    if (!flowEnded) return;
+    ok = false;
+    console.error("ALSO: a step nobody waited for failed:", err?.stack || err);
+  });
+});
 
 async function openAs(who) {
   const context = await browser.newContext({
@@ -87,14 +97,17 @@ const shot = async (name, target = page) => {
   console.log("SHOT:", file);
 };
 try {
-  await flow({ page, shot, openAs });
+  await Promise.race([flow({ page, shot, openAs }), strayRejection]);
+  flowEnded = true;
   if (problems.length) throw new Error(problems.splice(0).join("\n"));
   ok = true;
 } catch (err) {
+  flowEnded = true;
   console.error("FAIL:", err?.stack || err);
   for (const problem of problems) console.error("ALSO:", problem);
-  explainFailure();
+  const describeWaiting = requests.waiting();
   await askServer();
+  explainFailure(describeWaiting());
   await shot("failure").catch(() => {});
 } finally {
   for (const [i, context] of contexts.entries()) {

@@ -160,7 +160,7 @@ Today's date comes from the Worker per request. Sign Out goes to
 ## Running it locally
 
 `npm run cloud:local -- --port 8787` builds `out/`, applies `drizzle/` to a fresh
-local D1 in a temp folder, seeds synthetic data and runs `wrangler dev` on
+local D1 in a temp folder, seeds synthetic data and serves the Worker on
 127.0.0.1. It writes its own Wrangler config there (this file plus a local D1
 binding); nothing touches an account. Real Access (e.g. behind a tunnel) reads
 `workers/.dev.vars` (git-ignored): the five variables above, with the Operator's

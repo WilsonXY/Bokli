@@ -5,7 +5,7 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { startCloudLocal } from "../cloud-local.mjs";
+import { signTestJwt, startCloudLocal, TEST_EMAILS } from "../cloud-local.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-ports-"));
 const page = path.resolve("out/index.html");
@@ -56,7 +56,7 @@ const takePort = () => new Promise((resolve) => {
 const start = (options) => startCloudLocal({ testIdentity: true, build: false, ...options });
 const portOf = ({ baseURL }) => Number(new URL(baseURL).port);
 
-it("moves to new ports when the chosen server port is taken before wrangler starts", async () => {
+it("moves to new ports when the chosen server port is taken before the server starts", async () => {
   vi.stubEnv("WRANGLER_LOG", "none");
   const picks = watchPicks((nth) => nth === 1);
   server = await start();
@@ -77,6 +77,10 @@ it("gives up after four tries when every chosen port is taken", async () => {
   await expect(start()).rejects.toThrow(/port \d+ is already in use/);
   expect(picks).toHaveLength(4);
 }, 180_000);
+
+it("refuses a public origin without a scheme at once", async () => {
+  await expect(start({ publicOrigin: "preview.example.invalid" })).rejects.toThrow("Invalid URL");
+});
 
 it("does not retry any other startup error", async () => {
   const breakServer = path.join(scratch, "break-server.cjs");
@@ -102,7 +106,7 @@ it.each([
   ["gets a second signal while it stops", 'process.prependListener("exit", () => process.kill(process.pid, "SIGTERM")); process.kill(process.pid, "SIGTERM")'],
 ])("leaves no server behind when the script %s", async (_, ending) => {
   const module = new URL("../cloud-local.mjs", import.meta.url).href;
-  const script = `import { startCloudLocal } from "${module}";
+  const script = `import { signTestJwt, startCloudLocal, TEST_EMAILS } from "${module}";
     const { child } = await startCloudLocal({ testIdentity: true, build: false });
     console.log("STARTED " + child.pid);
     ${ending};`;
@@ -164,4 +168,19 @@ it("stop() ignores a process that is already gone, and nothing else", async () =
   expect(() => server.stop()).toThrow("EPERM");
   failKill("ESRCH");
   expect(() => server.stop()).not.toThrow();
+}, 180_000);
+
+it("accepts saves from the public origin only, as behind a tunnel", async () => {
+  const publicOrigin = "https://preview.example.invalid";
+  server = await start({ publicOrigin: `${publicOrigin}/ignored/` });
+  const saveFrom = (origin) => fetch(`${server.baseURL}/api/cloud-v1/expenses`, {
+    method: "POST",
+    headers: {
+      "Cf-Access-Jwt-Assertion": signTestJwt(server, TEST_EMAILS.mom), Origin: origin, "Content-Type": "application/json",
+      "X-Bokli-Api-Generation": "cloud-v1", "Idempotency-Key": origin,
+    },
+    body: JSON.stringify({ month: new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 7), type: "utilities", amountSen: 100, note: null }),
+  }).then((res) => res.status);
+  expect(await saveFrom(publicOrigin)).toBe(201);
+  expect(await saveFrom("https://other.example.invalid")).toBe(403);
 }, 180_000);
