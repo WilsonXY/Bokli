@@ -17,7 +17,6 @@ import {
   type CostCategoryKey,
 } from "@/components/BokliIcons";
 import { formatWeekday } from "@/lib/datetime";
-import { scrollBehavior } from "@/lib/motion";
 
 export interface SerializedMonthTile {
   month: string;
@@ -258,21 +257,10 @@ export function DashboardView({
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
   const [rovingDateState, setRovingDateState] = useState<string | null>(null);
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("revenue");
-  const chartScrollRef = useRef<HTMLDivElement | null>(null);
   const chartPlotRef = useRef<HTMLDivElement | null>(null);
-  const [plotViewportWidth, setPlotViewportWidth] = useState(0);
-  const [plotScrollLeft, setPlotScrollLeft] = useState(0);
-  const [isCoarsePointer, setIsCoarsePointer] = useState(false);
+  const [plotWidth, setPlotWidth] = useState(0);
+  const slidDaysRef = useRef(false);
   const suppressedHoverDateRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(pointer: coarse)");
-    const sync = () => setIsCoarsePointer(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
 
   const trendDateSet = useMemo(() => new Set(trend.map((r) => r.date)), [trend]);
   const validPinnedDate = pinnedDate && trendDateSet.has(pinnedDate) ? pinnedDate : null;
@@ -281,12 +269,9 @@ export function DashboardView({
   const activeDate = validPinnedDate ?? validFocusedDate ?? validHoveredDate;
 
   useEffect(() => {
-    const el = chartScrollRef.current;
+    const el = chartPlotRef.current;
     if (!el) return;
-    const measure = () => {
-      setPlotViewportWidth(el.clientWidth);
-      setPlotScrollLeft(el.scrollLeft);
-    };
+    const measure = () => setPlotWidth(el.clientWidth);
     measure();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     ro?.observe(el);
@@ -435,56 +420,20 @@ export function DashboardView({
       : trend.length > 0
         ? trend[trend.length - 1].date
         : null;
-  // Scroll on touch devices (phones & tablets at any width) and narrow viewports whenever adjacent selectable days sit < 24px apart (WCAG Target Size) or slots < 10px; sparse short ranges fit without hiding early days
-  const minRecordedSlotGap = useMemo(() => {
-    let minGap = Infinity;
-    let prevIdx = -1;
-    for (let i = 0; i < calendarSlots.length; i++) {
-      if (calendarSlots[i].row !== null) {
-        if (prevIdx >= 0) minGap = Math.min(minGap, i - prevIdx);
-        prevIdx = i;
-      }
-    }
-    return minGap;
-  }, [calendarSlots]);
-  const slotWidthIfFit =
-    plotViewportWidth > 0 && calendarSlots.length > 0
-      ? plotViewportWidth / calendarSlots.length
-      : 0;
-  const closestSelectableGapPx =
-    minRecordedSlotGap === Infinity ? plotViewportWidth : minRecordedSlotGap * slotWidthIfFit;
-  const enforceTouchSpacing = isCoarsePointer || plotViewportWidth < 400;
-  const needsPlotScroll =
-    plotViewportWidth > 0 &&
-    calendarSlots.length > 0 &&
-    (enforceTouchSpacing
-      ? closestSelectableGapPx < 24 || slotWidthIfFit < 10
-      : slotWidthIfFit < 14);
-  const trackPadPx = needsPlotScroll ? 4 : 0;
-  const plotTrackWidth = needsPlotScroll
-    ? calendarSlots.length * 24 + trackPadPx * 2
-    : plotViewportWidth;
-  const canScrollPlotLeft = needsPlotScroll && plotScrollLeft > 4;
-  const canScrollPlotRight =
-    needsPlotScroll &&
-    plotViewportWidth > 0 &&
-    plotScrollLeft + plotViewportWidth < plotTrackWidth - 4;
+  const hasUnrecordedDay = calendarSlots.some((slot) => slot.row === null);
+  const hasZeroDay = metricValues.some((value) => value === 0);
+  const hasZeroDayInAnyTab = trend.some((row) => row.totalSen === 0 || row.costSen === 0);
 
-  const scrollChartBy = (direction: -1 | 1) => {
-    const el = chartScrollRef.current;
-    if (!el) return;
-    const step = Math.max(120, Math.round((plotViewportWidth || 240) * 0.75));
-    const nextLeft = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, el.scrollLeft + direction * step));
-    el.scrollTo({ left: nextLeft, behavior: scrollBehavior() });
+  const pickDayUnderFinger = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") return;
+    const dayAt = (target: Element | null) =>
+      target?.closest<HTMLElement>("[data-chart-day]")?.dataset.chartDay;
+    const date = dayAt(document.elementFromPoint(event.clientX, event.clientY));
+    if (!date || (!slidDaysRef.current && date === dayAt(event.target as Element))) return;
+    slidDaysRef.current = true;
+    setRovingDateState(date);
+    setPinnedDate(date);
   };
-
-  useEffect(() => {
-    const el = chartScrollRef.current;
-    if (!el || !needsPlotScroll) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    el.scrollLeft = maxScroll;
-    setPlotScrollLeft(maxScroll);
-  }, [activeMonth, trendMetric, needsPlotScroll, calendarSlots.length]);
 
   const trendTabs: Array<{ metric: TrendMetric; label: string }> = [
     { metric: "revenue", label: t.dailyTrend },
@@ -828,10 +777,10 @@ export function DashboardView({
                           trendTabRefs.current[nextIdx]?.focus();
                         }
                       }}
-                      className={`relative min-h-[48px] lg:min-h-[44px] px-3 sm:px-4 rounded-t-xl text-[0.8125rem] sm:text-sm transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
+                      className={`relative min-h-[48px] lg:min-h-[44px] px-3 sm:px-4 rounded-t-xl -mb-px border text-[0.8125rem] sm:text-sm font-semibold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
                         active
-                          ? "z-10 -mb-px bg-surface text-ink-primary font-bold border border-surface-border border-b-surface"
-                          : "mb-1 rounded-xl text-ink-muted hover:text-ink-primary hover:bg-surface/65 font-medium border border-transparent"
+                          ? "z-10 bg-surface text-ink-primary border-surface-border border-b-surface"
+                          : "text-ink-muted hover:text-ink-primary hover:bg-surface/65 border-transparent"
                       }`}
                     >
                       {active && (
@@ -856,7 +805,7 @@ export function DashboardView({
                       )}
                       <span
                         aria-hidden="true"
-                        className={`w-2 h-2 rounded-full shrink-0 transition-opacity ${
+                        className={`w-2 h-2 rounded-full shrink-0 ${
                           isRevTab ? "bg-finance-profit" : "bg-finance-cost"
                         } ${active ? "opacity-100" : "opacity-55"}`}
                       />
@@ -877,7 +826,7 @@ export function DashboardView({
                   {t.noDailyEntries}
                 </div>
               ) : (
-                <div key={trendMetric} className="pt-[52px] sm:pt-12 flex-1 flex flex-col justify-between gap-3 animate-chart-swap">
+                <div key={trendMetric} className="pt-[52px] sm:pt-12 flex-1 flex flex-col justify-between gap-3">
                   {/* Screen-reader live readout only when a bar is explicitly pinned or keyboard-focused (never noisy passive hover) */}
                   <div className="sr-only" aria-live="polite" aria-atomic="true">
                     {(validPinnedDate ?? validFocusedDate) && activeRow
@@ -890,7 +839,7 @@ export function DashboardView({
                   <div className="flex-1 grid grid-cols-[auto_1fr] gap-x-2.5">
                     <div
                       aria-hidden="true"
-                      className="h-[188px] lg:h-[244px] flex flex-col justify-between items-end text-[0.6875rem] font-medium text-ink-muted num-tabular leading-none shrink-0 select-none"
+                      className="min-w-[3rem] h-[188px] lg:h-[244px] flex flex-col justify-between items-end text-[0.6875rem] font-medium text-ink-muted num-tabular leading-none shrink-0 select-none"
                     >
                       <span className="-mt-1">{formatCompactMyr(axisMaxSen)}</span>
                       <span>{formatCompactMyr(axisMidSen)}</span>
@@ -907,31 +856,11 @@ export function DashboardView({
                       }}
                     >
                       {activeRow && activeSlotIdx >= 0 && (() => {
-                        const effectiveViewportW = plotViewportWidth > 0 ? plotViewportWidth : 280;
-                        const effectiveInnerW = needsPlotScroll
-                          ? plotTrackWidth - trackPadPx * 2
-                          : effectiveViewportW;
-                        const slotWidth = effectiveInnerW / calendarSlots.length;
-                        const barLeftPx = trackPadPx + activeSlotIdx * slotWidth;
-                        const barRightPx = trackPadPx + (activeSlotIdx + 1) * slotWidth;
-                        const barCenterPx = trackPadPx + (activeSlotIdx + 0.5) * slotWidth;
-                        const scrollOffset = needsPlotScroll ? plotScrollLeft : 0;
-
-                        if (
-                          needsPlotScroll &&
-                          (barRightPx < scrollOffset + 2 ||
-                            barLeftPx > scrollOffset + effectiveViewportW - 2)
-                        ) {
-                          return null;
-                        }
-
-                        const popW = Math.min(effectiveViewportW, effectiveViewportW < 320 ? 156 : 168);
-                        const visibleCenter = barCenterPx - scrollOffset;
-                        const maxLeft = Math.max(0, effectiveViewportW - popW);
-                        const popLeft = Math.round(Math.max(0, Math.min(maxLeft, visibleCenter - popW / 2)));
-                        const caretLeft = Math.round(
-                          Math.max(12, Math.min(popW - 12, visibleCenter - popLeft))
-                        );
+                        const width = plotWidth > 0 ? plotWidth : 280;
+                        const barCenter = ((activeSlotIdx + 0.5) * width) / calendarSlots.length;
+                        const popW = Math.min(width, width < 320 ? 156 : 168);
+                        const popLeft = Math.round(Math.max(0, Math.min(width - popW, barCenter - popW / 2)));
+                        const caretLeft = Math.round(Math.max(12, Math.min(popW - 12, barCenter - popLeft)));
                         const activeVal = trendValueSen(activeRow, trendMetric);
 
                         return (
@@ -976,269 +905,201 @@ export function DashboardView({
                         );
                       })()}
 
-                      {canScrollPlotLeft && (
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-y-0 left-0 w-7 z-20 bg-gradient-to-r from-surface via-surface/75 to-transparent"
-                        />
-                      )}
-                      {canScrollPlotRight && (
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-y-0 right-0 w-7 z-20 bg-gradient-to-l from-surface via-surface/75 to-transparent"
-                        />
-                      )}
                       <div
-                        ref={chartScrollRef}
-                        onScroll={(e) => setPlotScrollLeft(e.currentTarget.scrollLeft)}
-                        className={`min-w-0 ${needsPlotScroll ? "overflow-x-auto pb-1 -mb-1" : ""}`}
+                        ref={chartPlotRef}
+                        onPointerDown={() => {
+                          slidDaysRef.current = false;
+                        }}
+                        onPointerMove={pickDayUnderFinger}
+                        onBlur={(e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                            setFocusedDate(null);
+                            setPinnedDate(null);
+                          }
+                        }}
+                        onClick={(e) => {
+                          if (e.target === e.currentTarget) {
+                            setPinnedDate(null);
+                            setFocusedDate(null);
+                            setHoveredDate(null);
+                          }
+                        }}
+                        className="relative min-w-0 h-[188px] lg:h-[244px] flex items-end border-b border-surface-border touch-pan-y touch-pinch-zoom"
                       >
                         <div
-                          className={needsPlotScroll ? "px-1" : undefined}
-                          style={
-                            needsPlotScroll
-                              ? { minWidth: `${plotTrackWidth}px` }
-                              : undefined
-                          }
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 flex flex-col justify-between"
                         >
-                          <div
-                            ref={chartPlotRef}
-                            onBlur={(e) => {
-                              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                                setFocusedDate(null);
-                                setPinnedDate(null);
-                              }
-                            }}
-                            onClick={(e) => {
-                              if (e.target === e.currentTarget) {
-                                setPinnedDate(null);
-                                setFocusedDate(null);
-                                setHoveredDate(null);
-                              }
-                            }}
-                            className="relative min-w-0 h-[188px] lg:h-[244px] flex items-end gap-0.5 sm:gap-1 border-b border-surface-border"
-                          >
+                          <div className="border-t border-dashed border-surface-border w-full" />
+                          <div className="border-t border-dashed border-surface-border w-full" />
+                          <div className="w-full" />
+                        </div>
+
+                        {calendarSlots.map((slot) => {
+                          const val = slot.row ? trendValueSen(slot.row, trendMetric) : 0;
+                          const heightPct =
+                            slot.row && val > 0
+                              ? Math.max(2, Math.round((val / axisMaxSen) * 1000) / 10)
+                              : 0;
+                          const isSelected = activeRow?.date === slot.date;
+                          const hasAnySelection = activeRow !== null;
+                          const barColor =
+                            trendMetric === "revenue"
+                              ? "var(--chart-revenue)"
+                              : "var(--chart-cost)";
+
+                          return (
                             <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 flex flex-col justify-between"
+                              key={slot.date}
+                              onPointerEnter={
+                                slot.row === null
+                                  ? (e) => {
+                                      if (e.pointerType === "mouse") {
+                                        setHoveredDate(null);
+                                        suppressedHoverDateRef.current = null;
+                                      }
+                                    }
+                                  : undefined
+                              }
+                              className="relative z-10 flex-1 h-full flex flex-col justify-end items-center min-w-0"
                             >
-                              <div className="border-t border-dashed border-surface-border w-full" />
-                              <div className="border-t border-dashed border-surface-border w-full" />
-                              <div className="w-full" />
-                            </div>
-
-                            {calendarSlots.map((slot) => {
-                              const val = slot.row ? trendValueSen(slot.row, trendMetric) : 0;
-                              const heightPct =
-                                slot.row && val > 0
-                                  ? Math.max(2, Math.round((val / axisMaxSen) * 1000) / 10)
-                                  : 0;
-                              const isSelected = activeRow?.date === slot.date;
-                              const hasAnySelection = activeRow !== null;
-                              const barColor =
-                                trendMetric === "revenue"
-                                  ? "var(--chart-revenue)"
-                                  : "var(--chart-cost)";
-
-                              return (
-                                <div
-                                  key={slot.date}
-                                  onPointerEnter={
-                                    slot.row === null
-                                      ? (e) => {
-                                          if (e.pointerType === "mouse") {
-                                            setHoveredDate(null);
-                                            suppressedHoverDateRef.current = null;
-                                          }
-                                        }
-                                      : undefined
-                                  }
-                                  className="relative z-10 flex-1 h-full flex flex-col justify-end items-center min-w-0"
+                              {slot.row ? (
+                                <button
+                                  type="button"
+                                  data-chart-day={slot.date}
+                                  tabIndex={slot.date === rovingDate ? 0 : -1}
+                                  aria-pressed={validPinnedDate === slot.date}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (slidDaysRef.current && e.detail > 0) return;
+                                    setRovingDateState(slot.date);
+                                    if (validPinnedDate === slot.date) {
+                                      setPinnedDate(null);
+                                      setFocusedDate(null);
+                                      setHoveredDate(null);
+                                      suppressedHoverDateRef.current = slot.date;
+                                    } else {
+                                      suppressedHoverDateRef.current = null;
+                                      setPinnedDate(slot.date);
+                                    }
+                                  }}
+                                  onPointerEnter={(e) => {
+                                    if (
+                                      e.pointerType === "mouse" &&
+                                      suppressedHoverDateRef.current !== slot.date
+                                    ) {
+                                      setHoveredDate(slot.date);
+                                    }
+                                  }}
+                                  onPointerLeave={(e) => {
+                                    if (
+                                      e.pointerType === "mouse" &&
+                                      suppressedHoverDateRef.current === slot.date
+                                    ) {
+                                      suppressedHoverDateRef.current = null;
+                                    }
+                                  }}
+                                  onFocus={(e) => {
+                                    setRovingDateState(slot.date);
+                                    if (e.currentTarget.matches(":focus-visible")) {
+                                      setFocusedDate(slot.date);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      setPinnedDate(null);
+                                      setFocusedDate(null);
+                                      setHoveredDate(null);
+                                      return;
+                                    }
+                                    const currentIdx = trend.findIndex((r) => r.date === slot.date);
+                                    if (currentIdx === -1) return;
+                                    let nextIdx = -1;
+                                    if (e.key === "ArrowLeft") nextIdx = Math.max(0, currentIdx - 1);
+                                    else if (e.key === "ArrowRight") nextIdx = Math.min(trend.length - 1, currentIdx + 1);
+                                    else if (e.key === "Home") nextIdx = 0;
+                                    else if (e.key === "End") nextIdx = trend.length - 1;
+                                    if (nextIdx === -1 || nextIdx === currentIdx) return;
+                                    e.preventDefault();
+                                    const nextDate = trend[nextIdx].date;
+                                    setRovingDateState(nextDate);
+                                    setFocusedDate(nextDate);
+                                    setPinnedDate(null);
+                                    requestAnimationFrame(() => {
+                                      const nextBtn = document.querySelector<HTMLButtonElement>(
+                                        `button[data-chart-day="${nextDate}"]`
+                                      );
+                                      nextBtn?.focus();
+                                    });
+                                  }}
+                                  aria-label={`${slot.date}: ${formatDisplayMyr(val)}`}
+                                  aria-describedby="chart-kbd-hint"
+                                  className="group w-full h-full flex items-end justify-center focus:outline-none rounded-t cursor-pointer"
                                 >
-                                  {slot.row ? (
-                                    <button
-                                      type="button"
-                                      data-chart-day={slot.date}
-                                      tabIndex={slot.date === rovingDate ? 0 : -1}
-                                      aria-pressed={validPinnedDate === slot.date}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setRovingDateState(slot.date);
-                                        if (validPinnedDate === slot.date) {
-                                          setPinnedDate(null);
-                                          setFocusedDate(null);
-                                          setHoveredDate(null);
-                                          suppressedHoverDateRef.current = slot.date;
-                                        } else {
-                                          suppressedHoverDateRef.current = null;
-                                          setPinnedDate(slot.date);
-                                        }
+                                  {val > 0 ? (
+                                    <span
+                                      className={`w-3/4 max-w-[30px] rounded-t-sm sm:rounded-t-md transition-all duration-150 group-focus-visible:opacity-100 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
+                                        isSelected
+                                          ? focusedDate === slot.date
+                                            ? "opacity-100 shadow-sm"
+                                            : "opacity-100 ring-2 ring-ink-primary/85 dark:ring-ink-primary/90 ring-offset-1 ring-offset-surface shadow-sm"
+                                          : hasAnySelection
+                                            ? "opacity-80 group-hover:opacity-100"
+                                            : "opacity-90 group-hover:opacity-100"
+                                      }`}
+                                      style={{
+                                        height: `${heightPct}%`,
+                                        backgroundColor: barColor,
                                       }}
-                                      onPointerEnter={(e) => {
-                                        if (
-                                          e.pointerType === "mouse" &&
-                                          suppressedHoverDateRef.current !== slot.date
-                                        ) {
-                                          setHoveredDate(slot.date);
-                                        }
-                                      }}
-                                      onPointerLeave={(e) => {
-                                        if (
-                                          e.pointerType === "mouse" &&
-                                          suppressedHoverDateRef.current === slot.date
-                                        ) {
-                                          suppressedHoverDateRef.current = null;
-                                        }
-                                      }}
-                                      onFocus={(e) => {
-                                        setRovingDateState(slot.date);
-                                        if (e.currentTarget.matches(":focus-visible")) {
-                                          setFocusedDate(slot.date);
-                                        }
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Escape") {
-                                          e.preventDefault();
-                                          setPinnedDate(null);
-                                          setFocusedDate(null);
-                                          setHoveredDate(null);
-                                          return;
-                                        }
-                                        const currentIdx = trend.findIndex((r) => r.date === slot.date);
-                                        if (currentIdx === -1) return;
-                                        let nextIdx = -1;
-                                        if (e.key === "ArrowLeft") nextIdx = Math.max(0, currentIdx - 1);
-                                        else if (e.key === "ArrowRight") nextIdx = Math.min(trend.length - 1, currentIdx + 1);
-                                        else if (e.key === "Home") nextIdx = 0;
-                                        else if (e.key === "End") nextIdx = trend.length - 1;
-                                        if (nextIdx === -1 || nextIdx === currentIdx) return;
-                                        e.preventDefault();
-                                        const nextDate = trend[nextIdx].date;
-                                        setRovingDateState(nextDate);
-                                        setFocusedDate(nextDate);
-                                        setPinnedDate(null);
-                                        requestAnimationFrame(() => {
-                                          const nextBtn = document.querySelector<HTMLButtonElement>(
-                                            `button[data-chart-day="${nextDate}"]`
-                                          );
-                                          nextBtn?.focus();
-                                          nextBtn?.scrollIntoView({ block: "nearest", inline: "nearest" });
-                                        });
-                                      }}
-                                      aria-label={`${slot.date}: ${formatDisplayMyr(val)}`}
-                                      aria-describedby="chart-kbd-hint"
-                                      className="group w-full h-full flex items-end justify-center px-[1px] sm:px-0.5 focus:outline-none rounded-t cursor-pointer"
-                                    >
-                                      {val > 0 ? (
-                                        <span
-                                          className={`w-full max-w-[30px] rounded-t-md sm:rounded-t-lg transition-all duration-150 group-focus-visible:opacity-100 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
-                                            isSelected
-                                              ? focusedDate === slot.date
-                                                ? "opacity-100 shadow-sm"
-                                                : "opacity-100 ring-2 ring-ink-primary/85 dark:ring-ink-primary/90 ring-offset-1 ring-offset-surface shadow-sm"
-                                              : hasAnySelection
-                                                ? "opacity-80 group-hover:opacity-100"
-                                                : "opacity-90 group-hover:opacity-100"
-                                          }`}
-                                          style={{
-                                            height: `${heightPct}%`,
-                                            backgroundColor: barColor,
-                                          }}
-                                        />
-                                      ) : (
-                                        <span
-                                          className={`w-full max-w-[22px] h-[6px] rounded-full mb-[1px] border-[1.5px] bg-surface transition-all duration-150 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
-                                            isSelected && focusedDate !== slot.date
-                                              ? "opacity-100 ring-2 ring-ink-primary/85 dark:ring-ink-primary/90 ring-offset-1 ring-offset-surface"
-                                              : "opacity-100"
-                                          }`}
-                                          style={{ borderColor: barColor }}
-                                        />
-                                      )}
-                                    </button>
+                                    />
                                   ) : (
                                     <span
-                                      aria-hidden="true"
-                                      className="w-1.5 h-1.5 rounded-full bg-ink-muted/70 mb-1"
+                                      className={`w-3/4 max-w-[22px] h-[6px] rounded-full mb-[1px] border-[1.5px] bg-surface transition-all duration-150 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
+                                        isSelected && focusedDate !== slot.date
+                                          ? "opacity-100 ring-2 ring-ink-primary/85 dark:ring-ink-primary/90 ring-offset-1 ring-offset-surface"
+                                          : "opacity-100"
+                                      }`}
+                                      style={{ borderColor: barColor }}
                                     />
                                   )}
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          <div className="flex items-center gap-0.5 sm:gap-1 pt-2 h-6 min-w-0">
-                            {calendarSlots.map((slot, idx) => {
-                              const lastIdx = calendarSlots.length - 1;
-                              const step = needsPlotScroll
-                                ? 3
-                                : Math.max(1, Math.ceil(calendarSlots.length / 6));
-                              const showTick = isSparseTrend
-                                ? slot.row !== null || idx === 0 || idx === lastIdx
-                                : idx === 0 ||
-                                  idx === lastIdx ||
-                                  (idx <= lastIdx - 3 && idx % step === 0);
-                              const isSelected = activeRow?.date === slot.date;
-                              return (
+                                </button>
+                              ) : (
                                 <span
-                                  key={`lbl-${slot.date}`}
-                                  className={`flex-1 text-center text-[0.6875rem] num-tabular leading-none ${
-                                    isSelected
-                                      ? "font-bold text-ink-primary"
-                                      : "text-ink-muted"
-                                  }`}
-                                >
-                                  {showTick ? slot.date.slice(8, 10) : ""}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </div>
+                                  aria-hidden="true"
+                                  className="w-1.5 h-1.5 rounded-full bg-ink-muted/70 mb-1"
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex items-center pt-2 h-6 min-w-0">
+                        {calendarSlots.map((slot, idx) => {
+                          const lastIdx = calendarSlots.length - 1;
+                          const step = Math.ceil(calendarSlots.length / 6);
+                          const showTick = isSparseTrend
+                            ? slot.row !== null || idx === 0 || idx === lastIdx
+                            : idx === 0 ||
+                              idx === lastIdx ||
+                              (idx <= lastIdx - 3 && idx % step === 0);
+                          const isSelected = activeRow?.date === slot.date;
+                          return (
+                            <span
+                              key={`lbl-${slot.date}`}
+                              className={`flex-1 min-w-0 flex justify-center text-[0.6875rem] num-tabular leading-none ${
+                                isSelected
+                                  ? "font-bold text-ink-primary"
+                                  : "text-ink-muted"
+                              }`}
+                            >
+                              {showTick ? slot.date.slice(8, 10) : ""}
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
-
-                    {needsPlotScroll && (
-                      <div className="col-start-2 flex items-center justify-between gap-2 pt-1">
-                        <button
-                          type="button"
-                          aria-disabled={!canScrollPlotLeft}
-                          onClick={() => {
-                            if (canScrollPlotLeft) scrollChartBy(-1);
-                          }}
-                          className={`group inline-flex items-center min-h-[44px] -my-1 focus:outline-none ${
-                            canScrollPlotLeft ? "cursor-pointer" : "opacity-35 cursor-not-allowed"
-                          }`}
-                        >
-                          <span
-                            className={`inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-surface-subtle group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli border border-surface-border shadow-control text-xs font-semibold text-ink-secondary transition-colors ${
-                              canScrollPlotLeft ? "group-hover:bg-surface-hover" : ""
-                            }`}
-                          >
-                            <span aria-hidden="true">←</span>
-                            <span>{t.chartEarlierDays}</span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-disabled={!canScrollPlotRight}
-                          onClick={() => {
-                            if (canScrollPlotRight) scrollChartBy(1);
-                          }}
-                          className={`group inline-flex items-center min-h-[44px] -my-1 focus:outline-none ${
-                            canScrollPlotRight ? "cursor-pointer" : "opacity-35 cursor-not-allowed"
-                          }`}
-                        >
-                          <span
-                            className={`inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-surface-subtle group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli border border-surface-border shadow-control text-xs font-semibold text-ink-secondary transition-colors ${
-                              canScrollPlotRight ? "group-hover:bg-surface-hover" : ""
-                            }`}
-                          >
-                            <span>{t.chartLaterDays}</span>
-                            <span aria-hidden="true">→</span>
-                          </span>
-                        </button>
-                      </div>
-                    )}
 
                     <p
                       id="chart-kbd-hint"
@@ -1251,10 +1112,10 @@ export function DashboardView({
                       {t.chartKeyboardHint}
                     </p>
 
-                    {(metricValues.some((v) => v === 0) || calendarSlots.some((s) => s.row === null)) && (
+                    {(hasZeroDayInAnyTab || hasUnrecordedDay) && (
                       <div className="col-start-2 flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1 pt-1.5 text-[0.6875rem] text-ink-muted">
-                        {metricValues.some((v) => v === 0) && (
-                          <span className="inline-flex items-center gap-1.5">
+                        {hasZeroDayInAnyTab && (
+                          <span className={`inline-flex items-center gap-1.5 ${hasZeroDay ? "" : "invisible"}`}>
                             <span
                               aria-hidden="true"
                               className="inline-block w-3.5 h-[6px] rounded-full border-[1.5px] bg-surface"
@@ -1268,7 +1129,7 @@ export function DashboardView({
                             <span>{t.chartKeyRecordedZero}</span>
                           </span>
                         )}
-                        {calendarSlots.some((s) => s.row === null) && (
+                        {hasUnrecordedDay && (
                           <span className="inline-flex items-center gap-1.5">
                             <span
                               aria-hidden="true"
@@ -1490,7 +1351,7 @@ export function DashboardView({
                         to={`/?date=${row.date}`}
                         className="group grid grid-cols-2 sm:grid-cols-12 items-center px-5 sm:px-6 py-3.5 hover:bg-surface-subtle/55 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli"
                       >
-                        <div className="sm:col-span-4 flex items-center gap-2 min-w-0">
+                        <div className="sm:col-span-4 flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0">
                           <span className="text-sm font-semibold text-ink-primary num-tabular group-hover:text-brand-broccoli transition-colors">
                             {row.date}
                           </span>
