@@ -17,3 +17,14 @@ export async function setLanguage(page, lang) {
     lang,
   );
 }
+
+export async function expectShown(area, what, want) {
+  const bare = (text) => text.replace(/\s+/g, "");
+  let got = "";
+  for (let i = 0; i < 50; i++) {
+    got = await area.innerText({ timeout: 1000 }).catch(() => "");
+    if (bare(got).includes(bare(want))) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`${what}: want "${want}", the screen shows "${got.replace(/\s+/g, " ")}"`);
+}

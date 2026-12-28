@@ -48,6 +48,9 @@ The flow's default export receives `{ page, shot, openAs }`; `openAs(user)` retu
 in as the other user (same recording folder). Evidence lands in
 `.evidence/<sha>/cloud-<flow>-<user>[-390]/` (`flow.webm` and screenshots).
 
+The figures the flows expect on the screens are worked out by hand from `seedSql` in `cloud-local.mjs`.
+Change them together, and never copy them from what the app shows.
+
 `skeletons.mjs` checks the Daily Sheet skeleton box for box, but the month pages' skeletons only for
 the page header and where the content starts: their cards change height with language and data, so
 Katte chose not to mirror every card.

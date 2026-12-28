@@ -1,5 +1,6 @@
-import { setLanguage } from "./settings-helpers.mjs";
+import { expectShown, setLanguage } from "./settings-helpers.mjs";
 const month = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 7);
+const lastMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 2, 1)).toISOString().slice(0, 7);
 const stored = (page) => page.evaluate(async (m) => {
   const res = await fetch(`/api/cloud-v1/expenses?month=${m}`);
   if (!res.ok) throw new Error(`expenses read ${res.status}`);
@@ -117,6 +118,34 @@ const expectStored = async (page, want) => {
   for (let i = 0; i < 50 && (got = await stored(page)) !== want; i++) await new Promise((r) => setTimeout(r, 100));
   if (got !== want) throw new Error(`stored ${got}, want ${want}`);
 };
+const seededLastMonth = [
+  "Total Revenue RM 1,700.00",
+  "Daily Costs \u2212RM 475.00",
+  "Gross Profit RM 1,225.00",
+  "Operating Expenses \u2212RM 920.00",
+  "Net Profit Net Margin 17.9% RM 305.00",
+];
+async function overviewShowsTheChosenMonth(page, shot) {
+  await page.goto("/dashboard");
+  const picker = page.locator('button[aria-haspopup="listbox"]');
+  await expectShown(picker, "the newest month on the Overview", month);
+  await page.route("**/api/cloud-v1/dashboard?month=*", (route) => route.abort(), { times: 1 });
+  await picker.click();
+  await page.getByRole("option", { name: lastMonth }).click();
+  const loadError = page.getByRole("alert").filter({ hasText: `Couldn't load ${lastMonth}` });
+  await loadError.waitFor();
+  await loadError.getByRole("button", { name: "Retry" }).click();
+  await loadError.waitFor({ state: "hidden" }).catch(() => { throw new Error("Retry did not load the month"); });
+
+  const summary = page.getByRole("region", { name: "Monthly Summary" });
+  for (const figure of seededLastMonth) await expectShown(summary, `Overview of ${lastMonth}`, figure);
+
+  const chart = page.getByRole("tabpanel");
+  await expectShown(chart, "Daily Revenue chart", `Logged-day avg: RM 566.67 Peak day: ${lastMonth.slice(5)}-10 \u00b7 RM 600.00`);
+  await page.getByRole("tab", { name: "Daily Costs" }).click();
+  await expectShown(chart, "Daily Costs chart", `Logged-day avg: RM 158.33 Peak day: ${lastMonth.slice(5)}-03 \u00b7 RM 175.00`);
+  await shot("overview-chosen-month");
+}
 
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
@@ -197,6 +226,7 @@ export default async function flow({ page, shot, openAs }) {
   await page.goto(`/expenses?month=${month}`);
   await unconfirmedAddsAreCheckedOncePerLoad(page, shot);
   await expectStored(page, "other:700:tape,utilities:1200:,wages:600:");
+  await overviewShowsTheChosenMonth(page, shot);
 
   await setLanguage(page, "zh");
   await page.goto(`/expenses?month=${month}`);
