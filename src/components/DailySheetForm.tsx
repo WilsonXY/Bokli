@@ -740,10 +740,9 @@ export function DailySheetForm({
               centred pill). Absolute inside this header, so it scrolls away with the title instead of
               covering the date bar or Cost Lines (a fixed pill sat on them mid-scroll and turned taps meant
               for them into a jump to today). Hidden while the calendar is open. In the DOM right after the
-              title row, so Tab reaches it before the date bar, as it reads on screen. The button is exactly
-              the visible 44px pill. Phones: 6px above the 36px title row so it keeps 8px from the date bar. */}
+              title row, so Tab reaches it before the date bar, as it reads on screen. */}
           {!isToday && (
-            <div data-today-pill className={`absolute inset-x-0 -top-1.5 sm:-top-1 md:top-0 md:bottom-0 z-10 flex justify-center items-start md:items-center pointer-events-none${isCalendarOpen ? " invisible" : ""}`}>
+            <div data-today-pill className={`absolute inset-x-0 -top-1 md:top-0 md:bottom-0 z-10 flex justify-center items-start md:items-center pointer-events-none${isCalendarOpen ? " invisible" : ""}`}>
               <button
                 type="button"
                 data-period-control="today"
@@ -751,9 +750,9 @@ export function DailySheetForm({
                 onClick={(e) => requestNavigateToDate(todayKl, e.currentTarget)}
                 aria-label={t.jumpToToday}
                 title={t.jumpToToday}
-                className="group pointer-events-auto animate-slide-down inline-flex items-center rounded-full focus:outline-none cursor-pointer disabled:pointer-events-none"
+                className="group pointer-events-auto animate-slide-down inline-flex items-center justify-center h-11 min-w-11 rounded-full focus:outline-none cursor-pointer disabled:pointer-events-none"
               >
-                <span className="inline-flex items-center justify-center gap-1.5 h-11 min-w-11 px-3 min-[375px]:px-4 rounded-full group-disabled:opacity-40 bg-brand-cta text-brand-cta-ink shadow-popover btn-tactile group-hover:bg-brand-cta-hover group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface text-sm font-semibold transition-colors whitespace-nowrap">
+                <span className="inline-flex items-center justify-center gap-1.5 h-9 px-3 min-[375px]:px-3.5 rounded-full group-disabled:opacity-40 bg-surface text-brand-broccoli border border-surface-border shadow-control btn-tactile group-hover:bg-brand-broccoli-light group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface text-sm font-semibold transition-colors whitespace-nowrap">
                   {/* Owner's choice: the curved "go back" arrow, even though Discard uses the same glyph */}
                   <svg aria-hidden="true" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.3" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
@@ -1280,7 +1279,7 @@ export function DailySheetForm({
                 type="button"
                 disabled={saving}
                 onClick={handleCreateNewCostLine}
-                className="w-full min-h-[52px] px-4 scroll-mb-40 border-t border-surface-border bg-surface hover:bg-brand-broccoli-light text-brand-broccoli hover:text-brand-broccoli-dark dark:hover:text-brand-broccoli font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli transition-colors"
+                className="w-full min-h-[52px] px-4 scroll-mb-40 border-t border-brand-broccoli/25 bg-brand-broccoli-light hover:bg-brand-broccoli/20 text-brand-broccoli-dark dark:text-brand-broccoli font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli transition-colors"
               >
                 <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
