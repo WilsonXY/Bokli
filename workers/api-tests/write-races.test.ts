@@ -41,6 +41,18 @@ it("detects zero-value sheet disappearance by count and retries a changed close 
   expect(reply.status).toBe(201);expect(calls).toBe(2);
   expect(await env.BOKLI_DB.prepare("SELECT count(*) FROM month_close_events").first("count(*)")).toBe(1);
 });
+it.each([
+  ["TnG",async()=>f.send("sheets","POST",{...daily,...await shown(),tngSen:500},"change"),{revenueSen:1700,dailyCostSen:250,grossSen:1450,operatingSen:0,netSen:1450},-200],
+  ["a Cost Line",async()=>f.send("sheets","POST",{...daily,...await shown(),costLines:[{category:"gas",amountSen:400,note:null}]},"change"),{revenueSen:1500,dailyCostSen:400,grossSen:1100,operatingSen:0,netSen:1100},150],
+  ["an Operating Expense",async()=>f.send("expenses","POST",{...expense,amountSen:100},"change"),{revenueSen:1500,dailyCostSen:250,grossSen:1250,operatingSen:100,netSen:1150},100],
+] as const)("closes with the new figures when only %s changes during the close",async(_name,change,figures,differenceSen)=>{
+  await f.send("sheets","POST",daily,"first");
+  let calls=0;
+  const race=instrument(env.BOKLI_DB,async(s)=>{if(calls++===0) expect((await change()).status).toBe(201);return s;});
+  const reply=await f.send("close","POST",{...close,note:"counted before the change"},"changed-close",f.mom,race.binding);
+  expect(reply.status).toBe(201);
+  expect(await reply.json()).toMatchObject({close:figures,balanced:false,differenceSen});
+});
 it("requires empty-month confirmation after a zero-value sheet disappears",async()=>{
   await f.send("sheets","POST",{...daily,cashSen:0,tngSen:0,costLines:[]},"zero");
   let calls=0;

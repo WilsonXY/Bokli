@@ -132,6 +132,14 @@ it("rejects signed but unmapped, unapproved and ambiguous identities",async()=>{
     expect(response.status).toBe(403);
   }
 });
+it("refuses a login email that has a user but is not on the allowed list",async()=>{
+  const admin=await token(key,{email:"admin@example.invalid",sub:"synthetic-admin"});
+  for(const [allowed,status,body] of [["mom@example.invalid",403,{code:"unknownIdentity"}],["mom@example.invalid,admin@example.invalid",200,{id:2,role:"Admin"}]] as const){
+    jwks([key]);
+    const response=await worker.fetch(new Request("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":admin}}),{...env,ACCESS_ALLOWED_EMAILS:allowed});
+    expect([response.status,await response.json()],allowed).toEqual([status,body]);
+  }
+});
 it("restricts service identity to health across every data path and mutation method",async()=>{
   const jwt=await token(key,{sub:"",email:undefined,common_name:env.ACCESS_HEALTH_SERVICE_ID});
   for(const path of dataPaths) for(const method of ["GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"]) {

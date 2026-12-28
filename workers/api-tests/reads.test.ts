@@ -112,6 +112,16 @@ it("counts the 31st of the current month and leaves out the day before and after
   expect(await read("expenses")).toMatchObject({activeMonth:"2026-01",summary:figures});
   expect(await read("close")).toMatchObject({activeMonth:"2026-01",financials:figures,availableMonths:["2026-01","2025-12"]});
 });
+it("charts every day of a 31-day month",async()=>{
+  const days=Array.from({length:31},(_,n)=>`2026-01-${String(n+1).padStart(2,"0")}`);
+  await env.BOKLI_DB.batch(days.map(date=>env.BOKLI_DB.prepare("INSERT INTO daily_sheets(date,cash_sen,tng_sen) VALUES (?,100,10)").bind(date)));
+  jwks([key]);
+  const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/dashboard?month=2026-01",{headers:{"Cf-Access-Jwt-Assertion":await token(key)}});
+  expect(response.status).toBe(200);
+  const body=await response.json() as any;
+  expect(body.trend.map((d:any)=>d.date)).toEqual(days);
+  expect(body.split).toEqual({cashSen:3100,tngSen:310,totalSen:3410});
+});
 it("refuses a month with an out-of-range total without blocking the Operating Expenses and Month Close of other months",async()=>{
   vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-03-10T04:00:00Z"));
   await env.BOKLI_DB.prepare("INSERT INTO daily_sheets(date,cash_sen) VALUES ('2026-01-02',9007199254740991),('2026-01-03',1),('2026-02-02',700)").run();
