@@ -374,6 +374,7 @@ export default async function flow({ page, shot, openAs }) {
 
   await page.locator("#cash-input").fill("500.00");
   await page.getByRole("button", { name: "Add Cost Line" }).click();
+  await categoryFocusedAfterAdd(page);
   await page.getByRole("button", { name: "Other", exact: true }).click();
   const newAmount = page.locator('input[inputmode="decimal"]').last();
   await savingTwiceFocusesTheFieldWithTheError(page, newAmount, "Please enter a valid amount");
