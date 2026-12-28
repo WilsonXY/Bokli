@@ -8,8 +8,12 @@ const dates = Array.from({ length: 31 }, (_, i) => `${lastMonth}-${String(i + 1)
 const everyDayRecorded = dates.map((date, i) => {
   const cashSen = 60000 + ((i * 7919) % 60000);
   const tngSen = 10000 + ((i * 3571) % 20000);
-  return { date, cashSen, tngSen, totalSen: cashSen + tngSen, costSen: i === 2 ? 0 : 5000 + ((i * 4657) % 15000) };
+  return { date, cashSen, tngSen, totalSen: cashSen + tngSen, costSen: i === 2 ? 0 : 2000 + ((i * 4657) % 5000) };
 });
+
+const fewDaysOneHuge = everyDayRecorded
+  .filter((_, i) => i < 5 || i === 27)
+  .map((row, i) => (i === 5 ? { ...row, totalSen: 12_000_000 } : row));
 
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -44,8 +48,18 @@ async function wholeMonthFits(page) {
 }
 
 async function switchingTabsMovesNothing(page) {
+  const size = page.viewportSize();
+  const widths = size.width < 640 ? [360, 375, 390, 405, 420, 430] : [size.width];
+  for (const width of widths) {
+    await page.setViewportSize({ ...size, width });
+    await switchingTabsMovesNothingHere(page, width);
+  }
+  await page.setViewportSize(size);
+}
+
+async function switchingTabsMovesNothingHere(page, width) {
   const before = JSON.stringify(await boxes(page));
-  for (const name of ["Daily Costs", "Daily Revenue"]) {
+  for (const name of ["每日开销趋势", "每日收入趋势"]) {
     const fading = await page.getByRole("tab", { name }).evaluate(async (tab) => {
       tab.click();
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -53,8 +67,8 @@ async function switchingTabsMovesNothing(page) {
       return card.getAnimations({ subtree: true }).length;
     });
     const after = JSON.stringify(await boxes(page));
-    check(after === before, `${name}: switching moved the chart card\nbefore ${before}\nafter  ${after}`);
-    check(fading === 0, `${name}: ${fading} animations run on a switch, want 0`);
+    check(after === before, `${name} at ${width}px: switching moved the chart card\nbefore ${before}\nafter  ${after}`);
+    check(fading === 0, `${name} at ${width}px: ${fading} animations run on a switch, want 0`);
   }
 }
 
@@ -88,13 +102,34 @@ async function slidingAFingerPicksDays(page) {
   await send("touchStart", next);
   await send("touchEnd");
   await popover.waitFor({ state: "detached" });
+
+  await send("touchStart", next);
+  for (let i = 1; i <= 6; i++) await send("touchMove", { x: next.x + i * 2, y: next.y - i * 12 });
+  await send("touchEnd");
+  await page.waitForTimeout(300);
+  check((await popover.count()) === 0, "scrolling the page from the chart picked a day");
   await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await touch.detach();
 }
 
+async function dayLabelsDoNotOverlap(page) {
+  const size = page.viewportSize();
+  if (size.width < 640) await page.setViewportSize({ ...size, width: 360 });
+  const overlaps = await page.getByRole("tabpanel").evaluate((panel) => {
+    const labels = [...panel.querySelectorAll("span")].filter((el) => /^\d\d$/.test(el.textContent)).map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect();
+    });
+    return labels.slice(1).filter((r, i) => r.left < labels[i].right + 2).length;
+  });
+  await page.setViewportSize(size);
+  check(overlaps === 0, `${overlaps} day labels run into the next one`);
+}
+
 async function weekdayPlacement(page) {
   const row = page.locator(`main a[href="/?date=${dates[0]}"]`);
-  const weekday = new Date(`${dates[0]}T00:00:00Z`).toLocaleDateString("en", { weekday: "short", timeZone: "UTC" });
+  const weekday = new Date(`${dates[0]}T00:00:00Z`).toLocaleDateString("zh-CN", { weekday: "short", timeZone: "UTC" });
   const date = await row.getByText(dates[0], { exact: true }).boundingBox();
   const day = await row.getByText(weekday, { exact: true }).boundingBox();
   if (page.viewportSize().width < 640) {
@@ -105,22 +140,29 @@ async function weekdayPlacement(page) {
 }
 
 export default async function flow({ page, shot }) {
-  page.setDefaultTimeout(5000);
-  await setLanguage(page, "en");
+  await setLanguage(page, "zh");
+  let trend;
   await page.route("**/api/cloud-v1/dashboard*", async (route) => {
     const response = await route.fetch();
     const body = await response.json();
-    body.trend = everyDayRecorded;
+    body.trend = trend;
     await route.fulfill({ response, json: body });
   });
-  await page.goto(`/dashboard?month=${lastMonth}`);
-  await page.locator("[data-chart-day]").first().waitFor();
-
   const failures = [];
-  for (const step of [wholeMonthFits, switchingTabsMovesNothing, slidingAFingerPicksDays, weekdayPlacement]) {
-    await step(page).catch((err) => failures.push(`${step.name}: ${err.message}`));
-  }
-  await shot("whole-month");
+  const run = async (name, rows, steps) => {
+    trend = rows;
+    await page.goto(`/dashboard?month=${lastMonth}`);
+    await page.locator("[data-chart-day]").first().waitFor();
+    await page.mouse.move(0, 0);
+    await shot(name);
+    for (const step of steps) {
+      await step(page).catch((err) => failures.push(`${name}, ${step.name}: ${err.message}`));
+    }
+  };
+
+  await run("few-days", fewDaysOneHuge, [dayLabelsDoNotOverlap, switchingTabsMovesNothing]);
+  await run("whole-month", everyDayRecorded, [wholeMonthFits, dayLabelsDoNotOverlap, switchingTabsMovesNothing, weekdayPlacement, slidingAFingerPicksDays]);
+
   await page.locator(`[data-chart-day="${dates[14]}"]`).click();
   await shot("whole-month-day-picked");
   check(failures.length === 0, failures.join("\n"));

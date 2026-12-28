@@ -952,7 +952,7 @@ export function ExpensesView({
                     firstTarget?.focus({ preventScroll: true });
                   });
                 }}
-                className="w-full min-h-[52px] px-4 border-t border-surface-border bg-surface hover:bg-brand-broccoli-light text-brand-broccoli hover:text-brand-broccoli-dark dark:hover:text-brand-broccoli font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli transition-colors"
+                className="w-full min-h-[52px] px-4 border-t border-brand-broccoli/25 bg-brand-broccoli-light hover:bg-brand-broccoli/20 text-brand-broccoli-dark dark:text-brand-broccoli font-bold text-sm flex items-center justify-center gap-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli transition-colors"
               >
                 <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

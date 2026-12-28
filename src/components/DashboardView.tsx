@@ -43,6 +43,11 @@ export function trendValueSen(row: SerializedDailyTrendRow, metric: TrendMetric)
   return metric === "revenue" ? row.totalSen : row.costSen;
 }
 
+function axisMaxFor(trend: SerializedDailyTrendRow[], metric: TrendMetric): number {
+  const highestSen = Math.max(1000, ...trend.map((row) => trendValueSen(row, metric)));
+  return Math.ceil((highestSen * 1.1) / 10000) * 10000;
+}
+
 export interface SerializedCostByCategory {
   restock: number;
   gas: number;
@@ -259,7 +264,7 @@ export function DashboardView({
   const [trendMetric, setTrendMetric] = useState<TrendMetric>("revenue");
   const chartPlotRef = useRef<HTMLDivElement | null>(null);
   const [plotWidth, setPlotWidth] = useState(0);
-  const slidDaysRef = useRef(false);
+  const pressRef = useRef({ x: 0, y: 0, sliding: false });
   const suppressedHoverDateRef = useRef<string | null>(null);
 
   const trendDateSet = useMemo(() => new Set(trend.map((r) => r.date)), [trend]);
@@ -391,9 +396,9 @@ export function DashboardView({
     [trend, trendMetric]
   );
 
-  const rawMaxSen = metricValues.length > 0 ? Math.max(...metricValues, 1000) : 1000;
-  const axisMaxSen = Math.ceil((rawMaxSen * 1.1) / 10000) * 10000 || 10000;
+  const axisMaxSen = axisMaxFor(trend, trendMetric);
   const axisMidSen = Math.round(axisMaxSen / 2);
+  const otherTabAxisMaxSen = axisMaxFor(trend, trendMetric === "revenue" ? "cost" : "revenue");
 
   const dailyAvgSen =
     metricValues.length > 0
@@ -425,12 +430,14 @@ export function DashboardView({
   const hasZeroDayInAnyTab = trend.some((row) => row.totalSen === 0 || row.costSen === 0);
 
   const pickDayUnderFinger = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "mouse") return;
+    if (event.pointerType === "mouse" || !event.isPrimary || event.buttons === 0) return;
+    const press = pressRef.current;
+    if (Math.abs(event.clientX - press.x) <= Math.abs(event.clientY - press.y) && !press.sliding) return;
     const dayAt = (target: Element | null) =>
       target?.closest<HTMLElement>("[data-chart-day]")?.dataset.chartDay;
     const date = dayAt(document.elementFromPoint(event.clientX, event.clientY));
-    if (!date || (!slidDaysRef.current && date === dayAt(event.target as Element))) return;
-    slidDaysRef.current = true;
+    if (!date || (!press.sliding && date === dayAt(event.target as Element))) return;
+    press.sliding = true;
     setRovingDateState(date);
     setPinnedDate(date);
   };
@@ -442,7 +449,7 @@ export function DashboardView({
   const trendTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const headlineNetStr = activeTile ? formatDisplayMyr(BigInt(activeTile.netSen)) : "";
-  const isSparseTrend = trend.length > 0 && trend.length <= 10;
+  const labelEveryRecordedDay = calendarSlots.length <= 12;
 
   return (
     <div className="space-y-5">
@@ -839,9 +846,13 @@ export function DashboardView({
                   <div className="flex-1 grid grid-cols-[auto_1fr] gap-x-2.5">
                     <div
                       aria-hidden="true"
-                      className="min-w-[3rem] h-[188px] lg:h-[244px] flex flex-col justify-between items-end text-[0.6875rem] font-medium text-ink-muted num-tabular leading-none shrink-0 select-none"
+                      className="h-[188px] lg:h-[244px] flex flex-col justify-between items-end text-[0.6875rem] font-medium text-ink-muted num-tabular leading-none shrink-0 select-none"
                     >
-                      <span className="-mt-1">{formatCompactMyr(axisMaxSen)}</span>
+                      <span className="-mt-1 flex flex-col items-end">
+                        {formatCompactMyr(axisMaxSen)}
+                        <span className="invisible h-0">{formatCompactMyr(otherTabAxisMaxSen)}</span>
+                        <span className="invisible h-0">{formatCompactMyr(otherTabAxisMaxSen / 2)}</span>
+                      </span>
                       <span>{formatCompactMyr(axisMidSen)}</span>
                       <span className="-mb-1">RM 0</span>
                     </div>
@@ -907,10 +918,13 @@ export function DashboardView({
 
                       <div
                         ref={chartPlotRef}
-                        onPointerDown={() => {
-                          slidDaysRef.current = false;
+                        onPointerDown={(e) => {
+                          if (e.isPrimary) pressRef.current = { x: e.clientX, y: e.clientY, sliding: false };
                         }}
                         onPointerMove={pickDayUnderFinger}
+                        onPointerCancel={() => {
+                          if (pressRef.current.sliding) setPinnedDate(null);
+                        }}
                         onBlur={(e) => {
                           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
                             setFocusedDate(null);
@@ -971,7 +985,7 @@ export function DashboardView({
                                   aria-pressed={validPinnedDate === slot.date}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    if (slidDaysRef.current && e.detail > 0) return;
+                                    if (pressRef.current.sliding && e.detail > 0) return;
                                     setRovingDateState(slot.date);
                                     if (validPinnedDate === slot.date) {
                                       setPinnedDate(null);
@@ -1039,7 +1053,7 @@ export function DashboardView({
                                 >
                                   {val > 0 ? (
                                     <span
-                                      className={`w-3/4 max-w-[30px] rounded-t-sm sm:rounded-t-md transition-all duration-150 group-focus-visible:opacity-100 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
+                                      className={`w-3/4 max-w-[30px] rounded-t-sm sm:rounded-t-md transition-opacity duration-150 group-focus-visible:opacity-100 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
                                         isSelected
                                           ? focusedDate === slot.date
                                             ? "opacity-100 shadow-sm"
@@ -1055,7 +1069,7 @@ export function DashboardView({
                                     />
                                   ) : (
                                     <span
-                                      className={`w-3/4 max-w-[22px] h-[6px] rounded-full mb-[1px] border-[1.5px] bg-surface transition-all duration-150 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
+                                      className={`w-3/4 max-w-[22px] h-[6px] rounded-full mb-[1px] border-[1.5px] bg-surface transition-opacity duration-150 group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-surface ${
                                         isSelected && focusedDate !== slot.date
                                           ? "opacity-100 ring-2 ring-ink-primary/85 dark:ring-ink-primary/90 ring-offset-1 ring-offset-surface"
                                           : "opacity-100"
@@ -1079,7 +1093,7 @@ export function DashboardView({
                         {calendarSlots.map((slot, idx) => {
                           const lastIdx = calendarSlots.length - 1;
                           const step = Math.ceil(calendarSlots.length / 6);
-                          const showTick = isSparseTrend
+                          const showTick = labelEveryRecordedDay
                             ? slot.row !== null || idx === 0 || idx === lastIdx
                             : idx === 0 ||
                               idx === lastIdx ||
@@ -1142,7 +1156,7 @@ export function DashboardView({
                     )}
                   </div>
 
-                  <div className="pt-2.5 border-t border-surface-border/70 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ink-muted num-tabular">
+                  <div className="pt-2.5 border-t border-surface-border/70 flex flex-col sm:flex-row sm:justify-between gap-x-4 gap-y-1 text-xs text-ink-muted num-tabular">
                     <span>
                       {t.dailyAverage}{lang === "zh" ? "：" : ": "}
                       <strong className="text-ink-primary font-semibold">
@@ -1318,14 +1332,12 @@ export function DashboardView({
 
           <section className="bg-surface border border-surface-border rounded-2xl shadow-card overflow-hidden">
             <div className="px-5 py-4 sm:px-6 border-b border-surface-border flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base font-bold text-ink-primary">
-                  {t.dailySheetsList}
-                </h2>
-                <span className="text-xs font-semibold text-ink-muted bg-surface-subtle px-2.5 py-0.5 rounded-full border border-surface-border num-tabular">
-                  {trend.length} {t.daysUnit}
-                </span>
-              </div>
+              <h2 className="text-base font-bold text-ink-primary">
+                {t.dailySheetsList}
+              </h2>
+              <span className="text-sm font-semibold text-ink-muted num-tabular">
+                {trend.length} {t.daysUnit}
+              </span>
             </div>
 
             {trend.length === 0 ? (
@@ -1349,7 +1361,7 @@ export function DashboardView({
                       <Link
                         key={row.date}
                         to={`/?date=${row.date}`}
-                        className="group grid grid-cols-2 sm:grid-cols-12 items-center px-5 sm:px-6 py-3.5 hover:bg-surface-subtle/55 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli"
+                        className="group grid grid-cols-[auto_1fr] sm:grid-cols-12 items-center px-5 sm:px-6 py-3.5 hover:bg-surface-subtle/55 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli"
                       >
                         <div className="sm:col-span-4 flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0">
                           <span className="text-sm font-semibold text-ink-primary num-tabular group-hover:text-brand-broccoli transition-colors">
