@@ -4,12 +4,17 @@ export function trackRequests(arrivals, now = Date.now) {
   const seen = new Map();
   const end = (request) => { if (seen.has(request)) seen.get(request).ended = now(); };
 
-  function takeArrival(unclaimed, request, { since, ended = Infinity }) {
-    const [nearest] = unclaimed.filter(({ at, method, url }) =>
-      method === request.method() && url === request.url().split("#")[0] && at >= since - CLOCK_SLACK_MS && at <= ended)
-      .sort((a, b) => Math.abs(a.at - since) - Math.abs(b.at - since));
-    if (nearest) unclaimed.splice(unclaimed.indexOf(nearest), 1);
-    return Boolean(nearest);
+  function requestsThatArrived() {
+    const pairs = [...seen].flatMap(([request, { since, ended = Infinity, status }]) => (arrivals ?? [])
+      .filter(({ at, method, url }) => method === request.method() && url === request.url().split("#")[0] && at >= since - CLOCK_SLACK_MS && at <= ended)
+      .map((arrival) => ({ request, arrival, status, distance: Math.abs(arrival.at - since) })));
+    const [arrived, used] = [new Set(), new Set()];
+    for (const { request, arrival } of pairs.sort((a, b) => !a.status - !b.status || a.distance - b.distance)) {
+      if (arrived.has(request) || used.has(arrival)) continue;
+      arrived.add(request);
+      used.add(arrival);
+    }
+    return arrived;
   }
 
   function state({ ended, status }, arrived) {
@@ -28,12 +33,10 @@ export function trackRequests(arrivals, now = Date.now) {
     },
     waiting() {
       const failedAt = now();
-      const waiting = new Set([...seen.keys()].filter((request) => !seen.get(request).ended));
+      const waiting = [...seen.keys()].filter((request) => !seen.get(request).ended);
       return () => {
-        const unclaimed = [...(arrivals ?? [])];
-        const answeredFirst = [...seen].sort(([, a], [, b]) => !a.status - !b.status);
-        const arrived = new Set(answeredFirst.filter(([request, entry]) => takeArrival(unclaimed, request, entry)).map(([request]) => request));
-        return [...waiting].map((request) => {
+        const arrived = requestsThatArrived();
+        return waiting.map((request) => {
           const entry = seen.get(request);
           return `${request.method()} ${request.url()} for ${((failedAt - entry.since) / 1000).toFixed(1)} s: ${state(entry, arrived.has(request))}`;
         });

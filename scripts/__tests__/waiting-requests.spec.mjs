@@ -107,6 +107,28 @@ it("leaves the waiting request its arrival when a later one was dropped in the b
   expect(waiting()).toEqual([`GET ${url} for 0.5 s: the server received it and has not answered`]);
 });
 
+it("does not give a lost request the arrival of a much later one that was cancelled", () => {
+  const { context, waiting, wait } = track([arrival(110_005)]);
+  context.emit("request", request());
+  wait(10_000);
+  const cancelled = request();
+  context.emit("request", cancelled);
+  wait(10);
+  context.emit("requestfailed", cancelled);
+  expect(waiting()).toEqual([`GET ${url} for 10.0 s: the server never received it`]);
+});
+
+it("tells a lost request from a later identical one that the server still holds", () => {
+  const { context, waiting, wait } = track([arrival(110_005)]);
+  context.emit("request", request());
+  wait(10_000);
+  context.emit("request", request());
+  expect(waiting()).toEqual([
+    `GET ${url} for 10.0 s: the server never received it`,
+    `GET ${url} for 0.0 s: the server received it and has not answered`,
+  ]);
+});
+
 it("does not let an answered request take the arrival of an earlier cancelled one", () => {
   const { context, waiting, wait } = track([arrival(100_005), arrival(100_105)]);
   const [cancelled, answered] = [request(), request()];
