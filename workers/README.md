@@ -170,5 +170,5 @@ email first and the Admin's second in `ACCESS_ALLOWED_EMAILS`. Add
 `--test-identity` is for automated tests: the entry becomes
 `local-test-identity.ts`, which trusts only a key generated for that run and only
 its synthetic issuer; deployments use `index.ts`, which never accepts it.
-`node scripts/cloud-verify.mjs scripts/cloud-flows/<flow>.mjs [mom|katte] [--mobile]`
+`node scripts/cloud-verify.mjs scripts/cloud-flows/<flow>.mjs [mom|katte] [--mobile|--iphone]`
 runs a browser flow against it and keeps video and screenshots in `.evidence/`.

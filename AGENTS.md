@@ -33,7 +33,7 @@ npm run build          # static pages into out/
 Commits run `.githooks/pre-commit`: `eslint --fix` on fully staged JS/TS files, blocking on any error or warning left; partly staged files are skipped and left to CI (`npm ci` turns it on).
 
 UI or user-visible changes also need proof of the changed interaction:
-`node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile]`. It builds, starts
+`node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile|--iphone]`. It builds, starts
 the local Worker with fake data and test logins on a free 127.0.0.1 port, and stops
 it itself (not a preview, so the dev-server ban below does not apply). It records
 video + screenshots under `.evidence/<sha>/`; `scripts/cloud-flows/` has examples.
@@ -46,11 +46,12 @@ build), `deploy-scripts` (Worker bundle and migration-folder tests),
 `d1-foundation` (`test:d1`) and `browser-flows` (the `scripts/cloud-flows` in a real
 browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PRs,
 as decided by `app-changed`). On PRs `webkit-flows` runs the same flows in WebKit with
-iPhone settings; it is not required. On `main` a last job, `staging`, deploys to
+iPhone settings; it is not required, so a failure there is reported with its cause but blocks
+nothing. On `main` a last job, `staging`, deploys to
 https://bokli-staging.ktte.me (real Cloudflare, fake data) and runs the same flows there;
 a release tag is refused unless it passed on that commit (`docs/runbook-cloud.md`).
 A flow fails on any page error or Worker 5xx. A PR is not done until `gh pr checks`
-is green.
+is green, `webkit-flows` aside.
 
 ## Git & deploy (hard rules)
 - Never commit straight to `main`; never push without the checks above passing.
