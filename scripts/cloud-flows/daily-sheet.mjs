@@ -328,6 +328,27 @@ async function costPaidFromTodaysCashIsAddedBackOnce(page, shot) {
   await expectStored(page, "cash 42000, tng 20000, costs restock:10000:");
 }
 
+async function typingAtKeyboardHeightIsNotCovered(page, input, shot) {
+  const size = page.viewportSize();
+  if (!size || size.width >= 640) return;
+  const meta = await page.locator('meta[name="viewport"]').getAttribute("content");
+  if (!meta.includes("interactive-widget=resizes-content")) throw new Error(`the keyboard would leave a gap under the tab bar: viewport "${meta}"`);
+  await input.focus();
+  await page.setViewportSize({ width: 360, height: 420 });
+  await input.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+  const edges = await input.evaluate((el) => {
+    const box = (target) => target.getBoundingClientRect();
+    return {
+      header: box(document.querySelector("header")).bottom, top: box(el).top, bottom: box(el).bottom,
+      card: box(document.querySelector('[data-testid="floating-save-card"]')).top,
+      tabs: box(document.querySelector("[data-bottom-nav]")).bottom, screen: window.innerHeight,
+    };
+  });
+  if (edges.top < edges.header || edges.bottom > edges.card || Math.abs(edges.tabs - edges.screen) > 1) throw new Error(`typing with the keyboard open: ${JSON.stringify(edges)}`);
+  await shot("typing-above-keyboard");
+  await page.setViewportSize(size);
+}
+
 export default async function flow({ page, shot, openAs }) {
   await setLanguage(page, "en");
   await page.goto("/");
@@ -343,6 +364,7 @@ export default async function flow({ page, shot, openAs }) {
   await page.getByRole("button", { name: "Add Cost Line" }).click();
   await page.locator('input[inputmode="decimal"]').nth(2).fill("80");
   await shot("draft");
+  await typingAtKeyboardHeightIsNotCovered(page, page.locator('input[inputmode="decimal"]').nth(2), shot);
   const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/cloud-v1/sheets") && r.request().method() === "GET");
   await save(page);
   await (await refreshed).finished();
