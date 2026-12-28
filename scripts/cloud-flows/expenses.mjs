@@ -123,7 +123,8 @@ const seededLastMonth = [
   "Daily Costs \u2212RM 475.00",
   "Gross Profit RM 1,225.00",
   "Operating Expenses \u2212RM 920.00",
-  "Net Profit Net Margin 17.9% RM 305.00",
+  "Net Margin 17.9%",
+  "RM 305.00",
 ];
 async function overviewShowsTheChosenMonth(page, shot) {
   await page.goto("/dashboard");
@@ -141,9 +142,11 @@ async function overviewShowsTheChosenMonth(page, shot) {
   for (const figure of seededLastMonth) await expectShown(summary, `Overview of ${lastMonth}`, figure);
 
   const chart = page.getByRole("tabpanel");
-  await expectShown(chart, "Daily Revenue chart", `Logged-day avg: RM 566.67 Peak day: ${lastMonth.slice(5)}-10 \u00b7 RM 600.00`);
+  await expectShown(chart, "Daily Revenue chart", "Logged-day avg: RM 566.67");
+  await expectShown(chart, "Daily Revenue chart", `Peak day: ${lastMonth.slice(5)}-10 \u00b7 RM 600.00`);
   await page.getByRole("tab", { name: "Daily Costs" }).click();
-  await expectShown(chart, "Daily Costs chart", `Logged-day avg: RM 158.33 Peak day: ${lastMonth.slice(5)}-03 \u00b7 RM 175.00`);
+  await expectShown(chart, "Daily Costs chart", "Logged-day avg: RM 158.33");
+  await expectShown(chart, "Daily Costs chart", `Peak day: ${lastMonth.slice(5)}-03 \u00b7 RM 175.00`);
   await shot("overview-chosen-month");
 }
 

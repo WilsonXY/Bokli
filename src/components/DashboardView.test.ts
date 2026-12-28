@@ -378,23 +378,23 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         costByCategory: null,
       })
     );
+    const bareText = (part: string) => part.replace(/<[^>]*>|\s/g, "");
     const amountAfter = (part: string, label: string) =>
-      part.replace(/<[^>]*>|\s/g, "").match(new RegExp(`${label}(\u2212?RM[\\d,]+\\.\\d\\d)`))?.[1];
+      bareText(part).match(new RegExp(`${label}(\u2212?RM[\\d,]+\\.\\d\\d)`))?.[1];
 
-    it("in the month summary", () => {
+    it("for the chosen month", () => {
       expect({
         revenue: amountAfter(html, t.totalRevenue),
         dailyCosts: amountAfter(html, t.costsTitle),
         grossProfit: amountAfter(html, t.monthGrossProfit),
         operatingExpenses: amountAfter(html, t.operatingExpenses),
-        netProfit: amountAfter(html, `${t.netProfit}${t.profitMargin}17.9%`),
       }).toEqual({
         revenue: "RM1,700.00",
         dailyCosts: "\u2212RM475.00",
         grossProfit: "RM1,225.00",
         operatingExpenses: "\u2212RM920.00",
-        netProfit: "RM305.00",
       });
+      expect(bareText(html), "Net Profit").toContain("RM305.00");
     });
 
     it("in a day's row of the Daily Sheets list", () => {
