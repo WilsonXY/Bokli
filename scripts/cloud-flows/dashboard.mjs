@@ -103,11 +103,21 @@ async function slidingAFingerPicksDays(page) {
   await send("touchEnd");
   await popover.waitFor({ state: "detached" });
 
+  const startScroll = await page.evaluate(() => {
+    window.popoverSeen = false;
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="chart-day-popover"]')) window.popoverSeen = true;
+    }).observe(document.body, { childList: true, subtree: true });
+    return window.scrollY;
+  });
+  const oneDay = next.x - first.x;
   await send("touchStart", next);
-  for (let i = 1; i <= 6; i++) await send("touchMove", { x: next.x + i * 2, y: next.y - i * 12 });
+  for (let i = 1; i <= 6; i++) await send("touchMove", { x: next.x + oneDay * i, y: next.y - oneDay * i * 2 });
   await send("touchEnd");
   await page.waitForTimeout(300);
-  check((await popover.count()) === 0, "scrolling the page from the chart picked a day");
+  const { seen, scrolled } = await page.evaluate((from) => ({ seen: window.popoverSeen, scrolled: window.scrollY !== from }), startScroll);
+  check(scrolled, "a slanted swipe on the chart did not scroll the page");
+  check(!seen, "scrolling the page from the chart showed a day");
   await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await touch.detach();
 }

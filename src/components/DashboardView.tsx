@@ -922,8 +922,8 @@ export function DashboardView({
                           if (e.isPrimary) pressRef.current = { x: e.clientX, y: e.clientY, sliding: false };
                         }}
                         onPointerMove={pickDayUnderFinger}
-                        onPointerCancel={() => {
-                          if (pressRef.current.sliding) setPinnedDate(null);
+                        onPointerCancel={(e) => {
+                          if (e.isPrimary && pressRef.current.sliding) setPinnedDate(null);
                         }}
                         onBlur={(e) => {
                           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
@@ -1156,7 +1156,7 @@ export function DashboardView({
                     )}
                   </div>
 
-                  <div className="pt-2.5 border-t border-surface-border/70 flex flex-col sm:flex-row sm:justify-between gap-x-4 gap-y-1 text-xs text-ink-muted num-tabular">
+                  <div className="pt-2.5 border-t border-surface-border/70 flex flex-col xl:flex-row xl:justify-between gap-x-4 gap-y-1 text-xs text-ink-muted num-tabular">
                     <span>
                       {t.dailyAverage}{lang === "zh" ? "：" : ": "}
                       <strong className="text-ink-primary font-semibold">
@@ -1361,7 +1361,7 @@ export function DashboardView({
                       <Link
                         key={row.date}
                         to={`/?date=${row.date}`}
-                        className="group grid grid-cols-[auto_1fr] sm:grid-cols-12 items-center px-5 sm:px-6 py-3.5 hover:bg-surface-subtle/55 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli"
+                        className="group grid grid-cols-[auto_1fr] sm:grid-cols-12 gap-x-3 sm:gap-x-0 items-center px-5 sm:px-6 py-3.5 hover:bg-surface-subtle/55 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli"
                       >
                         <div className="sm:col-span-4 flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0">
                           <span className="text-sm font-semibold text-ink-primary num-tabular group-hover:text-brand-broccoli transition-colors">
