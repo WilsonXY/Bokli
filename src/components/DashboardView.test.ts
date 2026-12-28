@@ -394,7 +394,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         grossProfit: "RM1,225.00",
         operatingExpenses: "\u2212RM920.00",
       });
-      expect(bareText(html), "Net Profit").toContain("RM305.00");
+      expect(bareText(html), "Net Profit").toMatch(new RegExp(`${t.netProfit}[^R\u2212]*RM305\\.00`));
     });
 
     it("in a day's row of the Daily Sheets list", () => {
