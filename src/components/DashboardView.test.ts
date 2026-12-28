@@ -12,6 +12,7 @@ import {
   type SerializedCostByCategory,
   type SerializedMonthTile,
 } from "./DashboardView";
+import { DICTIONARY } from "@/lib/i18n";
 
 describe("DashboardView deterministic analytics & hydration stability", () => {
   describe("buildRankedCostCategories", () => {
@@ -352,6 +353,63 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
       expect(html).toContain('role="tabpanel"');
       expect(html).toMatch(/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"[^>]*>.*?每日收入趋势<\/span><\/button>/);
       expect(html).toMatch(/<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*tabindex="-1"[^>]*>.*?每日开销趋势<\/span><\/button>/);
+    });
+  });
+
+  describe("every figure sits next to its own label", () => {
+    const t = DICTIONARY.zh;
+    const tile: SerializedMonthTile = {
+      month: "2026-05",
+      status: "open",
+      revenueSen: 170000,
+      dailyCostSen: 47500,
+      grossSen: 122500,
+      operatingSen: 92000,
+      netSen: 30500,
+    };
+    const html = renderInRouter(
+      React.createElement(DashboardView, {
+        tiles: [tile],
+        activeMonth: "2026-05",
+        activeTile: tile,
+        trend: [{ date: "2026-05-03", cashSen: 45000, tngSen: 12000, totalSen: 57000, costSen: 17500 }],
+        split: null,
+        costByCategory: null,
+      })
+    );
+    const bareText = (part: string) => part.replace(/<[^>]*>|\s/g, "");
+    const amountAfter = (part: string, label: string) =>
+      bareText(part).match(new RegExp(`${label}(\u2212?RM[\\d,]+\\.\\d\\d)`))?.[1];
+
+    it("for the chosen month", () => {
+      expect({
+        revenue: amountAfter(html, t.totalRevenue),
+        dailyCosts: amountAfter(html, t.costsTitle),
+        grossProfit: amountAfter(html, t.monthGrossProfit),
+        operatingExpenses: amountAfter(html, t.operatingExpenses),
+      }).toEqual({
+        revenue: "RM1,700.00",
+        dailyCosts: "\u2212RM475.00",
+        grossProfit: "RM1,225.00",
+        operatingExpenses: "\u2212RM920.00",
+      });
+      expect(bareText(html), "Net Profit").toMatch(new RegExp(`${t.netProfit}[^R\u2212]*RM305\\.00`));
+    });
+
+    it("in a day's row of the Daily Sheets list", () => {
+      const start = html.indexOf('href="/?date=2026-05-03"');
+      const day = html.slice(start, html.indexOf("</a>", start));
+      expect({
+        revenue: amountAfter(day, `${t.sheetRevCol}:`),
+        dailyCosts: amountAfter(day, `${t.sheetCostCol}:`),
+        grossProfit: amountAfter(day, `${t.sheetProfitCol}:`),
+        grossProfitOnPhones: amountAfter(day, t.sheetProfitCol),
+      }).toEqual({
+        revenue: "RM570.00",
+        dailyCosts: "RM175.00",
+        grossProfit: "RM395.00",
+        grossProfitOnPhones: "RM395.00",
+      });
     });
   });
 });

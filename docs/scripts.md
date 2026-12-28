@@ -66,6 +66,9 @@ is not mistaken for a bug in Bokli:
   server's main process still runs, and the machine's load.
 - `SERVER LOG:` its last 40 lines. `[received]` marks a request arriving; the line with a status is its answer.
 
+The figures the flows expect on the screens are worked out by hand from `seedSql` in `cloud-local.mjs`.
+Change them together, and never copy them from what the app shows.
+
 `skeletons.mjs` checks the Daily Sheet skeleton box for box, but the month pages' skeletons only for
 the page header and where the content starts: their cards change height with language and data, so
 Katte chose not to mirror every card.

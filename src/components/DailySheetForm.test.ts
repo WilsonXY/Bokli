@@ -1241,6 +1241,12 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     expect(deleteSheetButton(html)).not.toBeNull();
   });
 
+  it("offers no Save when the Month is closed", () => {
+    const saveButton = `aria-label="${t.saveSheet}"`;
+    expect(render({ savedSheet: SAVED })).toContain(saveButton);
+    expect(render({ savedSheet: SAVED, isClosed: true }).includes(saveButton), "a closed Daily Sheet shows Save").toBe(false);
+  });
+
   it("is disabled when the Month is closed", () => {
     const btn = deleteSheetButton(render({ savedSheet: SAVED, isClosed: true }));
     expect(btn).not.toBeNull();
