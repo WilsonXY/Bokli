@@ -286,7 +286,7 @@ export function DailySheetForm({
 
   useEffect(() => {
     const updateDockStuck = () => {
-      if (window.innerWidth >= 1024) {
+      if (window.innerWidth >= 1024 || window.innerHeight <= 200) {
         setIsDockStuck(false);
         return;
       }
@@ -1295,7 +1295,7 @@ export function DailySheetForm({
         <div
           data-testid="floating-save-card"
           data-stuck={isDockStuck ? "true" : "false"}
-          className="sticky bottom-[var(--mobile-nav-height)] pb-1.5 sm:pb-3 lg:pb-0 z-30 pointer-events-none lg:pointer-events-auto lg:top-8 lg:bottom-auto lg:col-span-5 lg:col-start-8 space-y-2.5"
+          className="sticky bottom-[var(--mobile-nav-height)] pb-1.5 sm:pb-3 lg:pb-0 z-30 pointer-events-none lg:pointer-events-auto lg:top-8 lg:bottom-auto lg:col-span-5 lg:col-start-8 space-y-2.5 [@media(max-height:200px)]:static"
         >
             {errorMessage && (
               <div role="alert" className="pointer-events-auto py-2.5 px-4 rounded-xl bg-finance-loss-light border border-finance-loss-border text-sm text-finance-loss font-semibold flex items-start justify-between gap-2 shadow-card animate-slide-down">

@@ -237,6 +237,16 @@
   }
 }
 
+@media (max-height: 200px) {
+  html {
+    scroll-padding-block: 0;
+  }
+
+  .scroll-mb-40 {
+    scroll-margin-bottom: 0;
+  }
+}
+
 .num-tabular {
   font-variant-numeric: tabular-nums lining-nums;
 }
