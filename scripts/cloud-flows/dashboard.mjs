@@ -83,6 +83,7 @@ async function slidingAFingerPicksDays(page) {
   const [first, next, last] = [await middle(dates[0]), await middle(dates[1]), await middle(dates.at(-1))];
   const touch = await page.context().newCDPSession(page);
   await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const restSoTheLiftIsNoFlick = () => page.waitForTimeout(300);
   const send = (type, point) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
 
   await send("touchStart", first);
@@ -93,6 +94,7 @@ async function slidingAFingerPicksDays(page) {
   await send("touchStart", first);
   for (let i = 1; i <= 8; i++) await send("touchMove", { x: first.x + ((last.x - first.x) * i) / 8, y: first.y });
   await shows(dates.at(-1));
+  await restSoTheLiftIsNoFlick();
   await send("touchEnd");
   await shows(dates.at(-1));
 
