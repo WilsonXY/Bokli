@@ -59,6 +59,8 @@ When a flow fails, the log also shows what the local server was doing, so a stal
 is not mistaken for a bug in Bokli:
 
 - `WAITING:` each request without a full answer, how long it waited, and whether the server received it.
+  Requests with the same method and address are told apart by time only, so two of them started
+  close together can be mixed up.
 - `SERVER:` whether a new request is answered (not checked after a timeout from outside), whether the
   server's main process still runs, and the machine's load.
 - `SERVER LOG:` its last 40 lines. `[received]` marks a request arriving; the line with a status is its answer.

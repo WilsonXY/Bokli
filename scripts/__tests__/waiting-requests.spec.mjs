@@ -85,18 +85,42 @@ it("leaves the waiting request its arrival when an earlier one was dropped in th
   expect(waiting()).toEqual([`GET ${url} for 0.0 s: the server received it and has not answered`]);
 });
 
-it.each([
-  ["finished", (context, twin) => context.emit("requestfinished", twin)],
-  ["been answered", (context, twin) => context.emit("response", { request: () => twin, status: () => 200 })],
-])("does not give a lost request the arrival of a later identical one that has %s", (_, answer) => {
+it("does not give a lost request the arrival of a later identical one that was answered", () => {
   const { context, waiting, wait } = track([arrival(100_505)]);
   context.emit("request", request());
   wait(500);
-  const twin = request();
-  context.emit("request", twin);
+  const answered = request();
+  context.emit("request", answered);
   wait(20);
-  answer(context, twin);
+  context.emit("response", { request: () => answered, status: () => 200 });
   expect(waiting()[0]).toBe(`GET ${url} for 0.5 s: the server never received it`);
+});
+
+it("leaves the waiting request its arrival when a later one was dropped in the browser", () => {
+  const { context, waiting, wait } = track([arrival(100_005)]);
+  context.emit("request", request());
+  wait(500);
+  const dropped = request();
+  context.emit("request", dropped);
+  wait(10);
+  context.emit("requestfailed", dropped);
+  expect(waiting()).toEqual([`GET ${url} for 0.5 s: the server received it and has not answered`]);
+});
+
+it("does not let an answered request take the arrival of an earlier cancelled one", () => {
+  const { context, waiting, wait } = track([arrival(100_005), arrival(100_105)]);
+  const [cancelled, answered] = [request(), request()];
+  context.emit("request", cancelled);
+  wait(10);
+  context.emit("requestfailed", cancelled);
+  wait(90);
+  context.emit("request", answered);
+  wait(20);
+  context.emit("response", { request: () => answered, status: () => 200 });
+  context.emit("requestfinished", answered);
+  wait(80);
+  context.emit("request", request());
+  expect(waiting()).toEqual([`GET ${url} for 0.0 s: the server never received it`]);
 });
 
 it("judges the requests waiting at the failure by what the log shows a little later", () => {
