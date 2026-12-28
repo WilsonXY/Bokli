@@ -1,46 +1,35 @@
-const CLOCK_SLACK_MS = 1000;
+const LOOK_BACK_MS = 1000;
 
 export function trackRequests(arrivals, now = Date.now) {
-  const seen = new Map();
-  const end = (request) => { if (seen.has(request)) seen.get(request).ended = now(); };
+  const open = new Map();
+  const end = (request) => {
+    if (open.has(request)) open.get(request).ended = true;
+    open.delete(request);
+  };
 
-  function requestsThatArrived() {
-    const pairs = [...seen].flatMap(([request, { since, ended = Infinity, status }]) => (arrivals ?? [])
-      .filter(({ at, method, url }) => method === request.method() && url === request.url().split("#")[0] && at >= since - CLOCK_SLACK_MS && at <= ended)
-      .map((arrival) => ({ request, arrival, status, distance: Math.abs(arrival.at - since) })));
-    const [arrived, used] = [new Set(), new Set()];
-    for (const { request, arrival } of pairs.sort((a, b) => !a.status - !b.status || a.distance - b.distance)) {
-      if (arrived.has(request) || used.has(arrival)) continue;
-      arrived.add(request);
-      used.add(arrival);
-    }
-    return arrived;
-  }
-
-  function state({ ended, status }, arrived) {
-    if (ended) return "it ended just after the failure";
-    if (status) return `answered ${status}, but the answer never finished`;
+  function serverLog(request, since) {
     if (!arrivals) return "this server's log is not visible here";
-    return arrived ? "the server received it and has not answered" : "the server never received it";
+    const times = arrivals
+      .filter(({ at, method, url }) => method === request.method() && url === request.url().split("#")[0] && at >= since - LOOK_BACK_MS)
+      .map(({ at }) => `${at < since ? "" : "+"}${at - since} ms`);
+    if (!times.length) return `the server logged no such request, looking from ${LOOK_BACK_MS / 1000} s before its start`;
+    return `the server logged this method and address at ${times.join(", ")} from its start`;
   }
 
   return {
     watch(context) {
-      context.on("request", (request) => seen.set(request, { since: now() }));
-      context.on("response", (response) => { if (seen.has(response.request())) seen.get(response.request()).status = response.status(); });
+      context.on("request", (request) => open.set(request, { since: now() }));
+      context.on("response", (response) => { if (open.has(response.request())) open.get(response.request()).status = response.status(); });
       context.on("requestfinished", end);
       context.on("requestfailed", end);
     },
     waiting() {
       const failedAt = now();
-      const waiting = [...seen.keys()].filter((request) => !seen.get(request).ended);
-      return () => {
-        const arrived = requestsThatArrived();
-        return waiting.map((request) => {
-          const entry = seen.get(request);
-          return `${request.method()} ${request.url()} for ${((failedAt - entry.since) / 1000).toFixed(1)} s: ${state(entry, arrived.has(request))}`;
-        });
-      };
+      const waiting = [...open];
+      return () => waiting.map(([request, { since, status, ended }]) => {
+        const known = [status && `status ${status} received`, ended && "ended just after the failure", serverLog(request, since)];
+        return `${request.method()} ${request.url()} for ${((failedAt - since) / 1000).toFixed(1)} s: ${known.filter(Boolean).join("; ")}`;
+      });
     },
   };
 }
