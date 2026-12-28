@@ -85,6 +85,7 @@ export default async function flow({ page, shot }) {
 
   await go(page, tap("Expenses"), "/expenses");
   await button(page, "Add Operating Expense").click();
+  await page.locator('form button[aria-pressed="true"]:focus').waitFor();
   await warnStayWarnLeave(page, back, "/expenses", yesterday, () => shot("expenses-back"));
   await go(page, forward, "/expenses");
 

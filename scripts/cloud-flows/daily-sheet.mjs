@@ -1,4 +1,5 @@
 import { setLanguage } from "./settings-helpers.mjs";
+const escapeAcceptedAgainMs = 300;
 const expectValue = async (input, value) => {
   for (let i = 0; i < 50 && (await input.inputValue()) !== value; i++) await new Promise((r) => setTimeout(r, 100));
   if ((await input.inputValue()) !== value) throw new Error(`expected ${value}, got ${await input.inputValue()}`);
@@ -163,6 +164,7 @@ async function correctionAfterLostReplyAndRefusedDeleteSaves(page, shot) {
   await page.getByRole("alert").filter({ hasText: "Not sure it saved" }).waitFor();
   await page.unroute(lossy, loseReply);
   const dialog = page.getByRole("dialog");
+  await page.waitForTimeout(escapeAcceptedAgainMs);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "Delete Daily Sheet" }).click();
@@ -284,6 +286,7 @@ async function costPaidFromTodaysCashIsAddedBackOnce(page, shot) {
   const tick = costs(page).getByRole("checkbox", { name: "Paid from today's cash" });
   const addRestock = async (amount) => {
     await page.getByRole("button", { name: "Add Cost Line" }).click();
+    await categoryFocusedAfterAdd(page);
     await costs(page).locator('input[inputmode="decimal"]').fill(amount);
   };
   const expectAddedBack = async (want) => {
@@ -341,6 +344,7 @@ export default async function flow({ page, shot, openAs }) {
   await page.locator("#cash-input").fill("450.00");
   await page.locator("#tng-input").fill("120.50");
   await page.getByRole("button", { name: "Add Cost Line" }).click();
+  await categoryFocusedAfterAdd(page);
   await page.locator('input[inputmode="decimal"]').nth(2).fill("80");
   await shot("draft");
   const refreshed = page.waitForResponse((r) => r.url().endsWith("/api/cloud-v1/sheets") && r.request().method() === "GET");
