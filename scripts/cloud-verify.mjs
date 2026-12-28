@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { chromium } from "playwright";
+import { chromium, devices, webkit } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -11,8 +11,9 @@ const flowPath = args.find((a) => a.endsWith(".mjs"));
 const stagingURL = args.find((a) => a.startsWith("https://"));
 const user = args.find((a) => a in TEST_EMAILS) ?? "mom";
 const mobile = args.includes("--mobile");
+const iphone = args.includes("--iphone");
 if (!flowPath) {
-  console.error("usage: node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [https://<staging>]");
+  console.error("usage: node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile|--iphone] [--no-build] [https://<staging>]");
   process.exit(2);
 }
 const logins = Object.fromEntries(Object.entries({ mom: "OPERATOR", katte: "ADMIN" }).map(([who, name]) => [who, {
@@ -26,14 +27,14 @@ const flow = (await import(pathToFileURL(path.resolve(flowPath)).href)).default;
 
 let sha = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
 if (execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim()) sha += "-dirty";
-const evidence = path.resolve(".evidence", sha, `cloud-${path.basename(flowPath, ".mjs")}-${user}${mobile ? "-390" : ""}`);
+const evidence = path.resolve(".evidence", sha, `cloud-${path.basename(flowPath, ".mjs")}-${user}${iphone ? "-iphone" : mobile ? "-390" : ""}`);
 fs.rmSync(evidence, { recursive: true, force: true });
 fs.mkdirSync(evidence, { recursive: true });
 
-const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 };
+const device = iphone ? devices["iPhone 15"] : { viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 } };
 const server = stagingURL ? { baseURL: stagingURL, stop() {} }
   : await startCloudLocal({ testIdentity: true, build: !args.includes("--no-build") });
-const browser = await chromium.launch({ headless: true });
+const browser = await (iphone ? webkit : chromium).launch({ headless: true });
 const contexts = [];
 let shots = 0;
 let ok = false;
@@ -41,7 +42,7 @@ const problems = [];
 
 async function openAs(who) {
   const context = await browser.newContext({
-    baseURL: server.baseURL, viewport, recordVideo: { dir: evidence, size: viewport },
+    ...device, baseURL: server.baseURL, recordVideo: { dir: evidence, size: device.viewport },
     extraHTTPHeaders: stagingURL ? logins[who] : { "Cf-Access-Jwt-Assertion": signTestJwt(server, TEST_EMAILS[who]) },
   });
   context.setDefaultTimeout(15000);

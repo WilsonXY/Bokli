@@ -121,7 +121,7 @@ jobs:
           changed=$([ "$EVENT" != pull_request ] || git diff --name-only --no-renames "origin/$BASE_REF...HEAD")
           if [ "$EVENT" = pull_request ] &&
              ! grep -qvE '(\.md$|^docs/|\.test\.tsx?$|\.spec\.mjs$|^workers/(api|d1)-tests/)' <<<"$changed"; then
-            echo "Only docs or tests changed: browser-flows will be skipped."
+            echo "Only docs or tests changed: browser-flows and webkit-flows will be skipped."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -140,14 +140,17 @@ jobs:
     if: needs.app-changed.outputs.run != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    steps:
+    env:
+      BROWSER: chromium
+      DEVICE: ${{ github.event_name == 'pull_request' && '--mobile' || '' }}
+    steps: &browser-flow-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps "$BROWSER"
       - run: npm run build
       - name: Browser flows (side by side, each with its own local Worker)
         # Each flow takes about 30 s and has its own 5-minute limit, so a hang fails that
@@ -156,11 +159,10 @@ jobs:
         timeout-minutes: 8
         env:
           WRANGLER_SEND_METRICS: "false"
-          SIZE: ${{ github.event_name == 'pull_request' && '--mobile' || '' }}
         run: |
           flows="daily-sheet expenses leave-unsaved month-close tour"
           for f in $flows; do
-            timeout -k 30s 5m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $SIZE --no-build > "$RUNNER_TEMP/$f.log" 2>&1 &
+            timeout -k 30s 5m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $DEVICE --no-build > "$RUNNER_TEMP/$f.log" 2>&1 &
             echo "$f $!" >> "$RUNNER_TEMP/pids"
           done
           failed=""
@@ -177,10 +179,21 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-flows-evidence
+          name: ${{ github.job }}-evidence
           path: .evidence/
           include-hidden-files: true
           retention-days: 7
+
+  webkit-flows:
+    name: webkit-flows
+    needs: app-changed
+    if: github.event_name == 'pull_request' && needs.app-changed.outputs.run != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BROWSER: webkit
+      DEVICE: --iphone
+    steps: *browser-flow-steps
 
   staging:
     name: staging

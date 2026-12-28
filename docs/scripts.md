@@ -36,8 +36,14 @@ UI proof: starts `cloud-local.mjs --test-identity` on 127.0.0.1, runs one flow f
 `scripts/cloud-flows/` while recording, and stops the server. Not a preview.
 
 ```bash
-node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [https://<staging>]
+node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile|--iphone] [--no-build] [https://<staging>]
 ```
+
+The browser is Chromium: a desktop window, or a 390 px wide one with `--mobile`. `--iphone` uses
+WebKit, the engine Safari uses, with Playwright's "iPhone 15" settings (touch, user agent, screen size
+and scale). WebKit on Linux is close to Safari on an iPhone, not the same: a pass does not prove an
+iPhone works. It needs `npx playwright install --with-deps webkit` once. The CI job `webkit-flows` runs
+the flows that way on PRs. It is not a required check.
 
 With a staging address it starts no server: it signs in through Cloudflare Access with the two test
 logins in `STAGING_OPERATOR_CLIENT_ID`/`_SECRET` (mom) and `STAGING_ADMIN_CLIENT_ID`/`_SECRET` (katte).
@@ -46,7 +52,7 @@ The CI job `staging` runs it that way. The flows expect fresh data and this orde
 
 The flow's default export receives `{ page, shot, openAs }`; `openAs(user)` returns a page signed
 in as the other user (same recording folder). Evidence lands in
-`.evidence/<sha>/cloud-<flow>-<user>[-390]/` (`flow.webm` and screenshots).
+`.evidence/<sha>/cloud-<flow>-<user>[-390|-iphone]/` (`flow.webm` and screenshots).
 
 `skeletons.mjs` checks the Daily Sheet skeleton box for box, but the month pages' skeletons only for
 the page header and where the content starts: their cards change height with language and data, so
