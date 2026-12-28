@@ -164,7 +164,7 @@ jobs:
           for f in $flows; do
             timeout -k 30s 5m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $DEVICE --no-build > "$RUNNER_TEMP/$f.log" 2>&1 &
             echo "$f $!" >> "$RUNNER_TEMP/pids"
-            if [ "$BROWSER" = webkit ]; then wait $! || true; fi
+            if [ "$BROWSER" = webkit ]; then wait $! || cat "$RUNNER_TEMP/$f.log"; fi
           done
           failed=""
           while read -r f pid; do
