@@ -56,7 +56,7 @@ function explainFailure(waiting) {
 async function askServer() {
   if (stagingURL) return;
   const start = Date.now();
-  const answer = await fetch(server.baseURL, { signal: AbortSignal.timeout(5000) }).then((res) => `answered ${res.status}`, (err) => `failed (${err.cause?.code ?? err.name})`);
+  const answer = await fetch(server.baseURL, { method: "HEAD", signal: AbortSignal.timeout(5000) }).then((res) => `answered ${res.status}`, (err) => `failed (${err.cause?.code ?? err.name})`);
   console.error(`SERVER: a new request to / ${answer} after ${Date.now() - start} ms`);
 }
 
@@ -66,7 +66,10 @@ process.prependListener("exit", () => { if (!ok && !explained) explainFailure(re
 const strayRejection = new Promise((_, reject) => {
   process.on("unhandledRejection", (err) => {
     reject(err);
-    if (!flowEnded) return;
+    if (!flowEnded) {
+      flowEnded = true;
+      return;
+    }
     ok = false;
     console.error("ALSO: a step nobody waited for failed:", err?.stack || err);
   });

@@ -29,9 +29,11 @@ export function trackRequests(arrivals, now = Date.now) {
       const waiting = new Set([...seen.keys()].filter((request) => !seen.get(request).ended));
       return () => {
         const unclaimed = [...(arrivals ?? [])];
-        return [...seen].flatMap(([request, entry]) => {
-          const arrived = takeArrival(unclaimed, request, entry);
-          return waiting.has(request) ? [`${request.method()} ${request.url()} for ${((failedAt - entry.since) / 1000).toFixed(1)} s: ${state(entry, arrived)}`] : [];
+        const answeredFirst = [...seen].sort(([, a], [, b]) => !a.status - !b.status || (a.ended ?? Infinity) - (b.ended ?? Infinity));
+        const arrived = new Set(answeredFirst.filter(([request, entry]) => takeArrival(unclaimed, request, entry)).map(([request]) => request));
+        return [...waiting].map((request) => {
+          const entry = seen.get(request);
+          return `${request.method()} ${request.url()} for ${((failedAt - entry.since) / 1000).toFixed(1)} s: ${state(entry, arrived.has(request))}`;
         });
       };
     },

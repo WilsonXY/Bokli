@@ -85,6 +85,20 @@ it("leaves the waiting request its arrival when an earlier one was dropped in th
   expect(waiting()).toEqual([`GET ${url} for 0.0 s: the server received it and has not answered`]);
 });
 
+it.each([
+  ["finished", (context, twin) => context.emit("requestfinished", twin)],
+  ["been answered", (context, twin) => context.emit("response", { request: () => twin, status: () => 200 })],
+])("does not give a lost request the arrival of a later identical one that has %s", (_, answer) => {
+  const { context, waiting, wait } = track([arrival(100_505)]);
+  context.emit("request", request());
+  wait(500);
+  const twin = request();
+  context.emit("request", twin);
+  wait(20);
+  answer(context, twin);
+  expect(waiting()[0]).toBe(`GET ${url} for 0.5 s: the server never received it`);
+});
+
 it("judges the requests waiting at the failure by what the log shows a little later", () => {
   const arrivals = [];
   const { context, snapshot, wait } = track(arrivals);

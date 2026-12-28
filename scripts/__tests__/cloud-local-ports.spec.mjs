@@ -106,7 +106,7 @@ it.each([
   ["gets a second signal while it stops", 'process.prependListener("exit", () => process.kill(process.pid, "SIGTERM")); process.kill(process.pid, "SIGTERM")'],
 ])("leaves no server behind when the script %s", async (_, ending) => {
   const module = new URL("../cloud-local.mjs", import.meta.url).href;
-  const script = `import { signTestJwt, startCloudLocal, TEST_EMAILS } from "${module}";
+  const script = `import { startCloudLocal } from "${module}";
     const { child } = await startCloudLocal({ testIdentity: true, build: false });
     console.log("STARTED " + child.pid);
     ${ending};`;
