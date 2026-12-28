@@ -70,7 +70,7 @@ merge the `staging` job:
 3. deploys, then resets the database to fresh fake data;
 4. checks that the site asks for a login, then waits until `/api/health` and every JavaScript file come from this commit 10 times
    in a row (after a deploy some Cloudflare machines keep serving the old version for up to a minute);
-5. runs the four browser flows (phone size) one after another. Failed runs keep screenshots and video for 7 days.
+5. runs the browser flows (phone size) one after another. Failed runs keep screenshots and video for 7 days.
 
 A release tag deploys only if this job passed on its commit. Never tag a commit from before this job existed: a tag
 runs the workflow of its own commit, so the check would be missing. To go back, use the dashboard's Rollback. If it failed for a passing reason, re-run the job.
