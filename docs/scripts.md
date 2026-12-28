@@ -43,7 +43,8 @@ The browser is Chromium: a desktop window, or a 390 px wide one with `--mobile`.
 WebKit, the engine Safari uses, with Playwright's "iPhone 15" settings (touch, user agent, screen size
 and scale). WebKit on Linux is close to Safari on an iPhone, not the same: a pass does not prove an
 iPhone works. It needs `npx playwright install --with-deps webkit` once. The CI job `webkit-flows` runs
-the flows that way on PRs. It is not a required check.
+the flows that way on PRs. It is not a required check. It runs them one after another: five WebKits at
+once made the runner so slow that `expenses` could not finish with the success message in its 3 seconds.
 
 With a staging address it starts no server: it signs in through Cloudflare Access with the two test
 logins in `STAGING_OPERATOR_CLIENT_ID`/`_SECRET` (mom) and `STAGING_ADMIN_CLIENT_ID`/`_SECRET` (katte).
