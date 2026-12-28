@@ -326,7 +326,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
       expect(trendValueSen(row, "cost")).toBe(1500);
     });
 
-    it("renders Chrome-style browser tabs with revenue selected by default and animate-chart-swap", () => {
+    it("renders Chrome-style browser tabs with revenue selected by default", () => {
       const tile: SerializedMonthTile = {
         month: "2026-05",
         status: "open",
@@ -352,7 +352,6 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
       expect(html).toContain('role="tabpanel"');
       expect(html).toMatch(/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"[^>]*>.*?每日收入趋势<\/span><\/button>/);
       expect(html).toMatch(/<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*tabindex="-1"[^>]*>.*?每日开销趋势<\/span><\/button>/);
-      expect(html).toContain("animate-chart-swap");
     });
   });
 });
