@@ -60,7 +60,8 @@ is not mistaken for a bug in Bokli:
 
 - `WAITING:` each request without a full answer, how long it waited, and when the server logged a
   request with that method and address, counted from its start. If the page asked for the same
-  address more than once, the line cannot tell which of those times belongs to it.
+  address more than once, the line cannot tell which of those times belongs to it. A small negative
+  time can still be this request: the script may notice its start slightly late.
 - `SERVER:` whether a new request is answered (not checked after a timeout from outside), whether the
   server's main process still runs, and the machine's load.
 - `SERVER LOG:` its last 40 lines. `[received]` marks a request arriving; the line with a status is its answer.
