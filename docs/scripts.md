@@ -23,10 +23,17 @@ npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [
 - `--test-identity`: for automated local tests. Uses `workers/local-test-identity.ts`, which
   trusts only a key generated for this run; sign tokens with `signTestJwt()` for
   `mom@example.invalid` (Operator) or `admin@example.invalid` (Admin).
-- Ports: the server port stays fixed (`--port`, or 8787) and a taken one is an error. The debugger
-  port is picked automatically, and so is the server port in `cloud-verify.mjs`. If another program
-  takes an automatic port before the server starts, it tries again with new ports, 4 starts at most.
-  Several local servers can run side by side.
+- Ports: the server port stays fixed (`--port`, or 8787) and a taken one is an error. In
+  `cloud-verify.mjs` it is picked automatically. If another program takes an automatic port before
+  the server starts, it tries again with a new port, 4 starts at most. Several local servers can run
+  side by side.
+- It does not use `wrangler dev`, which passes each request through a second server and loses some
+  that arrive about 5 seconds after the last one: a GET hangs, a save answers 503, or the server
+  crashes ([#165](https://github.com/WilsonXY/Bokli/issues/165),
+  [workers-sdk#14641](https://github.com/cloudflare/workers-sdk/issues/14641)). Instead `wrangler`
+  bundles the Worker and reads `workers/wrangler.json`, and `cloud-server.mjs` serves the result with
+  the `miniflare` that comes with `wrangler`. So after an edit in `workers/`, start it again; there is
+  no debugger.
 - The server stops with the script, also on Ctrl+C, a closed terminal (even with `nohup`) or a
   crash. Only a forced kill (`kill -9`) of the script leaves it running.
 
@@ -47,6 +54,13 @@ The CI job `staging` runs it that way. The flows expect fresh data and this orde
 The flow's default export receives `{ page, shot, openAs }`; `openAs(user)` returns a page signed
 in as the other user (same recording folder). Evidence lands in
 `.evidence/<sha>/cloud-<flow>-<user>[-390]/` (`flow.webm` and screenshots).
+
+When a flow fails, the log also shows what the local server was doing, so a stalled or dead server
+is not mistaken for a bug in Bokli:
+
+- `WAITING:` each request without a full answer, how long it waited, and whether the server received it.
+- `SERVER:` whether the server process still runs, the machine's load, and whether it answers a new request.
+- `SERVER LOG:` its last 40 lines. `[received]` marks a request arriving; the line with a status is its answer.
 
 `skeletons.mjs` checks the Daily Sheet skeleton box for box, but the month pages' skeletons only for
 the page header and where the content starts: their cards change height with language and data, so

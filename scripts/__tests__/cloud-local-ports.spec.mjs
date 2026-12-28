@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -59,41 +60,31 @@ it("moves to new ports when the chosen server port is taken before wrangler star
   vi.stubEnv("WRANGLER_LOG", "none");
   const picks = watchPicks((nth) => nth === 1);
   server = await start();
-  expect(picks).toHaveLength(4);
-  expect(portOf(server)).toBe(picks[2]);
-  expect(await fetch(server.baseURL).then((r) => r.text())).toContain("<title>");
-}, 180_000);
-
-it("keeps a fixed port when only the debugger port is taken", async () => {
-  const probe = net.createServer();
-  const port = await new Promise((resolve) => probe.listen(0, "127.0.0.1", () => resolve(probe.address().port)));
-  await new Promise((resolve) => probe.close(resolve));
-  const picks = watchPicks((nth) => nth === 1);
-  server = await start({ port });
   expect(picks).toHaveLength(2);
-  expect(portOf(server)).toBe(port);
+  expect(portOf(server)).toBe(picks[1]);
+  expect(await fetch(server.baseURL).then((r) => r.text())).toContain("<title>");
 }, 180_000);
 
 it("fails at once when a fixed port is taken", async () => {
   const port = await takePort();
   const picks = watchPicks(() => false);
   await expect(start({ port })).rejects.toThrow(`port ${port} is already in use`);
-  expect(picks).toHaveLength(1);
+  expect(picks).toHaveLength(0);
 }, 180_000);
 
 it("gives up after four tries when every chosen port is taken", async () => {
   const picks = watchPicks(() => true);
   await expect(start()).rejects.toThrow(/port \d+ is already in use/);
-  expect(picks).toHaveLength(8);
+  expect(picks).toHaveLength(4);
 }, 180_000);
 
 it("does not retry any other startup error", async () => {
-  const breakDev = path.join(scratch, "break-dev.cjs");
-  fs.writeFileSync(breakDev, 'if (process.argv.includes("dev")) { console.error("broken on purpose"); process.exit(3); }');
-  vi.stubEnv("NODE_OPTIONS", `--require ${breakDev}`);
+  const breakServer = path.join(scratch, "break-server.cjs");
+  fs.writeFileSync(breakServer, 'if (process.argv[1]?.endsWith("cloud-server.mjs")) { console.error("broken on purpose"); process.exit(3); }');
+  vi.stubEnv("NODE_OPTIONS", `--require ${breakServer}`);
   const picks = watchPicks(() => false);
-  await expect(start()).rejects.toThrow("wrangler dev exited (3)");
-  expect(picks).toHaveLength(2);
+  await expect(start()).rejects.toThrow("the local server exited (3)");
+  expect(picks).toHaveLength(1);
 }, 180_000);
 
 const processesOf = (group) => {
@@ -124,10 +115,46 @@ it.each([
   await expectStopped(group);
 }, 180_000);
 
-it("leaves no server behind when wrangler's main process is killed", async () => {
+it("leaves no server behind when the server's main process is killed", async () => {
   server = await start();
   server.child.kill("SIGKILL");
   await expectStopped(server.child.pid);
+  expect(server.child.signalCode).toBe("SIGKILL");
+}, 180_000);
+
+const save = (baseURL) => new Promise((resolve) => {
+  http.request(`${baseURL}/api/cloud-v1/sheets`, { method: "POST", agent: false, timeout: 5000 }, (res) => {
+    res.resume().on("end", () => resolve(res.statusCode));
+  }).on("timeout", function () { this.destroy(new Error("no answer in 5 s")); }).on("error", (err) => resolve(err.message)).end("{}");
+});
+const saves = (baseURL) => Promise.all(Array.from({ length: 10 }, () => save(baseURL)));
+
+it("answers every request that arrives just as its idle connections close after 5 s", async () => {
+  server = await start();
+  const answers = new Set(await saves(server.baseURL));
+  for (const idle of [4955, 4965, 4975, 4960, 4970, 4980]) {
+    await new Promise((resolve) => setTimeout(resolve, idle));
+    for (const answer of await saves(server.baseURL)) answers.add(answer);
+  }
+  expect([...answers]).toEqual([401]);
+}, 180_000);
+
+it("knows which requests reached the server, also one it never answers, and does not print them", async () => {
+  const printed = vi.spyOn(process.stdout, "write");
+  server = await start();
+  const { hostname, port } = new URL(server.baseURL);
+  const before = Date.now();
+  const socket = net.connect(port, hostname);
+  try {
+    socket.write(`POST /api/cloud-v1/sheets?never=ends HTTP/1.1\r\nHost: ${hostname}:${port}\r\nContent-Length: 9\r\n\r\n{`);
+    const url = `${server.baseURL}/api/cloud-v1/sheets?never=ends`;
+    await expect.poll(() => server.arrivals.find((arrival) => arrival.url === url), { timeout: 10_000 }).toMatchObject({ method: "POST" });
+    expect(Math.abs(server.arrivals.at(-1).at - before)).toBeLessThan(10_000);
+    expect(server.log.join("\n")).toContain("never=ends");
+    expect(printed.mock.calls.join("")).not.toContain("never=ends");
+  } finally {
+    socket.destroy();
+  }
 }, 180_000);
 
 it("stop() ignores a process that is already gone, and nothing else", async () => {

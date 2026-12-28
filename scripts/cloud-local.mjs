@@ -5,6 +5,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -13,6 +14,8 @@ export const TEST_EMAILS = { mom: "mom@example.invalid", katte: "admin@example.i
 const TEST_ISSUER = "https://bokli-local-test.cloudflareaccess.com";
 const TEST_AUD = "bokli-local-test";
 const MAX_STARTS = 4;
+const RECEIVED = "[received] ";
+const LOG_LINES = 40;
 
 function parseDevVars(file) {
   return Object.fromEntries(fs.readFileSync(file, "utf8").split("\n")
@@ -66,12 +69,18 @@ function stopGroup(child) {
   }
 }
 
-async function waitUntilReady(child, baseURL) {
+async function waitUntilReady(child, baseURL, { arrivals, log }) {
   let output = "";
   let closed = false;
   let ready = false;
   for (const name of ["stdout", "stderr"]) {
-    child[name].setEncoding("utf8").on("data", (text) => { if (!ready) output += text; process[name].write(text); });
+    readline.createInterface({ input: child[name] }).on("line", (line) => {
+      if (!ready) output += `${line}\n`;
+      log.push(line);
+      if (log.length > LOG_LINES) log.shift();
+      if (line.startsWith(RECEIVED)) arrivals.push(JSON.parse(line.slice(RECEIVED.length)));
+      else process[name].write(`${line}\n`);
+    });
   }
   child.once("close", () => { closed = true; });
   const deadline = Date.now() + 60_000;
@@ -79,11 +88,11 @@ async function waitUntilReady(child, baseURL) {
     if (closed) {
       const takenPort = Number(output.match(/Address already in use\D*127\.0\.0\.1:(\d+)/)?.[1]);
       const reason = takenPort ? `: port ${takenPort} is already in use` : "";
-      throw Object.assign(new Error(`wrangler dev exited (${child.exitCode})${reason}`), { takenPort });
+      throw Object.assign(new Error(`the local server exited (${child.exitCode})${reason}`), { takenPort });
     }
     ready = output.includes("Ready on") && await fetch(baseURL, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
     if (ready && !closed) return;
-    if (Date.now() > deadline) throw new Error('wrangler dev did not print "Ready on" and answer within 60 s');
+    if (Date.now() > deadline) throw new Error('the local server did not print "Ready on" and answer within 60 s');
     await new Promise((r) => setTimeout(r, 500));
   }
 }
@@ -91,7 +100,7 @@ async function waitUntilReady(child, baseURL) {
 export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin } = {}) {
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error(`Bad --port: ${port}`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-cloud-"));
-  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_LOG: "log", CI: "1" };
+  const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
   let vars, main, emails, privateKey, kid;
   if (testIdentity) {
     ({ privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }));
@@ -126,12 +135,14 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
     assets: { ...base.assets, directory: path.join(root, "out") },
     d1_databases: [{ binding: "BOKLI_DB", database_name: "bokli-local", database_id: "local", migrations_dir: path.join(root, "drizzle") }],
     vars,
-    ...(publicOrigin ? { dev: { host: new URL(publicOrigin).host, upstream_protocol: new URL(publicOrigin).protocol.slice(0, -1) } } : {}),
   }, null, 2));
   const state = path.join(dir, "state");
   fs.writeFileSync(path.join(dir, "seed.sql"), seedSql(emails[0], emails[1]));
   run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
   run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
+  const bundle = path.join(dir, "bundle");
+  run(["deploy", "--dry-run", "--env=", "--outdir", bundle, "--config", config], env);
+  const script = path.join(bundle, `${path.basename(main, ".ts")}.js`);
 
   let child;
   const stop = () => {
@@ -146,15 +157,15 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
   for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(128 + os.constants.signals[signal]));
   for (let starts = 1; ; starts++) {
     const serverPort = port ?? await freePort();
-    let inspectorPort;
-    do inspectorPort = await freePort(); while (inspectorPort === serverPort);
-    const server = child = spawn(wrangler, ["dev", "--config", config, "--persist-to", state, "--ip", "127.0.0.1", "--port", String(serverPort),
-      "--inspector-port", String(inspectorPort), "--show-interactive-dev-session=false"], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const arrivals = [];
+    const log = [];
+    const server = child = spawn(process.execPath, [path.join(root, "scripts/cloud-server.mjs"), config, script, state, String(serverPort), ...(publicOrigin ? [publicOrigin] : [])],
+      { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
     server.once("exit", () => { stopGroup(server); child = undefined; });
     const baseURL = `http://127.0.0.1:${serverPort}`;
     try {
-      await waitUntilReady(server, baseURL);
-      return { baseURL, stop, child: server, privateKey, kid };
+      await waitUntilReady(server, baseURL, { arrivals, log });
+      return { baseURL, stop, child: server, arrivals, log, privateKey, kid };
     } catch (err) {
       if (!err.takenPort || err.takenPort === port || starts === MAX_STARTS) { stop(); throw err; }
       console.error(`==> ${err.message}; trying again with a new automatic port`);

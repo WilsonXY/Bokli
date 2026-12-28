@@ -2,9 +2,11 @@
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { startCloudLocal, signTestJwt, TEST_EMAILS } from "./cloud-local.mjs";
+import { trackRequests } from "./waiting-requests.mjs";
 
 const args = process.argv.slice(2);
 const flowPath = args.find((a) => a.endsWith(".mjs"));
@@ -37,7 +39,28 @@ const browser = await chromium.launch({ headless: true });
 const contexts = [];
 let shots = 0;
 let ok = false;
+let explained = false;
 const problems = [];
+const requests = trackRequests(server.arrivals);
+
+function explainFailure() {
+  explained = true;
+  const waiting = requests.waiting();
+  for (const line of waiting.length ? waiting : ["no request was waiting for an answer"]) console.error("WAITING:", line);
+  if (stagingURL) return;
+  const { exitCode, signalCode } = server.child;
+  console.error(`SERVER: its process ${signalCode || exitCode !== null ? `stopped (${signalCode ?? exitCode})` : "is running"}; machine load ${os.loadavg()[0].toFixed(1)} on ${os.availableParallelism()} CPUs`);
+  console.error(`SERVER LOG, last ${server.log.length} lines:\n${server.log.map((line) => `  ${line}`).join("\n")}`);
+}
+
+async function askServer() {
+  if (stagingURL) return;
+  const start = Date.now();
+  const answer = await fetch(server.baseURL, { signal: AbortSignal.timeout(5000) }).then((res) => `answered ${res.status}`, (err) => `failed (${err.cause?.code ?? err.name})`);
+  console.error(`SERVER: a new request to / ${answer} after ${Date.now() - start} ms`);
+}
+
+process.prependListener("exit", () => { if (!ok && !explained) explainFailure(); });
 
 async function openAs(who) {
   const context = await browser.newContext({
@@ -46,6 +69,7 @@ async function openAs(who) {
   });
   context.setDefaultTimeout(15000);
   contexts.push(context);
+  requests.watch(context);
   if (stagingURL) {
     const reply = await context.request.get("/api/cloud-v1/identity", { maxRedirects: 0 });
     if (!reply.ok()) throw new Error(`the ${who} test login did not get into staging (HTTP ${reply.status()})`);
@@ -69,6 +93,8 @@ try {
 } catch (err) {
   console.error("FAIL:", err?.stack || err);
   for (const problem of problems) console.error("ALSO:", problem);
+  explainFailure();
+  await askServer();
   await shot("failure").catch(() => {});
 } finally {
   for (const [i, context] of contexts.entries()) {
