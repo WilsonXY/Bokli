@@ -215,6 +215,12 @@
     }
   }
 
+  @media (max-height: 280px) {
+    html {
+      scroll-padding-block: 0;
+    }
+  }
+
   input,
   button,
   select,
