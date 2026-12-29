@@ -44,7 +44,8 @@ describe("each Daily Sheet dialog shows its own figures", () => {
         initialTngSen: 12050,
         initialCostLines: [
           { category: "restock", amountSen: 8000, paidFromCash: true },
-          { category: "gas", amountSen: 1250 },
+          { category: "gas", amountSen: 1250, paidFromCash: true },
+          { category: "transport", amountSen: 500 },
         ],
         savedSheet: { id: 1, updatedAt: "2026-05-15 10:00:00" },
         isClosed: false,
@@ -72,8 +73,8 @@ describe("each Daily Sheet dialog shows its own figures", () => {
     }).toEqual({
       revenue: "RM700.50",
       paidFromCash: "RM80.00",
-      dailyCosts: "\u2212RM80.00",
-      grossProfit: "RM620.50",
+      dailyCosts: "\u2212RM85.00",
+      grossProfit: "RM615.50",
     });
   });
 
@@ -84,7 +85,7 @@ describe("each Daily Sheet dialog shows its own figures", () => {
     expect({
       revenue: amountAfter(text, t.savedTotalRevenue),
       dailyCosts: amountAfter(text, t.savedTotalCosts),
-    }).toEqual({ revenue: "RM570.50", dailyCosts: "\u2212RM92.50" });
+    }).toEqual({ revenue: "RM570.50", dailyCosts: "\u2212RM97.50" });
   });
 
   it("deleting a Cost Line: that line's amount", () => {
@@ -114,7 +115,7 @@ it("refuses an Operating Expense of RM 0 without sending it", async () => {
   click(t.addExpense);
   await screen.findByText(t.forbiddenError);
   expect(requests).toEqual([
-    { sent: "POST /api/cloud-v1/expenses", body: expect.objectContaining({ month: "2026-05", type: "rental", amountSen: 1 }) },
+    { sent: "POST /api/cloud-v1/expenses", body: { month: "2026-05", type: "rental", amountSen: 1 } },
   ]);
 });
 
