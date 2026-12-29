@@ -11,7 +11,7 @@ D1 with synthetic data. No Cloudflare account, nothing remote. The D1 data lives
 and is gone when the script stops.
 
 ```bash
-npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [--no-build]
+npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [--no-build] [--prepare-in <dir>]
 ```
 
 - Default: real Cloudflare Access. Needs `workers/.dev.vars` (never committed) with
