@@ -11,7 +11,7 @@ D1 with synthetic data. No Cloudflare account, nothing remote. The D1 data lives
 and is gone when the script stops.
 
 ```bash
-npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [--no-build]
+npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [--no-build] [--prepare-in <dir>]
 ```
 
 - Default: real Cloudflare Access. Needs `workers/.dev.vars` (never committed) with
@@ -23,6 +23,9 @@ npm run cloud:local -- [--port 8787] [--public-origin <url>] [--test-identity] [
 - `--test-identity`: for automated local tests. Uses `workers/local-test-identity.ts`, which
   trusts only a key generated for this run; sign tokens with `signTestJwt()` for
   `mom@example.invalid` (Operator) or `admin@example.invalid` (Admin).
+- `--test-identity --prepare-in <dir>`: builds, saves the seeded database and the Worker bundle in
+  `<dir>`, and stops. `cloud-verify.mjs --prepared-in=<dir>` then starts from a copy of them, without
+  building. CI uses it so six flows side by side don't each make their own.
 - Ports: the server port stays fixed (`--port`, or 8787) and a taken one is an error. In
   `cloud-verify.mjs` it is picked automatically. If another program takes an automatic port before
   the server starts, it tries again with a new port, 4 starts at most. Several local servers can run
@@ -43,7 +46,7 @@ UI proof: starts `cloud-local.mjs --test-identity` on 127.0.0.1, runs one flow f
 `scripts/cloud-flows/` while recording, and stops the server. Not a preview.
 
 ```bash
-node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [https://<staging>]
+node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [--prepared-in=<dir>] [https://<staging>]
 ```
 
 With a staging address it starts no server: it signs in through Cloudflare Access with the two test

@@ -9,7 +9,7 @@
     "cloud:local": "node scripts/cloud-local.mjs",
     "test": "vitest run --max-workers=1",
     "test:unit": "vitest run --max-workers=1 --project unit",
-    "test:deploy": "vitest run --max-workers=1 --project deploy",
+    "test:deploy": "vitest run --max-workers=1 --project deploy --project staging-db",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",

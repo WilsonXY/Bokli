@@ -42,7 +42,7 @@ Run it on the final commit (after review fixes) and attach the files to the PR:
 
 CI (`.github/workflows/ci.yml`) runs on every PR and gates merging: `check`
 (typecheck, lint, unit tests, schema changes have a migration), `build` (static
-build), `deploy-scripts` (Worker bundle and migration-folder tests),
+build and staging-database tests), `deploy-scripts` (the rest of `test:deploy`),
 `d1-foundation` (`test:d1`) and `browser-flows` (the `scripts/cloud-flows` in a real
 browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PRs,
 as decided by `app-changed`). On `main` a last job, `staging`, deploys to
