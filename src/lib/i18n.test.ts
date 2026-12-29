@@ -1,0 +1,45 @@
+import { expect, it } from "vitest";
+
+import { DICTIONARY } from "./i18n";
+
+it("names each figure in Chinese, written out because other tests look labels up by key", () => {
+  expect(DICTIONARY.zh).toMatchObject({
+    revenueTitle: "营业收入",
+    cashRevenue: "现金收入",
+    cashLeft: "剩余现金",
+    paidFromCash: "从今日现金付",
+    addedBackIncluded: "已加回从今日现金付的开销",
+    tngRevenue: "TnG 收入",
+    totalRevenue: "营业总额",
+    revenueShort: "收入",
+    costsShort: "开销",
+    costsTitle: "日常开销",
+    totalCosts: "日常开销",
+    grossProfit: "当日毛利润",
+    grossProfitShort: "当日毛利润",
+    monthGrossProfit: "本月毛利润",
+    operatingExpenses: "固定支出",
+    expensesThisMonthLabel: "本月合计",
+    netProfit: "本月净利润",
+    profitMargin: "净利率",
+    sheetRevCol: "营业总额",
+    sheetCostCol: "日常开销",
+    sheetProfitCol: "毛利润",
+    revenueMarkLabel: "营业额",
+    dailyCostsCoveredLabel: "日常开销（营业额内）",
+    opexCoveredLabel: "固定支出（营业额内）",
+    shortfallUncoveredLabel: "超出营业额",
+    dailyAverage: "已记日均",
+    peakDay: "最高日",
+    savedTotalRevenue: "已保存的营业总额",
+    savedTotalCosts: "已保存的开销总额",
+    cashOnHand: "现金实际余额",
+    tngOnHand: "TnG 实际余额",
+    actualTotal: "实际总金额",
+    expectedNet: "账面净利润",
+    reconciliationDiff: "对账差异",
+    reconciliationBalanced: "账实相符",
+    reconciliationShortBy: "少于账面",
+    reconciliationOverBy: "多于账面",
+  });
+});

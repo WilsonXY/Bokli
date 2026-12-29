@@ -1,6 +1,6 @@
 import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from "vitest";
 import React from "react";
-import { renderInRouter } from "./render-in-router";
+import { amountAfter, bareText, renderInRouter } from "./render-in-router";
 
 import {
   MonthCloseView,
@@ -259,6 +259,60 @@ describe("MonthCloseView variance-gating", () => {
 
       expect(html).toContain("实际总金额");
       expect(html).not.toContain("实点总金额");
+    });
+  });
+});
+
+describe("every figure of a closed month sits next to its own label", () => {
+  const html = renderInRouter(
+    React.createElement(MonthCloseView, {
+      currentMonth: "2026-05",
+      monthOptions: [{ month: "2026-05", status: "closed" }],
+      onRefresh: () => {},
+      financials: { ...mockFinancials, operatingSen: 10500, netSen: 49500 },
+      hasSheetsInMonth: true,
+      closeRecord: {
+        isClosed: true,
+        isReopened: false,
+        cashOnHandSen: 30000,
+        tngOnHandSen: 15500,
+        expectedSen: 49500,
+        actualSen: 45500,
+        differenceSen: -4000,
+        balanced: false,
+        note: "x",
+      },
+    })
+  );
+
+  it("in the book summary", () => {
+    expect({
+      revenue: amountAfter(html, t.totalRevenue),
+      dailyCosts: amountAfter(html, t.costsTitle),
+      grossProfit: amountAfter(html, t.monthGrossProfit),
+      operatingExpenses: amountAfter(html, t.operatingExpenses),
+      netProfit: amountAfter(html, t.expectedNet),
+    }).toEqual({
+      revenue: "RM1,000.00",
+      dailyCosts: "\u2212RM400.00",
+      grossProfit: "RM600.00",
+      operatingExpenses: "\u2212RM105.00",
+      netProfit: "RM495.00",
+    });
+    expect(bareText(html), "Net Margin").toContain(`${t.profitMargin}49.5%`);
+  });
+
+  it("in the Reconciliation", () => {
+    expect({
+      cashOnHand: amountAfter(html, t.cashOnHand),
+      tngOnHand: amountAfter(html, t.tngOnHand),
+      totalCounted: amountAfter(html, t.actualTotal),
+      variance: amountAfter(html, t.reconciliationDiff),
+    }).toEqual({
+      cashOnHand: "RM300.00",
+      tngOnHand: "RM155.00",
+      totalCounted: "RM455.00",
+      variance: "\u2212RM40.00",
     });
   });
 });

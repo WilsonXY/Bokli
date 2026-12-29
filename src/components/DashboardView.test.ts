@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import React from "react";
-import { renderInRouter } from "./render-in-router";
+import { amountAfter, bareText, renderInRouter } from "./render-in-router";
 
 import {
   DashboardView,
@@ -373,13 +373,10 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         activeMonth: "2026-05",
         activeTile: tile,
         trend: [{ date: "2026-05-03", cashSen: 45000, tngSen: 12000, totalSen: 57000, costSen: 17500 }],
-        split: null,
+        split: { cashSen: 45000, tngSen: 12000, totalSen: 57000 },
         costByCategory: null,
       })
     );
-    const bareText = (part: string) => part.replace(/<[^>]*>|\s/g, "");
-    const amountAfter = (part: string, label: string) =>
-      bareText(part).match(new RegExp(`${label}(\u2212?RM[\\d,]+\\.\\d\\d)`))?.[1];
 
     it("for the chosen month", () => {
       expect({
@@ -394,6 +391,14 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
         operatingExpenses: "\u2212RM920.00",
       });
       expect(bareText(html), "Net Profit").toMatch(new RegExp(`${t.netProfit}[^R\u2212]*RM305\\.00`));
+      expect(bareText(html), "Net Margin").toContain(`${t.profitMargin}17.9%`);
+    });
+
+    it("in the Cash and TnG Revenue split", () => {
+      expect({
+        cash: amountAfter(html, `${t.cashRevenue}79%`),
+        tng: amountAfter(html, `${t.tngRevenue}21%`),
+      }).toEqual({ cash: "RM450.00", tng: "RM120.00" });
     });
 
     it("in a day's row of the Daily Sheets list", () => {
