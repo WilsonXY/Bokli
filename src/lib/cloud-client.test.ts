@@ -174,6 +174,19 @@ it("drops expired and malformed entries instead of reusing them", async () => {
   }
 });
 
+it("still remembers an unconfirmed save 23 hours later", async () => {
+  const first = await page();
+  replies.push(lost, lost);
+  await first.save("sheet.save", sheet(100));
+  const later = Date.now() + 23 * 60 * 60 * 1000;
+  vi.spyOn(Date, "now").mockReturnValue(later);
+  const { save } = await page();
+  replies.push(() => Response.json({ saved: false }), () => Response.json({ sheet: { id: 1 } }, { status: 201 }));
+  expect((await save("sheet.save", sheet(100))).saved).toBe(true);
+  expect(sent[2]).toMatchObject(status(sent[0].key));
+  expect(sent[3]).toMatchObject({ method: "POST", key: sent[0].key });
+});
+
 it("still reuses a key within the page when browser storage is blocked", async () => {
   blocked = true;
   const { save } = await page();
