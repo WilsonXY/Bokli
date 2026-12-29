@@ -94,6 +94,35 @@ describe("each Daily Sheet dialog shows its own figures", () => {
   });
 });
 
+it("says a refused Daily Sheet save saved nothing, not that nothing was deleted, and sends no more until a reload", async () => {
+  let sends = 0;
+  vi.stubGlobal("fetch", async (input: string | Request) => {
+    if (typeof input === "string") return Response.json({ id: 7, role: "Operator" });
+    sends++;
+    return Response.json({ code: "sheetChanged" }, { status: 409 });
+  });
+  open(
+    React.createElement(DailySheetForm, {
+      date: "2026-05-14",
+      todayKl: "2026-05-15",
+      initialCashSen: 45000,
+      initialTngSen: 0,
+      initialCostLines: [],
+      savedSheet: { id: 1, updatedAt: "2026-05-14 10:00:00" },
+      isClosed: false,
+      onRefresh: () => {},
+    })
+  );
+  type("cash-input", "500");
+  click(t.saveSheet);
+  fireEvent.click(within(dialog(t.confirmSaveTitle)).getByRole("button", { name: t.confirmSaveBtn }));
+  await screen.findByText(t.sheetChangedSaveError);
+  expect(screen.queryByText(t.sheetChangedError)).toBeNull();
+  click(t.saveSheet);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sends).toBe(1);
+});
+
 it("refuses an Operating Expense of RM 0 without sending it", async () => {
   open(
     React.createElement(ExpensesView, {

@@ -9,7 +9,7 @@ it.each([
   ["a batch", () => db.batch([db.prepare("SELECT 1")])],
   ["a batch in a session", () => db.withSession("first-primary").batch([db.prepare("SELECT 1")])],
   ["raw SQL", () => db.exec("SELECT 1")],
-  ["a failing statement", () => db.prepare("SELECT * FROM missing").run().catch(() => {})],
+  ["a failing statement", () => db.prepare("SELECT * FROM missing").run().catch((error: unknown) => error)],
 ])("counts %s until it has finished", async (_name, start) => {
   const call = start();
   expect(unfinishedCalls()).toBeGreaterThan(0);

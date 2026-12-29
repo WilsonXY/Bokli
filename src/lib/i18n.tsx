@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { ApiErrorCode } from "./cloud-contract";
+import { tryStorage } from "./browser-storage";
 
 export type Language = "zh" | "en";
 
@@ -514,15 +515,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>("zh");
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("bokli_lang");
-      if (stored === "zh" || stored === "en") {
-        setLangState(stored);
-        document.documentElement.lang = toHtmlLang(stored);
-      } else {
-        document.documentElement.lang = "zh-Hans";
-      }
-    } catch {
+    const stored = tryStorage(() => localStorage.getItem("bokli_lang"));
+    if (stored === "zh" || stored === "en") {
+      setLangState(stored);
+      document.documentElement.lang = toHtmlLang(stored);
+    } else {
+      document.documentElement.lang = "zh-Hans";
     }
   }, []);
 
@@ -531,10 +529,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (typeof document !== "undefined") {
       document.documentElement.lang = toHtmlLang(nextLang);
     }
-    try {
-      localStorage.setItem("bokli_lang", nextLang);
-    } catch {
-    }
+    tryStorage(() => localStorage.setItem("bokli_lang", nextLang));
   };
 
   return (

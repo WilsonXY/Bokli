@@ -56,7 +56,7 @@ function decode(part: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(part.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
 }
 function object(part: string): Record<string,unknown> {
-  const value = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(decode(part)));
+  const value = JSON.parse(new TextDecoder("utf-8",{fatal:true,ignoreBOM:false}).decode(decode(part)));
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
   return value;
 }

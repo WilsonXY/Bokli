@@ -68,7 +68,7 @@ describe("isOtherNoteMissing", () => {
   });
 });
 
-describe("vocab stays in sync with schema CHECK constraints", () => {
+describe("vocab matches the CHECK constraints, whose lists stay literal so the generated migration SQL never changes by itself", () => {
   it("chk_cost_lines_category matches COST_CATEGORIES", () => {
     expect(checkSql(costLines, "chk_cost_lines_category")).toBe(
       `"cost_lines"."category" ${inList(COST_CATEGORIES)}`,

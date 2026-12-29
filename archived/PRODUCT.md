@@ -66,7 +66,7 @@ Unlike generic accounting software (which demands complex charts of accounts, do
 
 - `CONTEXT.md`: Defines product identity, target stall operation, and strict domain terminology rules.
 - `.scratch/bokli/spec.md`: Authoritative specification covering user stories, calculations, data validation, and architecture.
-- `docs/adr/0001-modular-monolith-nextjs-sqlite.md` through `0004-myr-minor-unit-money.md`: Technical decisions for architecture, month locking, credentials auth, and integer sen representation.
+- `docs/adr/0002-month-close-lock.md` and `docs/adr/0004-myr-minor-unit-money.md`: Technical decisions for month locking and integer sen representation.
 - `src/db/schema.ts` & `src/services/`: Drizzle SQLite database schema and fully tested business logic for sheets, expenses, month close, and dashboard.
 - `app/dashboard/page.tsx`: Existing placeholder dashboard establishing basic calculation displays.
 

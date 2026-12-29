@@ -116,7 +116,8 @@ export function MonthSelectorDropdown({
         return t.closedStatus;
       case "reopened":
         return t.reopenedStatus;
-      default:
+      case "open":
+      case undefined:
         return t.openStatus;
     }
   }
@@ -127,7 +128,8 @@ export function MonthSelectorDropdown({
         return "bg-status-closed-bg text-status-closed border-status-closed/20";
       case "reopened":
         return "bg-status-reopened-bg text-status-reopened border-status-reopened/20";
-      default:
+      case "open":
+      case undefined:
         return "bg-status-open-bg text-status-open border-status-open/20";
     }
   }

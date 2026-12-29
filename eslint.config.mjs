@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 const noComments = {
-  meta: { type: "suggestion", messages: { comment: "No comments: rename, extract or test it; put decisions in docs/adr/." } },
+  meta: { type: "suggestion", messages: { comment: "No comments: make it a type, a check or a named test; docs/adr/ only when no check could fail for it." } },
   create(context) {
     return {
       Program() {
@@ -22,6 +22,12 @@ const noComments = {
     };
   },
 };
+
+const screenBoundary = (allowTypeImports) => ["error", { patterns: [{
+  regex: "(^|/)(db|workers)(/|$)|^drizzle-|^better-sqlite3",
+  allowTypeImports,
+  message: "Screens reach the books only through the Worker's API: take shared types from @/lib/cloud-contract.",
+}] }];
 
 const eslintConfig = [
   {
@@ -47,6 +53,43 @@ const eslintConfig = [
   {
     plugins: { local: { rules: { "no-comments": noComments } } },
     rules: { "local/no-comments": "error" },
+  },
+  {
+    rules: {
+      "no-empty": "error",
+      "no-restricted-syntax": ["error", {
+        selector: "CatchClause > BlockStatement[body.length=0], CallExpression[callee.property.name='catch'] > :function > BlockStatement[body.length=0]",
+        message: "This drops the error, with or without a comment inside: handle it, report it, or return a value that says what happens instead.",
+      }],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}", "workers/**/*.ts"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/db/**", "**/*.test.ts"],
+    rules: { "@typescript-eslint/no-restricted-imports": screenBoundary(false) },
+  },
+  {
+    files: ["src/lib/cloud-contract.ts"],
+    rules: { "@typescript-eslint/no-restricted-imports": screenBoundary(true) },
+  },
+  {
+    files: ["workers/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": ["error", { patterns: [{
+        regex: "(^|/)src/(?!lib/|db/)|^@/(?!lib/|db/)|^react",
+        message: "The Worker must not import screens: shared code lives in src/lib or src/db.",
+      }] }],
+    },
   },
   {
     // Tests stub modules and build loose fixtures; `any` there is test plumbing.

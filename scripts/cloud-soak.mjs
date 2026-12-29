@@ -33,8 +33,8 @@ async function call(route, { method = "GET", query = "", body, key, round } = {}
     status = res.status;
     text = await res.text();
   } catch (err) { error = String(err); }
-  let data = {};
-  try { data = JSON.parse(text); } catch {}
+  let data;
+  try { data = JSON.parse(text); } catch { data = {}; }
   const entry = { at: new Date(started).toISOString(), round, method, route, status, ms: Date.now() - started,
     code: data.code, cf1102: !/^[[{]/.test(text.trim()) && /1102|exceeded.*cpu/i.test(text), accessRedirect: status === 302, error };
   log.write(`${JSON.stringify(entry)}\n`);
