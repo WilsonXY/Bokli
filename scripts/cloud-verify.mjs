@@ -13,7 +13,7 @@ const flowPath = args.find((a) => a.endsWith(".mjs"));
 const stagingURL = args.find((a) => a.startsWith("https://"));
 const user = args.find((a) => a in TEST_EMAILS) ?? "mom";
 const mobile = args.includes("--mobile");
-const preparedIn = args.find((a) => a.startsWith("--prepared-in="))?.split("=")[1];
+const preparedIn = args.find((a) => a.startsWith("--prepared-in="))?.slice("--prepared-in=".length);
 if (!flowPath) {
   console.error("usage: node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile] [--no-build] [--prepared-in=<dir>] [https://<staging>]");
   process.exit(2);
@@ -35,7 +35,7 @@ fs.mkdirSync(evidence, { recursive: true });
 
 const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 };
 const server = stagingURL ? { baseURL: stagingURL, stop() {} }
-  : await startCloudLocal({ testIdentity: true, build: !args.includes("--no-build"), preparedIn });
+  : await startCloudLocal({ testIdentity: true, build: !preparedIn && !args.includes("--no-build"), preparedIn });
 const browser = await chromium.launch({ headless: true });
 const contexts = [];
 let shots = 0;

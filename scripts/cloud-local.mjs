@@ -104,7 +104,8 @@ async function waitUntilReady(child, baseURL, { arrivals, log }) {
 export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin, prepareIn, preparedIn } = {}) {
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error(`Bad --port: ${port}`);
   const upstream = publicOrigin && new URL(publicOrigin).origin;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-cloud-"));
+  if (prepareIn) fs.mkdirSync(prepareIn, { recursive: true });
+  const dir = prepareIn ? path.resolve(prepareIn) : fs.mkdtempSync(path.join(os.tmpdir(), "bokli-cloud-"));
   const env = { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" };
   let vars, main, emails, privateKey, kid;
   if (testIdentity) {
@@ -151,11 +152,7 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
     run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
     run(["deploy", "--dry-run", "--env=", "--outdir", bundle, "--config", config], env);
   }
-  if (prepareIn) {
-    for (const made of [state, bundle]) fs.cpSync(made, path.join(prepareIn, path.basename(made)), { recursive: true });
-    fs.rmSync(dir, { recursive: true, force: true });
-    return;
-  }
+  if (prepareIn) return;
   const script = path.join(bundle, `${path.basename(main, ".ts")}.js`);
 
   let child;

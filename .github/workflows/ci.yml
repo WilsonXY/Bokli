@@ -175,7 +175,7 @@ jobs:
         run: |
           flows="daily-sheet dashboard expenses leave-unsaved month-close tour"
           for f in $flows; do
-            timeout -k 30s 5m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $SIZE --no-build --prepared-in="$RUNNER_TEMP/prepared" > "$RUNNER_TEMP/$f.log" 2>&1 &
+            timeout -k 30s 5m node scripts/cloud-verify.mjs "scripts/cloud-flows/$f.mjs" mom $SIZE --prepared-in="$RUNNER_TEMP/prepared" > "$RUNNER_TEMP/$f.log" 2>&1 &
             echo "$f $!" >> "$RUNNER_TEMP/pids"
           done
           failed=""
