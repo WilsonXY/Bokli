@@ -38,7 +38,7 @@ it("refuses a save into a closed month with the mapped guard error", async () =>
   await expect(f.run("sheet.save", {...daily,cashSen:1,...await shown()})).rejects.toMatchObject({status:409,code:"monthClosed"});
 });
 
-it("lets only the Admin reopen a Month Close", async () => {
+it("lets only the Admin reopen a Month Close, because hiding the button protects nothing", async () => {
   const f = await operationFixture();
   await f.run("month.close", {month:"2026-01",cashOnHandSen:0,tngOnHandSen:0,note:null,confirmEmpty:true});
   await expect(f.run("month.reopen", {month:"2026-01",reason:"recheck"})).rejects.toMatchObject({status:403,code:"forbidden"});

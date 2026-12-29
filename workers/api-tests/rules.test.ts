@@ -51,7 +51,7 @@ describe("Daily Sheet save", () => {
     expect(body).toMatchObject({totalCostSen:297,totalRevenueSen:1500,grossProfitSen:1203});
   });
 
-  it("keeps a Cost Line paid from today's cash apart from one that was not, and merges it only with its own kind", async () => {
+  it("keeps a Cost Line paid from today's cash apart from one that was not, as merging them would lose or invent an add-back", async () => {
     const f = await operationFixture();
     const paid = (amountSen: number) => ({...line("restock",amountSen),paidFromCash:true});
     const {body} = await f.run("sheet.save", day("2026-01-02", [paid(5000),line("restock",2000),paid(3000),{...line("restock",500),paidFromCash:false}], 50000, 20000));
@@ -63,7 +63,7 @@ describe("Daily Sheet save", () => {
     expect(data).toMatchObject({totalRevenueSen:70000,totalCostSen:10500,grossProfitSen:59500});
   });
 
-  it("refuses Cash Revenue that leaves out a Cost Line paid from today's cash", async () => {
+  it("refuses Cash Revenue below the Cost Lines paid from today's cash, so Cash Left is never negative", async () => {
     const f = await operationFixture();
     const paid = [{...line("restock",8000),paidFromCash:true}];
     const refused = {status:400,code:"invalidAmount"};
@@ -81,7 +81,7 @@ describe("Daily Sheet save", () => {
     expect(body).toMatchObject({sheet:{cashSen:50000,tngSen:20000},totalCostSen:10000,costLines:[{amountSen:10000,paidFromCash:false}]});
   });
 
-  it("recognises a save sent before the app knew paidFromCash", async () => {
+  it("recognises a save sent before the app knew paidFromCash, as its receipt records the tick only when it is set", async () => {
     const f = await operationFixture();
     const before = day("2026-01-02", [line("gas",100)]);
     await f.run("sheet.save", before, momActor, "same-key");
@@ -99,7 +99,7 @@ describe("Daily Sheet save", () => {
     expect(await count("daily_sheets")).toBe(1);
   });
 
-  it("refuses a save that names another version of the day, or none", async () => {
+  it("refuses a save that names another version of the day, or none, so no device undoes another's save unnoticed", async () => {
     const f = await operationFixture();
     const save = (updatedAt: unknown) => f.run("sheet.save", {...day("2026-01-02", [line("gas",1)], 7, 7), updatedAt});
     await expect(save("2026-01-02T00:00:00.000Z")).rejects.toMatchObject({status:409,code:"sheetChanged"});
@@ -202,7 +202,7 @@ describe("Month Close", () => {
     expect(body.close).toMatchObject({revenueSen:0,dailyCostSen:0,grossSen:0,operatingSen:0,netSen:0});
   });
 
-  it("reopens only with a reason, only a closed month, and lets edits through again", async () => {
+  it("keeps past profit from changing silently: a closed month refuses edits until it is reopened with a reason", async () => {
     const f = await january();
     await expect(f.run("month.reopen", {month:"2026-01",reason:"x"}, adminActor)).rejects.toMatchObject({status:404,code:"notFound"});
     await f.run("month.close", {month:"2026-01",cashOnHandSen:1000,tngOnHandSen:0,note:null});
@@ -283,19 +283,20 @@ describe("Operating Expense add", () => {
     expect((await f.run("expense.add", {month:"2026-02",type:"rental",amountSen:1,note:null})).status).toBe(201);
   });
 
-  it("merges into the row with the same month, type and note, blank notes counting as none", async () => {
+  it("merges into the row with the same month, type and note, trimmed first because the unique index compares notes as stored", async () => {
     const f = await operationFixture();
     const first = await f.run("expense.add", {month:"2026-01",type:"utilities",amountSen:100,note:null});
     const merged = await f.run("expense.add", {month:"2026-01",type:"utilities",amountSen:50,note:"  "});
     expect(merged).toMatchObject({status:200,body:{merged:true,expense:{id:first.body.expense.id,amountSen:150}}});
     await f.run("expense.add", {month:"2026-01",type:"utilities",amountSen:5,note:"water"});
+    await f.run("expense.add", {month:"2026-01",type:"utilities",amountSen:5,note:" water\n"});
     await f.run("expense.add", {month:"2026-01",type:"wages",amountSen:5,note:"water"});
     expect(await count("operating_expenses")).toBe(3);
   });
 });
 
 describe("Operating Expense delete", () => {
-  it("deletes the given rows, counts only what existed, and refuses bad ids", async () => {
+  it("deletes the given rows, ignores one already gone because deleting it undoes nothing, and refuses bad ids", async () => {
     const f = await operationFixture();
     const a = await f.run("expense.add", {month:"2026-01",type:"rental",amountSen:1,note:null});
     const b = await f.run("expense.add", {month:"2026-01",type:"wages",amountSen:1,note:null});
@@ -307,7 +308,7 @@ describe("Operating Expense delete", () => {
     await expect(f.run("expense.delete", {})).rejects.toMatchObject({status:400,code:"saveError"});
   });
 
-  it("deletes none when any shown amount is out of date", async () => {
+  it("deletes none when any shown amount is out of date, the amount being all that can change on an Operating Expense", async () => {
     const f = await operationFixture();
     const add = async (type: string) => (await f.run("expense.add", {month:"2026-01",type,amountSen:100,note:null})).body.expense;
     const [rental, wages] = [await add("rental"), await add("wages")];

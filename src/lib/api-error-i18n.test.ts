@@ -36,7 +36,7 @@ describe("translateApiError", () => {
     expect(translateApiError({ code }, zh)).toBe(zh.saveError);
   });
 
-  it("never reads the English text", () => {
+  it("never reads the English text: two unrelated errors both said 'note is required' and one showed the other's message", () => {
     expect(translateApiError({ code: "saveError", error: "Field 'amountSen' is required" }, zh)).toBe(zh.saveError);
     expect(translateApiError({ code: "nonsense", error: "Unauthorized: month closed, note is required" }, zh)).toBe(zh.saveError);
   });

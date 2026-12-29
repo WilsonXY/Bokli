@@ -151,7 +151,7 @@ const shownDay = async (page: Page) => (await page.cloudRead("sheets", `?date=${
 const shownExpenses = async (page: Page) => (await page.cloudRead("expenses", "?month=2026-01")).expenses.map(({ id, amountSen }) => ({ id, amountSen }));
 
 describe("two devices with the same record open", () => {
-  it("refuses a Daily Sheet save from a page that still shows the day empty, until it is reloaded", async () => {
+  it("refuses a Daily Sheet save from a page that still shows the day empty, again on a second press, as she cannot see what she would replace", async () => {
     const fx = await writeFixture();
     const a = await openPage(fx, fx.mom);
     expect(await shownDay(a)).toBeNull();
@@ -170,7 +170,7 @@ describe("two devices with the same record open", () => {
     expect(await shownDay(reloaded)).toMatchObject({ cashSen: 10000 });
   });
 
-  it("refuses a Daily Sheet save over a day another device changed or deleted", async () => {
+  it("refuses a Daily Sheet save over a day another device changed or deleted, as only she knows which total is right", async () => {
     const fx = await writeFixture();
     const a = await openPage(fx, fx.mom);
     const first = (await saved(a.save("sheet.save", { ...daily, updatedAt: null }))).sheet;

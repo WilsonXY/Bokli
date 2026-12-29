@@ -32,8 +32,8 @@ A single-deploy Next.js modular monolith with one shared SQLite database that co
 
 ## Implementation Decisions
 
-- Architecture follows ADR-0001: modular monolith in one Next.js TypeScript repo, single process with internal API routes and in-memory module calls sharing one SQLite database via Drizzle, single deploy. Rejected fully decoupled separate frontend and backend deploys for double ops cost at one concurrent user.
-- Auth follows ADR-0003: Auth.js credentials provider, two seeded family users, bcrypt hashes, roughly 30-day sessions, no self-register, manual CLI reset for v1.
+- Architecture: modular monolith in one Next.js TypeScript repo, single process with internal API routes and in-memory module calls sharing one SQLite database via Drizzle, single deploy. Rejected fully decoupled separate frontend and backend deploys for double ops cost at one concurrent user.
+- Auth: Auth.js credentials provider, two seeded family users, bcrypt hashes, roughly 30-day sessions, no self-register, manual CLI reset for v1.
 - Money follows ADR-0004: store MYR-only minor units as sen in 64-bit integer, app-wide MYR, TypeScript Money value object with integer arithmetic, decimal conversion and formatting only at display. No per-row currency, no FX in v1; a currency check constrained to MYR is acceptable if a column is added for future-proofing.
 - Domain language follows CONTEXT.md: Daily Sheet, Cash Revenue, TnG Revenue, Daily Cost, Cost Line, Cost Category, Operating Expense, Gross Profit as Revenue minus Daily Costs, Net Profit as Gross minus Operating Expenses, Reconciliation warn-only, Month Close lock, Operator.
 - Daily Sheet constraints: unique per date, block future dates, timezone Asia/Kuala_Lumpur, amounts as sen integers, Cost Category enum of restock, gas, transport, wages-daily and other with note required when other, categories editable by Admin only.

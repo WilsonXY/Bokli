@@ -21,7 +21,7 @@ async function ask(overrides: Partial<WorkerEnv>, service: string, path = "/api/
   const response=await worker.fetch(new Request(`https://synthetic.invalid${path}`,{...init,headers:{...init.headers,"Cf-Access-Jwt-Assertion":jwt}}),{...env,...overrides} as WorkerEnv);
   return {status:response.status,body:await response.json()};
 }
-it.each([["operator-id.access",{id:1,role:"Operator"}],["admin-id.access",{id:2,role:"Admin"}]])("staging signs the test login %s in as its fake user",async(service,body)=>{
+it.each([["operator-id.access",{id:1,role:"Operator"}],["admin-id.access",{id:2,role:"Admin"}]])("staging signs the test login %s in as its fake user, because a browser test cannot read an emailed PIN",async(service,body)=>{
   jwks([key]);
   expect(await ask(staging,service)).toEqual({status:200,body});
 });
