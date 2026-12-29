@@ -69,6 +69,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Static build
         run: npm run build
+      - name: Staging database tests
+        # Here because they keep all CPUs busy for a minute, and this job is otherwise the shortest.
+        run: npx vitest run --project staging-db
 
   deploy-scripts:
     name: deploy-scripts
@@ -82,7 +85,8 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Worker bundle and migration-folder tests
-        run: npm run test:deploy
+        # npm run test:deploy, minus the staging-db tests, which run in the build job.
+        run: npx vitest run --project deploy --max-workers=3
 
   d1-foundation:
     name: d1-foundation
@@ -147,8 +151,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
+      # No --with-deps: the runner image already has Chromium's libraries, and apt took 15 to 120 s.
+      - name: Browser and static build, side by side
+        run: |
+          npx playwright install --only-shell chromium &
+          npm run build
+          wait $!
       - name: Browser flows (side by side, each with its own local Worker)
         # Each flow takes about 30 s and has its own 5-minute limit, so a hang fails that
         # flow and its log still prints; this step limit is the backstop and still keeps

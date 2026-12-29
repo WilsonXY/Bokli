@@ -58,9 +58,11 @@ export function signTestJwt(server, email) {
   return `${data}.${crypto.sign("sha256", Buffer.from(data), server.privateKey).toString("base64url")}`;
 }
 
-function run(args, env) {
-  execFileSync(wrangler, args, { cwd: root, stdio: ["ignore", "ignore", "inherit"], env });
-}
+const run = (args, env) => new Promise((resolve, reject) => {
+  spawn(wrangler, args, { cwd: root, stdio: ["ignore", "ignore", "inherit"], env })
+    .once("error", reject)
+    .once("close", (code, signal) => (code === 0 ? resolve() : reject(new Error(`wrangler ${args.slice(0, 3).join(" ")} failed (${signal ?? code})`))));
+});
 
 function stopGroup(child) {
   try {
@@ -143,10 +145,12 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
   }, null, 2));
   const state = path.join(dir, "state");
   fs.writeFileSync(path.join(dir, "seed.sql"), seedSql(emails[0], emails[1]));
-  run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
-  run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
   const bundle = path.join(dir, "bundle");
-  run(["deploy", "--dry-run", "--env=", "--outdir", bundle, "--config", config], env);
+  const prepareDatabase = async () => {
+    await run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
+    await run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
+  };
+  await Promise.all([prepareDatabase(), run(["deploy", "--dry-run", "--env=", "--outdir", bundle, "--config", config], env)]);
   const script = path.join(bundle, `${path.basename(main, ".ts")}.js`);
 
   let child;
