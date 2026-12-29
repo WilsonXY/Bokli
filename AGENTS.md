@@ -22,7 +22,7 @@ on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 ```bash
 npx tsc --noEmit
 npm run lint           # ESLint, zero warnings allowed
-npm run test:unit      # fast (~20 s)
+npm run test:unit      # fast (~20 s); tests that click or type go in *.dom.test.ts (jsdom)
 npm run test:d1        # Worker + local D1 tests: when touching workers/, drizzle/,
                        # src/db/ or src/lib/
 npm run test:deploy    # Worker bundle, migration folder + local server start: when

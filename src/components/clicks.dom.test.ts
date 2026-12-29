@@ -1,0 +1,141 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import React from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DailySheetForm } from "./DailySheetForm";
+import { ExpensesView } from "./ExpensesView";
+import { MonthCloseView } from "./MonthCloseView";
+import { amountAfter } from "./render-in-router";
+import { DICTIONARY } from "@/lib/i18n";
+
+const t = DICTIONARY.zh;
+let requests: { sent: string; body: unknown }[];
+
+beforeEach(() => {
+  requests = [];
+  vi.stubGlobal("fetch", async (input: string | Request) => {
+    if (typeof input === "string") return Response.json({ id: 7, role: "Operator" });
+    requests.push({ sent: `${input.method} ${new URL(input.url).pathname}`, body: await input.json() });
+    return Response.json({ error: "Forbidden", code: "forbidden" }, { status: 403 });
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function open(element: React.ReactElement) {
+  const router = createMemoryRouter([{ path: "*", element }]);
+  render(React.createElement(RouterProvider, { router }));
+  return router;
+}
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const dialog = (name: string) => screen.getByRole("dialog", { name });
+const type = (id: string, value: string) => fireEvent.change(document.getElementById(id)!, { target: { value } });
+
+describe("each Daily Sheet dialog shows its own figures", () => {
+  beforeEach(() => {
+    open(
+      React.createElement(DailySheetForm, {
+        date: "2026-05-15",
+        todayKl: "2026-05-15",
+        initialCashSen: 45000,
+        initialTngSen: 12050,
+        initialCostLines: [
+          { category: "restock", amountSen: 8000, paidFromCash: true },
+          { category: "gas", amountSen: 1250 },
+        ],
+        savedSheet: { id: 1, updatedAt: "2026-05-15 10:00:00" },
+        isClosed: false,
+        onRefresh: () => {},
+      })
+    );
+  });
+
+  const deleteGasLine = () => click(`${t.delete} ${t.catGas} RM 12.50`);
+  const changeTheDay = () => {
+    type("cash-input", "500");
+    deleteGasLine();
+    fireEvent.click(within(dialog(t.confirmDeleteCostLineTitle)).getByRole("button", { name: t.confirmDeleteBtn }));
+  };
+
+  it("saving: the amounts on screen now", () => {
+    changeTheDay();
+    click(t.saveSheet);
+    const text = dialog(t.confirmSaveTitle).textContent!;
+    expect({
+      revenue: amountAfter(text, t.totalRevenue),
+      paidFromCash: amountAfter(text, t.addedBackIncluded),
+      dailyCosts: amountAfter(text, t.totalCosts),
+      grossProfit: amountAfter(text, t.grossProfit),
+    }).toEqual({
+      revenue: "RM700.50",
+      paidFromCash: "RM80.00",
+      dailyCosts: "\u2212RM80.00",
+      grossProfit: "RM620.50",
+    });
+  });
+
+  it("deleting the Daily Sheet: the amounts saved before", () => {
+    changeTheDay();
+    click(t.deleteSheetBtn);
+    const text = dialog(t.confirmDeleteSheetTitle).textContent!;
+    expect({
+      revenue: amountAfter(text, t.savedTotalRevenue),
+      dailyCosts: amountAfter(text, t.savedTotalCosts),
+    }).toEqual({ revenue: "RM570.50", dailyCosts: "\u2212RM92.50" });
+  });
+
+  it("deleting a Cost Line: that line's amount", () => {
+    deleteGasLine();
+    expect(amountAfter(dialog(t.confirmDeleteCostLineTitle).textContent!, t.catGas)).toBe("RM12.50");
+  });
+});
+
+it("refuses an Operating Expense of RM 0 without sending it", async () => {
+  open(
+    React.createElement(ExpensesView, {
+      currentMonth: "2026-05",
+      monthOptions: [{ month: "2026-05", status: "open" }],
+      initialExpenses: [],
+      summary: null,
+      isClosed: false,
+      initialIsDraftOpen: true,
+      onRefresh: () => {},
+    })
+  );
+  type("expense-amount-input", "0");
+  await act(async () => click(t.addExpense));
+  expect(screen.getByRole("alert").textContent).toBe(t.invalidAmount);
+  expect(requests).toEqual([]);
+
+  type("expense-amount-input", "0.01");
+  click(t.addExpense);
+  await screen.findByText(t.forbiddenError);
+  expect(requests).toEqual([
+    { sent: "POST /api/cloud-v1/expenses", body: expect.objectContaining({ month: "2026-05", type: "rental", amountSen: 1 }) },
+  ]);
+});
+
+it("warns before leaving Month Close with only a Close Note typed", async () => {
+  const router = open(
+    React.createElement(MonthCloseView, {
+      currentMonth: "2026-05",
+      monthOptions: [{ month: "2026-05", status: "open" }],
+      financials: { revenueSen: 100000, dailyCostSen: 40000, grossSen: 60000, operatingSen: 10000, netSen: 50000 },
+      hasSheetsInMonth: true,
+      onRefresh: () => {},
+    })
+  );
+  type("close-note-input", "Extra float");
+  await act(() => router.navigate("/settings"));
+  const warning = dialog(t.discardUnsavedTitle);
+  expect(warning.textContent).toContain(t.discardUnsavedCloseDesc);
+  expect(router.state.location.pathname).toBe("/");
+
+  fireEvent.click(within(warning).getByRole("button", { name: t.keepEditingBtn }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect((document.getElementById("close-note-input") as HTMLInputElement).value).toBe("Extra float");
+  expect(router.state.location.pathname).toBe("/");
+});
