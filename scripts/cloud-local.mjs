@@ -101,7 +101,7 @@ async function waitUntilReady(child, baseURL, { arrivals, log }) {
   }
 }
 
-export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin } = {}) {
+export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin, prepareIn, preparedIn } = {}) {
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error(`Bad --port: ${port}`);
   const upstream = publicOrigin && new URL(publicOrigin).origin;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-cloud-"));
@@ -143,10 +143,19 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
   }, null, 2));
   const state = path.join(dir, "state");
   fs.writeFileSync(path.join(dir, "seed.sql"), seedSql(emails[0], emails[1]));
-  run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
-  run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
   const bundle = path.join(dir, "bundle");
-  run(["deploy", "--dry-run", "--env=", "--outdir", bundle, "--config", config], env);
+  if (preparedIn) {
+    for (const made of [state, bundle]) fs.cpSync(path.join(preparedIn, path.basename(made)), made, { recursive: true });
+  } else {
+    run(["d1", "migrations", "apply", "BOKLI_DB", "--local", "--config", config, "--persist-to", state], env);
+    run(["d1", "execute", "BOKLI_DB", "--local", "--config", config, "--persist-to", state, "--file", path.join(dir, "seed.sql")], env);
+    run(["deploy", "--dry-run", "--env=", "--outdir", bundle, "--config", config], env);
+  }
+  if (prepareIn) {
+    for (const made of [state, bundle]) fs.cpSync(made, path.join(prepareIn, path.basename(made)), { recursive: true });
+    fs.rmSync(dir, { recursive: true, force: true });
+    return;
+  }
   const script = path.join(bundle, `${path.basename(main, ".ts")}.js`);
 
   let child;
@@ -181,12 +190,15 @@ export async function startCloudLocal({ port, testIdentity = false, build = true
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  const prepareIn = option("--prepare-in");
   const server = await startCloudLocal({
+    prepareIn,
     port: Number(option("--port") ?? 8787),
     publicOrigin: option("--public-origin"),
     testIdentity: args.includes("--test-identity"),
     build: !args.includes("--no-build"),
   });
+  if (prepareIn) process.exit();
   console.log(`==> Bokli cloud build at ${server.baseURL} (Ctrl+C stops it and deletes the local data)`);
   if (server.privateKey) {
     console.log(`    Test header for mom: Cf-Access-Jwt-Assertion: ${signTestJwt(server, TEST_EMAILS.mom)}`);
