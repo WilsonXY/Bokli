@@ -175,6 +175,7 @@ export function monthLockCases(getDb: () => LockDb) {
 
   const badDates = ["2025-02-29", "2025-02-30", "2025-04-31", "2025-13-01", "2025-00-01", "2025-01-00", "2025-01-32", "2025-1-5", "2025-01",
     "2025-01-31T08:00", "2025-01-31 08:00", " 2025-01-31", "2025-01-31 ", "2025/01/31", "-2025-01-31", "now", "2460000.5", ""];
+  const disguised = (value: string) => [`CAST('${value}' AS BLOB)`, `'${value}'||char(0)`, `CAST('${value}'||char(0) AS BLOB)`];
   const badMonths = ["2025-13", "2025-00", "2025-1", "2025", "2025-01-01", " 2025-01", "2025-01 ", "2025/01", "-2025-01", "now", ""];
 
   it("accepts every date and month the Worker's own checks accept, in ordinary and leap years", async () => {
@@ -201,6 +202,10 @@ export function monthLockCases(getDb: () => LockDb) {
       await expect(db.run("INSERT INTO daily_sheets(date) VALUES(?)", date), date).rejects.toThrow("BOKLI_INVALID_DATE");
       await expect(db.run("UPDATE daily_sheets SET date=? WHERE id=1", date), date).rejects.toThrow("BOKLI_INVALID_DATE");
     }
+    for (const date of disguised("2025-01-31")) {
+      await expect(db.run(`INSERT INTO daily_sheets(date) VALUES(${date})`), date).rejects.toThrow("BOKLI_INVALID_DATE");
+      await expect(db.run(`UPDATE daily_sheets SET date=${date} WHERE id=1`), date).rejects.toThrow("BOKLI_INVALID_DATE");
+    }
     expect(await db.run("SELECT date FROM daily_sheets")).toEqual([{ date: "2025-03-01" }]);
   });
 
@@ -215,6 +220,12 @@ export function monthLockCases(getDb: () => LockDb) {
       await expect(db.run(close(month)), month).rejects.toThrow("BOKLI_INVALID_MONTH");
       await expect(db.run("INSERT INTO month_close_events(month,action,at,snapshot) VALUES(?,'close','synthetic','{}')", month), month).rejects.toThrow("BOKLI_INVALID_MONTH");
     }
+    for (const month of disguised("2025-01")) for (const statement of [
+      `INSERT INTO operating_expenses(month,type,amount_sen) VALUES(${month},'rental',0)`,
+      `UPDATE operating_expenses SET month=${month} WHERE id=1`,
+      `INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen) VALUES(${month},0,0,0,0,0)`,
+      `INSERT INTO month_close_events(month,action,at,snapshot) VALUES(${month},'close','synthetic','{}')`,
+    ]) await expect(db.run(statement), statement).rejects.toThrow("BOKLI_INVALID_MONTH");
   });
 
   it("refuses sen that is not a whole integer, in every sen column", async () => {

@@ -7,19 +7,19 @@ WHEN (NEW.date IS NOT OLD.date AND (NEW.date IS NOT date(NEW.date) OR length(NEW
 BEGIN SELECT RAISE(ABORT, 'BOKLI_INVALID_DATE'); END;
 --> statement-breakpoint
 CREATE TRIGGER operating_expenses_month_insert BEFORE INSERT ON operating_expenses
-WHEN (NEW.month||'-01' IS NOT date(NEW.month||'-01') OR length(NEW.month)<>7)
+WHEN NEW.month IS NOT substr(date(NEW.month||'-01'),1,7)
 BEGIN SELECT RAISE(ABORT, 'BOKLI_INVALID_MONTH'); END;
 --> statement-breakpoint
 CREATE TRIGGER operating_expenses_month_update BEFORE UPDATE ON operating_expenses
-WHEN (NEW.month IS NOT OLD.month AND (NEW.month||'-01' IS NOT date(NEW.month||'-01') OR length(NEW.month)<>7))
+WHEN (NEW.month IS NOT OLD.month AND NEW.month IS NOT substr(date(NEW.month||'-01'),1,7))
 BEGIN SELECT RAISE(ABORT, 'BOKLI_INVALID_MONTH'); END;
 --> statement-breakpoint
 CREATE TRIGGER month_closes_month_insert BEFORE INSERT ON month_closes
-WHEN (NEW.month||'-01' IS NOT date(NEW.month||'-01') OR length(NEW.month)<>7)
+WHEN NEW.month IS NOT substr(date(NEW.month||'-01'),1,7)
 BEGIN SELECT RAISE(ABORT, 'BOKLI_INVALID_MONTH'); END;
 --> statement-breakpoint
 CREATE TRIGGER month_close_events_month_insert BEFORE INSERT ON month_close_events
-WHEN (NEW.month||'-01' IS NOT date(NEW.month||'-01') OR length(NEW.month)<>7)
+WHEN NEW.month IS NOT substr(date(NEW.month||'-01'),1,7)
 BEGIN SELECT RAISE(ABORT, 'BOKLI_INVALID_MONTH'); END;
 --> statement-breakpoint
 CREATE TRIGGER month_closes_gross_insert BEFORE INSERT ON month_closes
