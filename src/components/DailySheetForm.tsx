@@ -32,7 +32,7 @@ import {
   type CostLineError,
   type CostLineItem,
 } from "@/components/daily-sheet-draft";
-import type { CostLine } from "@/db/schema";
+import type { CostLine } from "@/lib/cloud-contract";
 import { formatWeekday } from "@/lib/datetime";
 import { scrollBehavior } from "@/lib/motion";
 
@@ -514,6 +514,15 @@ export function DailySheetForm({
     return succeeded;
   }
 
+  async function handleConfirmSave() {
+    confirmSaveModalRef.current?.focus();
+    const ok = await handleSave();
+    if (ok) {
+      setSaveModalError(null);
+      setShowConfirmModal(false);
+    }
+  }
+
   async function handleDeleteSheet() {
     if (deletingSheet || isClosed || !savedSheet) return;
     if (mutationInFlightRef.current !== null) return;
@@ -621,7 +630,7 @@ export function DailySheetForm({
     if (targetDate === date) return true;
     const targetHref = targetDate === todayKl ? "/" : `/?date=${targetDate}`;
     rememberPressed(triggerEl ?? null);
-    navigate(targetHref, { replace: targetHref === window.location.pathname + window.location.search });
+    void navigate(targetHref, { replace: targetHref === window.location.pathname + window.location.search });
     return !isModified;
   }
 
@@ -1586,7 +1595,7 @@ export function DailySheetForm({
               <button
                 type="button"
                 disabled={deletingSheet}
-                onClick={handleDeleteSheet}
+                onClick={() => void handleDeleteSheet()}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer disabled:opacity-50"
               >
                 {deletingSheet ? t.deleting : t.confirmDeleteBtn}
@@ -1873,14 +1882,7 @@ export function DailySheetForm({
               <button
                 type="button"
                 disabled={saving}
-                onClick={async () => {
-                  confirmSaveModalRef.current?.focus();
-                  const ok = await handleSave();
-                  if (ok) {
-                    setSaveModalError(null);
-                    setShowConfirmModal(false);
-                  }
-                }}
+                onClick={() => void handleConfirmSave()}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
               >
                 {saving ? t.saving : t.confirmSaveBtn}

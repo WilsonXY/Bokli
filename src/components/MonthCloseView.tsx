@@ -561,7 +561,7 @@ export function MonthCloseView({
                 (isClosed ? (reopenReasonRef.current ?? reopenBtnRef.current) : cashOnHandInputRef.current),
               true,
             );
-            navigate(targetHref);
+            void navigate(targetHref);
             return !isCloseDraftDirty;
           }}
         />
@@ -801,7 +801,7 @@ export function MonthCloseView({
                       {t.reopenTitle}
                     </button>
                   ) : (
-                    <form onSubmit={handlePerformReopen} noValidate className="space-y-3 bg-surface-subtle/60 p-4 rounded-xl border border-surface-border">
+                    <form onSubmit={(e) => void handlePerformReopen(e)} noValidate className="space-y-3 bg-surface-subtle/60 p-4 rounded-xl border border-surface-border">
                       <label htmlFor="reopen-reason-input" className="block text-sm font-semibold text-ink-primary">
                         {t.reopenReason} <span className="text-finance-loss">*</span>
                       </label>
@@ -868,7 +868,7 @@ export function MonthCloseView({
 
           {!isClosed && (
             <form
-              onSubmit={handlePerformClose}
+              onSubmit={(e) => void handlePerformClose(e)}
               className="flex-1 bg-surface border border-surface-border rounded-2xl p-5 sm:p-6 shadow-card space-y-5 flex flex-col justify-between"
             >
               <div className="space-y-5">

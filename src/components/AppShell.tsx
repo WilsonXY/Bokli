@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useI18n } from "@/lib/i18n";
+import { tryStorage } from "@/lib/browser-storage";
 import { cloudIdentity } from "@/lib/cloud-client";
 import { rememberPressed } from "@/lib/unsaved-guard";
 import { BokliMark } from "@/components/BokliIcons";
-import type { UserRole } from "@/db/schema";
+import type { UserRole } from "@/lib/cloud-contract";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -40,10 +41,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
     const hash = typeof window !== "undefined" ? window.location.hash : "";
     const href = `${pathname}${search}${hash}`;
     lastNonSettingsHrefRef.current = href;
-    try {
-      sessionStorage.setItem("bokli_prev_route", href);
-    } catch {
-    }
+    tryStorage(() => sessionStorage.setItem("bokli_prev_route", href));
   }, [pathname]);
 
   const handleSettingsToggleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -52,25 +50,19 @@ export function AppShell({ children, userRole }: AppShellProps) {
       e.preventDefault();
       let returnHref = lastNonSettingsHrefRef.current;
       if (!returnHref || returnHref.startsWith("/settings")) {
-        try {
-          const saved = sessionStorage.getItem("bokli_prev_route");
-          if (saved && saved.startsWith("/") && !saved.startsWith("//") && !saved.startsWith("/settings")) {
-            returnHref = saved;
-          }
-        } catch {
+        const saved = tryStorage(() => sessionStorage.getItem("bokli_prev_route"));
+        if (saved && saved.startsWith("/") && !saved.startsWith("//") && !saved.startsWith("/settings")) {
+          returnHref = saved;
         }
       }
-      navigate(returnHref && !returnHref.startsWith("/settings") ? returnHref : "/");
+      void navigate(returnHref && !returnHref.startsWith("/settings") ? returnHref : "/");
       return;
     }
     const currentSearch = typeof window !== "undefined" ? window.location.search : "";
     const currentHash = typeof window !== "undefined" ? window.location.hash : "";
     const currentHref = `${pathname}${currentSearch}${currentHash}`;
     lastNonSettingsHrefRef.current = currentHref;
-    try {
-      sessionStorage.setItem("bokli_prev_route", currentHref);
-    } catch {
-    }
+    tryStorage(() => sessionStorage.setItem("bokli_prev_route", currentHref));
     handleNavClick(e, "/settings");
   };
 
@@ -91,8 +83,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
       .then((identity) => {
         if (active) setResolvedRole(identity.role);
       })
-      .catch(() => {
-      });
+      .catch((err) => console.error("Failed to load the role:", err));
     return () => {
       active = false;
     };

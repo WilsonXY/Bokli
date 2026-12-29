@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { tryStorage } from "./browser-storage";
 
 export type ThemeMode = "light" | "dark";
 
@@ -46,10 +47,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = (next: ThemeMode) => {
     setThemeState(next);
     applyThemeToDocument(next);
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-    }
+    tryStorage(() => window.localStorage.setItem(THEME_STORAGE_KEY, next));
   };
 
   return (

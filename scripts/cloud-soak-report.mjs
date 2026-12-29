@@ -14,7 +14,7 @@ const jsonObjects = (file) => {
     if (inString) { escaped = !escaped && c === "\\"; if (c === '"' && !escaped) inString = false; else if (c !== "\\") escaped = false; continue; }
     if (c === '"') inString = true;
     else if (c === "{") { if (depth++ === 0) start = i; }
-    else if (c === "}" && --depth === 0) { try { dec.push(JSON.parse(text.slice(start, i + 1))); } catch {} }
+    else if (c === "}" && --depth === 0) { try { dec.push(JSON.parse(text.slice(start, i + 1))); } catch (err) { console.error(`Skipped an unreadable entry in ${file}: ${err.message}`); } }
   }
   return dec;
 };

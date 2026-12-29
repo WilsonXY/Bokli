@@ -28,7 +28,7 @@ export default function ExpensesPage() {
       param="month"
       load={load}
       skeleton={<ExpensesSkeleton />}
-      render={(props, reload) => <ExpensesView key={props.currentMonth} {...props} onRefresh={reload} />}
+      render={(props, reload) => <ExpensesView key={props.currentMonth} {...props} onRefresh={() => void reload()} />}
     />
   );
 }
