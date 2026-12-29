@@ -15,12 +15,11 @@ on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 - The Worker is the only implementation of the bookkeeping rules. Test a rule
   through `runOperation` (`workers/api-tests/rules.test.ts`); the old SQLite
   services were deleted on 2026-12-03 and live on only as the frozen answers in
-  `workers/api-tests/reference-cases.json`. Never regenerate or edit those answers
-  from the Worker's output: a Worker bug would become the expected answer.
+  `workers/api-tests/reference-cases.json`.
 
 ## Verification (before claiming any change done)
 ```bash
-npx tsc --noEmit
+npm run typecheck
 npm run lint           # ESLint, zero warnings allowed
 npm run test:unit      # fast (~20 s); tests that click or type go in *.dom.test.ts (jsdom)
 npm run test:d1        # Worker + local D1 tests: when touching workers/, drizzle/,

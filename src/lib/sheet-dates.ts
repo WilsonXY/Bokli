@@ -17,7 +17,7 @@ export function loadSheetDates(month: string): Promise<void> {
     .then((reply) => {
       if (pending.get(month) === read) known.set(month, new Set(reply.dates));
     })
-    .catch(() => {})
+    .catch((err) => console.error("Failed to load the calendar's saved days:", err))
     .finally(() => {
       if (pending.get(month) === read) pending.delete(month);
       notify();

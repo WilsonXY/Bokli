@@ -1,4 +1,5 @@
 import { CLOUD_API_PREFIX, cloudOperations, type CloudMutation, type CloudOperation, type CloudOperationStatus, type CloudReads } from "./cloud-contract";
+import { tryStorage } from "./browser-storage";
 import type { ApiErrorPayload } from "./i18n";
 import { CloudOutcomeUnknownError, sendCloudWrite } from "./cloud-write";
 
@@ -69,10 +70,7 @@ function isPendingSave(v: Partial<PendingSave> | null): v is PendingSave {
   }
 }
 function load(now = Date.now()): PendingSave[] {
-  let stored: unknown[] = [];
-  try {
-    stored = parse(window.localStorage.getItem(PENDING_SAVES_KEY));
-  } catch {}
+  const stored = parse(tryStorage(() => window.localStorage.getItem(PENDING_SAVES_KEY)));
   const seen = new Set<string>();
   return [...stored, ...unstored].filter((e): e is PendingSave => {
     const keep = isPendingSave(e as Partial<PendingSave>) && now - (e as PendingSave).createdAt <= PENDING_SAVE_MAX_AGE_MS &&
