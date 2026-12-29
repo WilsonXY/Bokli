@@ -269,16 +269,16 @@ describe("every figure of a closed month sits next to its own label", () => {
       currentMonth: "2026-05",
       monthOptions: [{ month: "2026-05", status: "closed" }],
       onRefresh: () => {},
-      financials: mockFinancials,
+      financials: { ...mockFinancials, operatingSen: 10500, netSen: 49500 },
       hasSheetsInMonth: true,
       closeRecord: {
         isClosed: true,
         isReopened: false,
         cashOnHandSen: 30000,
         tngOnHandSen: 15500,
-        expectedSen: 50000,
+        expectedSen: 49500,
         actualSen: 45500,
-        differenceSen: -4500,
+        differenceSen: -4000,
         balanced: false,
         note: "x",
       },
@@ -296,10 +296,10 @@ describe("every figure of a closed month sits next to its own label", () => {
       revenue: "RM1,000.00",
       dailyCosts: "\u2212RM400.00",
       grossProfit: "RM600.00",
-      operatingExpenses: "\u2212RM100.00",
-      netProfit: "RM500.00",
+      operatingExpenses: "\u2212RM105.00",
+      netProfit: "RM495.00",
     });
-    expect(bareText(html), "Net Margin").toContain(`${t.profitMargin}50%`);
+    expect(bareText(html), "Net Margin").toContain(`${t.profitMargin}49.5%`);
   });
 
   it("in the Reconciliation", () => {
@@ -312,7 +312,7 @@ describe("every figure of a closed month sits next to its own label", () => {
       cashOnHand: "RM300.00",
       tngOnHand: "RM155.00",
       totalCounted: "RM455.00",
-      variance: "\u2212RM45.00",
+      variance: "\u2212RM40.00",
     });
   });
 });
