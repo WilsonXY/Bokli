@@ -137,6 +137,18 @@ it.each([
   const response=await f.send("sheets","POST",daily,"real-d1",f.mom,refused.binding);
   expect([response.status,(await response.json() as any).code]).toEqual([status,code]);
 });
+it.each([
+  ["date","INSERT INTO daily_sheets(date) VALUES ('2026-02-30')"],
+  ["month","INSERT INTO operating_expenses(month,type,amount_sen) VALUES ('2026-13','rental',1)"],
+  ["sen","INSERT INTO daily_sheets(date,cash_sen) VALUES ('2026-01-03',1.5)"],
+  ["Gross Profit","INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen) VALUES ('2026-01',3,1,1,0,1)"],
+])("answers a plain refusal, not an unknown outcome, when the database refuses a bad %s",async(_name,statement)=>{
+  const before=await records();
+  const bad=instrument(env.BOKLI_DB,async(statements)=>[statements[0],env.BOKLI_DB.prepare(statement),...statements.slice(1)]);
+  const response=await f.send("sheets","POST",daily,"bad-value",f.mom,bad.binding);
+  expect([response.status,(await response.json() as any).code]).toEqual([400,"saveError"]);
+  expect(await records()).toEqual(before);
+});
 it("replays an accepted sheet after deletion and later close without recreating it",async()=>{
   const original=await (await f.send("sheets","POST",daily,"historical-save")).json() as any;
   expect((await f.send(`sheets?date=${daily.date}&id=${original.sheet.id}&updatedAt=${encodeURIComponent(original.sheet.updatedAt)}`,"DELETE",undefined,"delete-historical")).status).toBe(200);

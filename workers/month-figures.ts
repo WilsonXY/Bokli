@@ -3,10 +3,12 @@ import { computeProfit, sumSen } from "../src/lib/money";
 
 export interface MonthTotals { month: string; cash: string; tng: string; cost: string; operating: string; sheetCount: string }
 
+export const monthClosedSql = sql`reopened_at IS NULL`;
+
 export function monthTotalsQuery(month: SQL): SQL {
   // The month is bound once: as a subquery expression it may carry several parameters of its own.
   return sql`WITH m AS MATERIALIZED (SELECT ${month} AS month),
-    s AS MATERIALIZED (SELECT id,cash_sen,tng_sen FROM m CROSS JOIN daily_sheets ON date BETWEEN m.month AND (m.month || char(0x10FFFF)) AND substr(date,1,7)=m.month)
+    s AS MATERIALIZED (SELECT id,cash_sen,tng_sen FROM m CROSS JOIN daily_sheets ON date BETWEEN (m.month || '-01') AND (m.month || '-31'))
     SELECT m.month AS month,st.cash AS cash,st.tng AS tng,
       (SELECT CAST(COALESCE(SUM(l.amount_sen),0) AS TEXT) FROM s CROSS JOIN cost_lines l ON l.daily_sheet_id=s.id) AS cost,
       (SELECT CAST(COALESCE(SUM(e.amount_sen),0) AS TEXT) FROM m CROSS JOIN operating_expenses e ON e.month=m.month) AS operating,

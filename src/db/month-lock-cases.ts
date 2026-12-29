@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
+import { isValidDateStr, isValidMonthStr } from "../lib/money";
 
 export type SqlValue = string | number | null;
 export interface LockDb {
@@ -15,6 +16,10 @@ const protectionTriggers = [
   ...["daily_sheets", "cost_lines", "operating_expenses"].flatMap(table =>
     ["insert", "update", "delete", "replace"].map(write => `${table}_month_lock_${write}`)),
   "month_closes_reopened_insert", "month_closes_reopened_update",
+  ...["daily_sheets_date", "operating_expenses_month", "month_closes_gross",
+    ...["daily_sheets", "cost_lines", "operating_expenses", "month_closes"].map(table => `${table}_sen`),
+  ].flatMap(rule => [`${rule}_insert`, `${rule}_update`]),
+  "month_closes_month_insert", "month_close_events_month_insert",
   "month_closes_history_insert", "month_closes_history_identity", "month_closes_history_delete",
   "month_close_events_immutable_update", "month_close_events_immutable_delete", "month_close_events_no_replace",
   "operating_expense_add_requests_immutable_update", "operating_expense_add_requests_immutable_delete",
@@ -166,6 +171,103 @@ export function monthLockCases(getDb: () => LockDb) {
     }
     await db.expand();
     expect(await db.run(`SELECT * FROM ${table}`)).toEqual(before);
+  });
+
+  const badDates = ["2025-02-29", "2025-02-30", "2025-04-31", "2025-13-01", "2025-00-01", "2025-01-00", "2025-01-32", "2025-1-5", "2025-01",
+    "2025-01-31T08:00", "2025-01-31 08:00", " 2025-01-31", "2025-01-31 ", "2025/01/31", "-2025-01-31", "now", "2460000.5", ""];
+  const badMonths = ["2025-13", "2025-00", "2025-1", "2025", "2025-01-01", " 2025-01", "2025-01 ", "2025/01", "-2025-01", "now", ""];
+
+  it("accepts every date and month the Worker's own checks accept, in ordinary and leap years", async () => {
+    const db = getDb();
+    await db.expand();
+    const two = (n: number) => String(n).padStart(2, "0");
+    const months = ["0000", "0004", "1900", "2000", "2024", "2025", "9999"].flatMap(year => Array.from({ length: 14 }, (_, m) => `${year}-${two(m)}`));
+    const dates = months.flatMap(month => Array.from({ length: 33 }, (_, d) => `${month}-${two(d)}`)).filter(isValidDateStr);
+    const validMonths = months.filter(isValidMonthStr);
+    expect([dates.length, validMonths.length]).toEqual([2558, 84]);
+    await db.run("INSERT INTO daily_sheets(date) SELECT value FROM json_each(?)", JSON.stringify(dates));
+    await db.run("INSERT INTO operating_expenses(month,type,amount_sen) SELECT value,'rental',0 FROM json_each(?)", JSON.stringify(validMonths));
+    await db.run("INSERT INTO month_close_events(month,action,at,snapshot) SELECT value,'close','synthetic','{}' FROM json_each(?)", JSON.stringify(validMonths));
+    await db.run("INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen) SELECT value,0,0,0,0,0 FROM json_each(?)", JSON.stringify(validMonths));
+    expect(await db.run("SELECT (SELECT count(*) FROM daily_sheets) AS sheets,(SELECT count(*) FROM month_closes) AS closes")).toEqual([{ sheets: 2558, closes: 84 }]);
+  });
+
+  it("refuses a Daily Sheet date that is not a real YYYY-MM-DD day", async () => {
+    const db = getDb();
+    await db.expand();
+    await db.run("INSERT INTO daily_sheets(id,date) VALUES(1,'2025-03-01')");
+    for (const date of badDates) {
+      expect(isValidDateStr(date), date).toBe(false);
+      await expect(db.run("INSERT INTO daily_sheets(date) VALUES(?)", date), date).rejects.toThrow("BOKLI_INVALID_DATE");
+      await expect(db.run("UPDATE daily_sheets SET date=? WHERE id=1", date), date).rejects.toThrow("BOKLI_INVALID_DATE");
+    }
+    expect(await db.run("SELECT date FROM daily_sheets")).toEqual([{ date: "2025-03-01" }]);
+  });
+
+  it("refuses a month that is not a real YYYY-MM on Operating Expenses, Month Close and its history", async () => {
+    const db = getDb();
+    await db.expand();
+    await db.run("INSERT INTO operating_expenses(id,month,type,amount_sen) VALUES(1,'2025-03','rental',0)");
+    for (const month of badMonths) {
+      expect(isValidMonthStr(month), month).toBe(false);
+      await expect(db.run("INSERT INTO operating_expenses(month,type,amount_sen) VALUES(?,'rental',0)", month), month).rejects.toThrow("BOKLI_INVALID_MONTH");
+      await expect(db.run("UPDATE operating_expenses SET month=? WHERE id=1", month), month).rejects.toThrow("BOKLI_INVALID_MONTH");
+      await expect(db.run(close(month)), month).rejects.toThrow("BOKLI_INVALID_MONTH");
+      await expect(db.run("INSERT INTO month_close_events(month,action,at,snapshot) VALUES(?,'close','synthetic','{}')", month), month).rejects.toThrow("BOKLI_INVALID_MONTH");
+    }
+  });
+
+  it("refuses sen that is not a whole integer, in every sen column", async () => {
+    const db = getDb();
+    await db.expand();
+    await db.run("INSERT INTO daily_sheets(id,date) VALUES(1,'2025-03-01')");
+    await db.run("INSERT INTO cost_lines(id,daily_sheet_id,amount_sen,category) VALUES(1,1,1,'gas')");
+    await db.run("INSERT INTO operating_expenses(id,month,type,amount_sen) VALUES(1,'2025-03','rental',0)");
+    await db.run(close("2025-04"));
+    const rows: Record<string, Record<string, string>> = {
+      daily_sheets: { date: "'2025-03-02'", cash_sen: "0", tng_sen: "0" },
+      cost_lines: { daily_sheet_id: "1", category: "'restock'", amount_sen: "1" },
+      operating_expenses: { month: "'2025-03'", type: "'wages'", amount_sen: "0" },
+      month_closes: { month: "'2025-05'", revenue_sen: "0", daily_cost_sen: "0", gross_sen: "0", operating_sen: "0", net_sen: "0", cash_on_hand_sen: "NULL", tng_on_hand_sen: "NULL" },
+    };
+    for (const [table, row] of Object.entries(rows)) {
+      const insert = (values: Record<string, string>) => `INSERT INTO ${table}(${Object.keys(values).join(",")}) VALUES(${Object.values(values).join(",")})`;
+      for (const column of Object.keys(row).filter(name => name.endsWith("_sen"))) for (const bad of ["1.5", "'12 sen'", "''", "x'31'"]) {
+        await expect(db.run(insert({ ...row, [column]: bad })), `${table}.${column}=${bad}`).rejects.toThrow("BOKLI_INVALID_SEN");
+        await expect(db.run(`UPDATE ${table} SET ${column}=${bad}`), `${table}.${column}=${bad}`).rejects.toThrow("BOKLI_INVALID_SEN");
+      }
+      await db.run(insert(row));
+    }
+    await db.run("UPDATE daily_sheets SET cash_sen='12',tng_sen=3.0 WHERE id=1");
+    expect(await db.run("SELECT typeof(cash_sen) AS cash,typeof(tng_sen) AS tng FROM daily_sheets WHERE id=1")).toEqual([{ cash: "integer", tng: "integer" }]);
+  });
+
+  it("refuses a Month Close whose Gross Profit is not its own revenue minus Daily Costs, and keeps a loss", async () => {
+    const db = getDb();
+    await db.expand();
+    const figures = (month: string, gross: number) => `INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen) VALUES('${month}',100,300,${gross},0,${gross})`;
+    await expect(db.run(figures("2025-01", 200))).rejects.toThrow("BOKLI_GROSS_MISMATCH");
+    await db.run(figures("2025-01", -200));
+    for (const change of ["gross_sen=200", "revenue_sen=101", "daily_cost_sen=299"])
+      await expect(db.run(`UPDATE month_closes SET ${change}`)).rejects.toThrow("BOKLI_GROSS_MISMATCH");
+    await db.run("UPDATE month_closes SET revenue_sen=500,gross_sen=200");
+  });
+
+  it("still reopens, corrects and deletes rows that held a bad value before the checks existed", async () => {
+    const db = getDb();
+    await db.run("INSERT INTO daily_sheets(id,date,cash_sen) VALUES(1,'2025-02-31',1.5)");
+    await db.run("INSERT INTO cost_lines(id,daily_sheet_id,amount_sen,category) VALUES(1,1,1.5,'gas')");
+    await db.run("INSERT INTO operating_expenses(id,month,type,amount_sen) VALUES(1,'2025-2','rental',1.5)");
+    await db.run("INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen) VALUES('2025-13',1.5,0,9,0,9)");
+    await db.expand();
+    await db.run("UPDATE month_closes SET reopened_at='2025-03-01',reopen_reason='synthetic correction'");
+    await db.run("UPDATE month_closes SET reopened_at=NULL,reopen_reason=NULL");
+    await db.run("UPDATE daily_sheets SET date=date,cash_sen=cash_sen,tng_sen=5");
+    await db.run("UPDATE cost_lines SET amount_sen=amount_sen,note='changed'");
+    await db.run("UPDATE operating_expenses SET month=month,amount_sen=amount_sen,note='changed'");
+    await db.run("UPDATE month_closes SET revenue_sen=10,daily_cost_sen=1,gross_sen=9");
+    await db.run("DELETE FROM daily_sheets");
+    await db.run("DELETE FROM operating_expenses");
   });
 
   it("reapplies the fully migrated schema without changing rows, objects or migration metadata", async () => {
