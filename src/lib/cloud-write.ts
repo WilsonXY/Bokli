@@ -22,9 +22,17 @@ export async function sendCloudWrite(request: Request): Promise<Response> {
     }
     return reply;
   }
-  let response: Response | undefined;
-  try { response = await complete(await fetch(durable.clone())); } catch {}
-  if (response && response.status<500) return response;
+  async function attempt(): Promise<Response | null> {
+    try {
+      const reply = await complete(await fetch(durable.clone()));
+      return reply.status<500 ? reply : null;
+    } catch (error) {
+      console.warn("No usable reply to a save:",error);
+      return null;
+    }
+  }
+  const first = await attempt();
+  if (first) return first;
   if (!key) throw new CloudOutcomeUnknownError(null);
   const statusUrl = new URL(CLOUD_API_PREFIX+"/operations/status",url.origin);
   statusUrl.searchParams.set("operation",operation);statusUrl.searchParams.set("operationId",key);
@@ -37,9 +45,7 @@ export async function sendCloudWrite(request: Request): Promise<Response> {
     if (status.saved && (![200,201].includes(status.status) || !status.result || typeof status.result!=="object")) throw new Error();
   } catch { throw new CloudOutcomeUnknownError(key); }
   if (status.saved) return Response.json(status.result,{status:status.status});
-  try {
-    const retry = await complete(await fetch(durable.clone()));
-    if (retry.status<500) return retry;
-  } catch {}
+  const retry = await attempt();
+  if (retry) return retry;
   throw new CloudOutcomeUnknownError(key);
 }

@@ -313,7 +313,7 @@ export function ExpensesView({
 
   useEffect(() => {
     let cancelled = false;
-    checkUnconfirmed("expense.add").then((answer) => {
+    void checkUnconfirmed("expense.add").then((answer) => {
       if (!cancelled) reportUnconfirmedAddsRef.current(answer);
     });
     return () => {
@@ -518,6 +518,14 @@ export function ExpensesView({
     return true;
   }
 
+  async function handleConfirmDeleteExpense({ key, records }: Pick<MergedExpenseItem, "key" | "records">) {
+    const ok = await handleDeleteExpense(key, records);
+    if (ok) {
+      setDeleteExpenseError(null);
+      setPendingDeleteExpense(null);
+    }
+  }
+
   const totalExpenseSen = useMemo(() => {
     return expenses.reduce((acc, curr) => acc + BigInt(curr.amountSen), 0n);
   }, [expenses]);
@@ -564,7 +572,7 @@ export function ExpensesView({
             if (adding || deletingKey !== null) return;
             const targetHref = `/expenses?month=${month}`;
             rememberPressed(triggerEl ?? amountInputRef.current ?? addExpenseBtnRef.current, true);
-            navigate(targetHref);
+            void navigate(targetHref);
             return !isDraftDirty;
           }}
         />
@@ -783,7 +791,7 @@ export function ExpensesView({
 
             {isDraftOpen && !isClosed && (
               <div className="border-t border-brand-broccoli/30 bg-surface-subtle/35">
-                <form ref={expenseFormRef} onSubmit={handleAddExpense} className="px-3.5 py-4 sm:p-6 space-y-4">
+                <form ref={expenseFormRef} onSubmit={(e) => void handleAddExpense(e)} className="px-3.5 py-4 sm:p-6 space-y-4">
                   <div>
                     <span id="expense-category-label" className="block text-xs font-semibold text-ink-muted mb-2">
                       {t.expenseCategory}
@@ -1073,16 +1081,7 @@ export function ExpensesView({
               <button
                 type="button"
                 disabled={deletingKey !== null}
-                onClick={async () => {
-                  const ok = await handleDeleteExpense(
-                    pendingDeleteExpense.key,
-                    pendingDeleteExpense.records
-                  );
-                  if (ok) {
-                    setDeleteExpenseError(null);
-                    setPendingDeleteExpense(null);
-                  }
-                }}
+                onClick={() => void handleConfirmDeleteExpense(pendingDeleteExpense)}
                 className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {deletingKey !== null ? t.deleting : t.confirmDeleteBtn}

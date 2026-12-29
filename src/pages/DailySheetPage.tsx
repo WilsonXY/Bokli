@@ -30,7 +30,7 @@ export default function HomePage() {
       load={load}
       skeleton={<DailySheetSkeleton />}
       render={(props, reload) => (
-        <DailySheetForm key={props.date} {...props} onRefresh={reload} />
+        <DailySheetForm key={props.date} {...props} onRefresh={() => void reload()} />
       )}
     />
   );

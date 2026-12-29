@@ -112,7 +112,7 @@ try {
   const describeWaiting = requests.waiting();
   await askServer();
   explainFailure(describeWaiting());
-  await shot("failure").catch(() => {});
+  await shot("failure").catch((err) => console.error("ALSO: no screenshot of the failure:", err.message));
 } finally {
   for (const [i, context] of contexts.entries()) {
     const video = context.pages()[0]?.video();

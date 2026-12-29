@@ -3,7 +3,7 @@ import { useI18n, type Language } from "@/lib/i18n";
 import { useTheme, type ThemeMode } from "@/lib/theme";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { cloudIdentity } from "@/lib/cloud-client";
-import type { UserRole } from "@/db/schema";
+import type { UserRole } from "@/lib/cloud-contract";
 
 interface SettingsViewProps {
   initialRole?: UserRole | null;
@@ -31,8 +31,7 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
       .then((identity) => {
         if (active) setRole(identity.role);
       })
-      .catch(() => {
-      });
+      .catch((err) => console.error("Failed to load the role:", err));
     return () => {
       active = false;
     };

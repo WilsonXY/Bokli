@@ -6,7 +6,7 @@ import * as schema from "../src/db/schema";
 
 export function createD1Adapter(binding: D1Database | D1DatabaseSession | undefined) {
   if (!binding) throw new Error("D1 binding is required");
-  return drizzle(binding, { schema });
+  return drizzle(binding as D1Database, { schema });
 }
 
 /** Raw SQL uses the public compiler; one native batch also keeps composite reads coherent. */

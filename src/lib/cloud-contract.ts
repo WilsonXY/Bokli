@@ -2,6 +2,8 @@ import type { CostCategory, OperatingExpenseType } from "./vocab";
 import type { CostLine, DailySheet, MonthClose, OperatingExpense, UserRole } from "../db/schema";
 import type { MonthOption } from "./months";
 
+export type { CostLine, UserRole } from "../db/schema";
+
 export type MonthStatus = "open" | "closed" | "reopened";
 export interface MonthTile {
   month: string; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint;

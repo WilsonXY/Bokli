@@ -466,7 +466,7 @@ export function DashboardView({
               status: tile.status,
             }))}
             onSelect={(month) => {
-              navigate(`/dashboard?month=${month}`);
+              void navigate(`/dashboard?month=${month}`);
             }}
           />
 
