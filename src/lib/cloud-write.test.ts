@@ -28,10 +28,11 @@ it("retries only once with identical ID, headers and body after saved:false",asy
   });
   expect((await sendCloudWrite(request())).status).toBe(201);expect(sent[2]).toEqual(sent[0]);
 });
-it("retains an unknown outcome when status fails or the bounded retry is lost",async()=>{
+it("retains an unknown outcome when status fails, the bounded retry is lost, or it answers 5xx, which does not say whether the save landed",async()=>{
   for(const responses of [
     [new TypeError("lost"),Response.json({}, {status:503})],
     [new TypeError("lost"),Response.json({saved:false}),new TypeError("lost retry")],
+    [Response.json({code:"maintenance"},{status:503}),Response.json({saved:false}),Response.json({code:"maintenance"},{status:503})],
   ]) {
     const fetcher=vi.fn().mockImplementation(()=>{const reply=responses.shift();return reply instanceof Error?Promise.reject(reply):Promise.resolve(reply);});
     vi.stubGlobal("fetch",fetcher);

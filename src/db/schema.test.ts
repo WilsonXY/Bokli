@@ -226,7 +226,7 @@ describe("schema sanity", () => {
       );
     });
 
-    it("rejects a second row with a NULL note (NULLs are not distinct here)", () => {
+    it("rejects a second row with a NULL note, which one plain UNIQUE index would allow as SQLite treats NULLs as distinct", () => {
       insertOpex("2025-02", "utilities", null);
       expect(() => insertOpex("2025-02", "utilities", null)).toThrow(/UNIQUE/);
     });
@@ -271,7 +271,7 @@ describe("schema sanity", () => {
       expect(() => insertLine(id, "restock", "Rice")).toThrow(/UNIQUE/);
     });
 
-    it("rejects a second row with a NULL note (NULLs are not distinct here)", () => {
+    it("rejects a second row with a NULL note, which one plain UNIQUE index would allow as SQLite treats NULLs as distinct", () => {
       const id = sheet("2025-01-02");
       insertLine(id, "gas", null);
       expect(() => insertLine(id, "gas", null)).toThrow(/UNIQUE/);
@@ -367,6 +367,12 @@ describe("schema sanity", () => {
       expect(() => insertCostLine(100, "other", "  gas top-up  ")).not.toThrow();
       expect(() => insertCostLine(100, "gas", null)).not.toThrow();
       expect(() => insertCostLine(100, "gas", "   ")).not.toThrow();
+    });
+
+    it("calls no note blank that String.trim() keeps, so the database never rejects a note the Worker accepted", () => {
+      const notes = Array.from({ length: 255 }, (_, i) => String.fromCharCode(i + 1)).filter((note) => note.trim());
+      expect(notes.length).toBeGreaterThan(200);
+      for (const note of notes) expect(() => insertCostLine(100, "other", note), JSON.stringify(note)).not.toThrow();
     });
 
     it("rejects zero-amount Cost Lines, accepts 1 sen", () => {

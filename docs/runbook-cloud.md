@@ -26,7 +26,7 @@ Only GitHub deploys (`.github/workflows/deploy-cloud.yml`); the local token cann
   commit whose CI ran, usually the latest `main`, because a newer push can cancel an older commit's CI), and
   that the database has no steps that commit lacks (so an older commit can still be released if no database step
   came after it). The tag and CI checks run first; then the run waits for the `production` environment's rules
-  (your approval, if turned on, and the 15-minute timer, which starts when the wait starts, not when you approve).
+  (your approval and the 15-minute timer, which starts when the wait starts, not when you approve).
   A run that is still waiting holds back the next release until you approve or cancel it. Then it applies new database steps, deploys, checks bokli.ktte.me still points to the Worker,
   and calls `https://bokli.ktte.me/api/health` through the login, which must answer `ok` with the tag's version.
   The version also shows in Cloudflare (Workers & Pages → bokli → Deployments, message `vX.Y.Z <commit>`).
@@ -52,8 +52,8 @@ Only GitHub deploys (`.github/workflows/deploy-cloud.yml`); the local token cann
   Don't roll back below v1.3.3: older versions refuse the deploy's health token, so the next release tag
   stops at its Access check ("did not pass the health token"). If you did, roll forward to v1.3.3 or later first.
   Rolling back below database step `0014` (the "Paid from today's cash" tick): every total stays right, but a day saved
-  until you roll forward loses its ticks. Ask Mom not to edit until then, and to reload the page afterwards
-  ([ADR-0017](adr/0017-cash-revenue-is-stored-whole.md)).
+  until you roll forward loses its ticks. Ask Mom not to edit until then, and to reload the page afterwards.
+  To tick such a Cost Line again she must also lower the cash figure to Cash Left, or Cash Revenue comes out too high.
 - **Worker secrets** (`ACCESS_ALLOWED_EMAILS`, `HEALTHCHECK_URL`): Workers & Pages → bokli → Settings →
   Variables and Secrets.
 

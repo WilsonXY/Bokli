@@ -93,8 +93,7 @@ Import/ownership approval is a later prerequisite.
 
 A Daily Sheet save replaces the whole sheet, and only the version its screen showed;
 the ID is kept and `updatedAt` always moves forward. Cost Lines are capped at 30 before/after grouping;
-its `cashSen` is the whole Cash Revenue, so a save with Cost Lines marked `paidFromCash` is refused (`invalidAmount`) when it is below them or left out, even if the stored amount would cover them
-([ADR-0017](../docs/adr/0017-cash-revenue-is-stored-whole.md));
+its `cashSen` is the whole Cash Revenue, so a save with Cost Lines marked `paidFromCash` is refused (`invalidAmount`) when it is below them or left out, even if the stored amount would cover them;
 bulk expense deletion at 50 IDs. Close compares exact component totals and sheet
 count in the commit and makes at most three stale-snapshot attempts, then 409.
 Maintenance is DB-backed and checked at commit; there is no runtime toggle route.
@@ -153,7 +152,7 @@ day and reused while the input is unchanged (also after a reload), and asks
 through but the day has changed since, `save` answers `sheetChanged` instead of saved.
 A Daily Sheet save carries the `updatedAt` on screen (`null` for a new day) and an
 Operating Expense delete carries each amount shown; the Worker refuses an outdated one
-(`sheetChanged`, `expenseChanged`, [ADR-0016](../docs/adr/0016-writes-name-what-they-replace.md)).
+(`sheetChanged`, `expenseChanged`).
 Today's date comes from the Worker per request. Sign Out goes to
 `/cdn-cgi/access/logout`.
 

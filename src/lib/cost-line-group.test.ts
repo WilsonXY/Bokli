@@ -73,7 +73,7 @@ describe("groupCostLines (single Cost Line merge rule)", () => {
     expect(group.amountSen).toBe(MAX);
   });
 
-  it("throws on merged overflow with the index of the line that could not be added (never clamps)", () => {
+  it("throws on merged overflow with the index of the line that could not be added (never clamps, so a merge never changes what she entered)", () => {
     let caught: unknown;
     try {
       groupCostLines([

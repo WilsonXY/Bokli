@@ -176,7 +176,7 @@ describe("the version of the day the draft is based on", () => {
   const load: DraftEvent = { type: "loaded", date: day, snapshot: otherDevice };
   const typed: DraftEvent = { type: "edited", field: "cash", value: "5" };
 
-  it("stays on the figures she saw when a refresh keeps what she typed", () => {
+  it("stays on the figures she saw when a refresh keeps what she typed, so the refresh cannot make an outdated save work", () => {
     expect(run(typed, load)).toMatchObject({ cashInput: "5", updatedAt: "v1", baseline: { updatedAt: "v2" } });
   });
 
@@ -203,7 +203,7 @@ describe("the version of the day the draft is based on", () => {
 describe("Cost Lines paid from today's cash", () => {
   const paid = (amountSen: number, note?: string, id?: number): CostLineItem => ({ ...line(amountSen, note, id), paidFromCash: true });
 
-  it("shows the cash left in the box: stored Cash Revenue without what was paid from it", () => {
+  it("works out Cash Left from the whole Cash Revenue stored, so no total has to add a cost back and no second figure can disagree", () => {
     expect(paidFromCashSen([paid(8000), line(5000, "gas"), paid(50, "ice")])).toBe(8050n);
     expect(cashLeftInput(50000, [paid(8000), line(5000, "gas")])).toBe("420");
     expect(cashLeftInput(50000, [line(8000)])).toBe("500");

@@ -33,7 +33,7 @@ it("accepts a single-string audience on an email login too (allowed by RFC 7519;
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{aud:"synthetic-audience"})}});
   expect(response.status).toBe(200);
 });
-it("looks up the normalized signed email and ignores forged role headers",async()=>{
+it("takes the user and role only from the signed email, never from other headers",async()=>{
   jwks([key]);
   const jwt=await token(key,{email:" MOM@EXAMPLE.INVALID "});
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":jwt,"Cf-Access-Authenticated-User-Email":"admin@example.invalid","X-Role":"Admin","X-Bokli-User":"2"}});
@@ -47,7 +47,7 @@ it("admits the mapped Admin only from the verified signed identity",async()=>{
   const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers:{"Cf-Access-Jwt-Assertion":await token(key,{email:"admin@example.invalid",sub:"synthetic-admin"})}});
   expect(await response.json()).toEqual({id:2,role:"Admin"});
 });
-it("denies missing tokens and alternate authorization sources",async()=>{
+it("denies a request without the signed assertion, whatever its other headers and cookies claim",async()=>{
   for (const headers of [{},{"Cf-Access-Authenticated-User-Email":"mom@example.invalid","X-Role":"Admin"},{Cookie:`CF_Authorization=${await token(key)}`},{Authorization:`Bearer ${await token(key)}`},{"CF-Access-Client-Id":env.ACCESS_HEALTH_SERVICE_ID,"CF-Access-Client-Secret":"synthetic-not-a-secret"},{"X-Test-User":"1","X-Bokli-Fake-Identity":"Admin","X-Spike-Token":"synthetic","X-Forwarded-Host":"localhost","Host":"localhost"}]) {
     const response=await SELF.fetch("https://synthetic.invalid/api/cloud-v1/identity",{headers});
     expect(response.status).toBe(401);

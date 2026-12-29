@@ -4,7 +4,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 const noComments = {
-  meta: { type: "suggestion", messages: { comment: "No comments: rename, extract or test it; put decisions in docs/adr/." } },
+  meta: { type: "suggestion", messages: { comment: "No comments: make it a type, a check or a named test; docs/adr/ only when no check could fail for it." } },
   create(context) {
     return {
       Program() {

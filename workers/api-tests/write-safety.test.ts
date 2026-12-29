@@ -54,6 +54,13 @@ it("rechecks mapped permission inside the committed write batch",async()=>{
   expect(await env.BOKLI_DB.prepare("SELECT count(*) FROM operating_expenses").first("count(*)")).toBe(0);
   expect(await env.BOKLI_DB.prepare("SELECT count(*) FROM cloud_operation_receipts").first("count(*)")).toBe(0);
 });
+it("compares the shown amount inside the committed batch, so an Operating Expense that grows just before it is not deleted",async()=>{
+  const {expense:shownExpense}=await (await f.send("expenses","POST",expense,"grows")).json() as any;
+  const grown=instrument(env.BOKLI_DB,async(statements)=>{await env.BOKLI_DB.prepare("UPDATE operating_expenses SET amount_sen=amount_sen+1").run();return statements;});
+  const reply=await f.send("expenses","DELETE",{expenses:[{id:shownExpense.id,amountSen:shownExpense.amountSen}]},"stale-delete",f.mom,grown.binding);
+  expect([reply.status,(await reply.json() as any).code]).toEqual([409,"expenseChanged"]);
+  expect(await env.BOKLI_DB.prepare("SELECT amount_sen FROM operating_expenses").first("amount_sen")).toBe(1201);
+});
 it("scopes replay/status to current mapped identity and enforces Admin on reopen status",async()=>{
   await f.send("expenses","POST",expense,"shared");
   expect(await (await f.send("expenses?idempotencyKey=shared","GET",undefined,undefined,f.admin)).json()).toEqual({saved:false});

@@ -1378,6 +1378,10 @@ describe("Cost Lines paid from today's cash", () => {
     expect(html).toContain(t.savedState);
   });
 
+  it("leaves TnG Revenue whole, because paying a cost in cash does not reduce the total in the TnG app", () => {
+    expect(render(true).match(/<input[^>]*id="tng-input"[^>]*>/)?.[0]).toContain('value="200"');
+  });
+
   it("shows nothing extra when no Cost Line is ticked", () => {
     const html = render(false);
     expect(cashInput(html)).toContain('value="500"');

@@ -1,6 +1,6 @@
 ---
 name: delete-comment
-description: Use when asked to delete, audit or burn down code comments, or to shrink eslint-suppressions.json. Classifies each comment, deletes it, files an issue for a shortcut it excused, and moves a real decision into an ADR.
+description: Use when asked to delete, audit or burn down code comments, or to shrink eslint-suppressions.json. Classifies each comment, deletes it, files an issue for a shortcut it excused, and turns a real decision into a type, database check, lint rule or test (an ADR only as a last resort).
 ---
 
 # Delete comments
@@ -29,12 +29,15 @@ Read the code around it, and grep for what it names, before deciding.
 | Excuse | Justifies a shortcut: swallowed error, cast, `!`, `eslint-disable`, magic number, "for now", legacy path, known gap. | Delete, and file an issue to fix the code. |
 | Decision | A non-obvious reason the code must stay as it is. | See below. |
 
-For a Decision, apply the ADR bar. It must be **hard to reverse, surprising without context, and the result of a real trade-off**. All three must hold.
-- Passes: add it to the ADR in `docs/adr/` that covers the topic (`ls docs/adr`), or write a new one in the format of the existing ADRs. Say what was decided and why, and name the file or function. Then delete the comment.
-- Fails: turn it into a test that pins the behaviour, a clearer name, or an extracted function, then delete it. If none of those fits in this task, leave it in place (it stays counted in the baseline) and say so in the report.
+For a Decision, take the first step that works, then delete the comment:
+1. **Make the mistake impossible:** a type or a database check (or a clearer name or extracted function, if that says it all).
+2. **Make it fail:** a lint rule or a test, with the reason in the test's name. A failing test without a reason gets "fixed". Plant the mistake and watch the check fail.
+3. **Write an ADR** in `docs/adr/`, only when no check could ever fail for it and it is hard to reverse, surprising and a real trade-off.
+
+If a check is possible but too big for this task, leave the comment in place (it stays counted in the baseline) and say so in the report.
 - How to run a script goes into `docs/scripts.md`, not an ADR.
 
-Mark ADRs that the code no longer follows as superseded, or delete them. A dead ADR misleads.
+Delete an ADR that the code no longer follows or that checks now cover. Git keeps the history.
 
 ## 3. File the excuses
 
@@ -63,4 +66,4 @@ The body says what is hacky, why it matters and a suggested fix. It ends with a 
 
 ## 5. Verify and report
 
-Run the AGENTS.md checks (typecheck, lint, unit, `test:d1`, `test:deploy`, build). Deleting a comment can still break things: a JSX `{/* */}` left as empty braces, or an empty `catch {}` that another rule rejects. In the report give the counts per class, the issues filed, the ADRs written or changed, the comments left and why, and the lines shed (`git diff --shortstat`).
+Run the AGENTS.md checks (typecheck, lint, unit, `test:d1`, `test:deploy`, build). Deleting a comment can still break things: a JSX `{/* */}` left as empty braces, or an empty `catch {}` that another rule rejects. In the report give the counts per class, the issues filed, the checks added, the ADRs written or deleted, the comments left and why, and the lines shed (`git diff --shortstat`).
