@@ -66,4 +66,4 @@ The body says what is hacky, why it matters and a suggested fix. It ends with a 
 
 ## 5. Verify and report
 
-Run the AGENTS.md checks (typecheck, lint, unit, `test:d1`, `test:deploy`, build). Deleting a comment can still break things: a JSX `{/* */}` left as empty braces, or an empty `catch {}` that another rule rejects. In the report give the counts per class, the issues filed, the checks added, the ADRs written or deleted, the comments left and why, and the lines shed (`git diff --shortstat`).
+Run `npm run verify`. Deleting a comment can still break things: a JSX `{/* */}` left as empty braces, or an empty `catch {}` that another rule rejects. In the report give the counts per class, the issues filed, the checks added, the ADRs written or deleted, the comments left and why, and the lines shed (`git diff --shortstat`).

@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 let actor;
 
-async function call(route, { method = "GET", query = "", body, key, round } = {}) {
+async function call(route, { method = "GET", query = "", body = undefined, key = undefined, round = undefined } = {}) {
   const headers = { Cookie: cookie, Origin: base, "X-Bokli-Api-Generation": "cloud-v1" };
   if (actor) headers["X-Bokli-Actor-Id"] = String(actor);
   if (key) headers["Idempotency-Key"] = key;

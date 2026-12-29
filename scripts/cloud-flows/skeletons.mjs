@@ -24,8 +24,7 @@ function compare(name, skeleton, loaded) {
 }
 
 async function hold(page, api) {
-  let release;
-  const held = new Promise((r) => (release = r));
+  const { promise: held, resolve: release } = Promise.withResolvers();
   await page.route(`**/api/**/${api}*`, async (route) => {
     await held;
     await route.continue();

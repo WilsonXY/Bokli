@@ -4,5 +4,6 @@
     "lib": ["esnext"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["workers/*.ts"]
+  "include": ["workers/**/*.ts"],
+  "exclude": ["workers/api-tests", "workers/d1-tests"]
 }

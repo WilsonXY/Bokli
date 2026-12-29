@@ -72,7 +72,7 @@ const strayRejection = new Promise((_, reject) => {
       return;
     }
     ok = false;
-    console.error("ALSO: a step nobody waited for failed:", err?.stack || err);
+    console.error("ALSO: a step nobody waited for failed:", Object(err).stack || err);
   });
 });
 
@@ -112,7 +112,7 @@ try {
   const describeWaiting = requests.waiting();
   await askServer();
   explainFailure(describeWaiting());
-  await shot("failure").catch((err) => console.error("ALSO: no screenshot of the failure:", err.message));
+  await shot("failure").catch((err) => console.error("ALSO: no screenshot of the failure:", err?.message ?? err));
 } finally {
   for (const [i, context] of contexts.entries()) {
     const video = context.pages()[0]?.video();
