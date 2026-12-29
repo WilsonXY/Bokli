@@ -5,6 +5,7 @@ import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
 import { save, saveSheet } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
+import { useSuccessMessage } from "@/lib/use-success-message";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { CalendarPopover } from "@/components/CalendarPopover";
 import { refreshSheetDates } from "@/lib/sheet-dates";
@@ -240,43 +241,8 @@ export function DailySheetForm({
   });
 
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  // The success banner is owned by a single timer. Every show/dismiss cancels the
-  // pending expiry first, so a timeout armed by an earlier save can never wipe a
-  // banner raised by a later one (two saves inside SUCCESS_BANNER_MS).
-  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { successMessage, showSuccessMessage, dismissSuccessMessage } = useSuccessMessage(SUCCESS_BANNER_MS);
   const expandedEditorRef = useRef<HTMLDivElement | null>(null);
-
-  function clearSuccessTimer() {
-    if (successTimerRef.current !== null) {
-      clearTimeout(successTimerRef.current);
-      successTimerRef.current = null;
-    }
-  }
-
-  // Banner-only: deliberately touches no draft state, so dismissing it while a
-  // save is in flight cannot disturb the operator's in-flight edits.
-  function dismissSuccessMessage() {
-    clearSuccessTimer();
-    setSuccessMessage(null);
-  }
-
-  function showSuccessMessage(message: string) {
-    clearSuccessTimer();
-    setSuccessMessage(message);
-    successTimerRef.current = setTimeout(() => {
-      successTimerRef.current = null;
-      setSuccessMessage(null);
-    }, SUCCESS_BANNER_MS);
-  }
-
-  useEffect(() => {
-    return () => {
-      if (successTimerRef.current !== null) {
-        clearTimeout(successTimerRef.current);
-      }
-    };
-  }, []);
 
   const lineErrorRef = useRef<HTMLInputElement | null>(null);
 
@@ -710,7 +676,7 @@ export function DailySheetForm({
         aria-live="polite"
         aria-atomic="true"
       >
-        {successMessage ?? ""}
+        {successMessage?.text ?? ""}
       </span>
 
       <div className="space-y-4 sm:space-y-5">
@@ -1162,7 +1128,7 @@ export function DailySheetForm({
                                     aria-pressed={isSelected}
                                     disabled={isClosed || saving}
                                     onClick={() => handleUpdateCostLine(idx, { category: cat.key })}
-                                    className={`min-h-[48px] lg:min-h-[44px] px-3.5 py-2 scroll-mb-40 rounded-xl text-sm font-semibold border btn-tactile select-none flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer ${
+                                    className={`min-h-tap lg:min-h-tap-compact px-3.5 py-2 scroll-mb-40 rounded-xl text-sm font-semibold border btn-tactile select-none flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer ${
                                       isSelected
                                         ? "bg-brand-cta text-brand-cta-ink border-brand-cta shadow-card"
                                         : "bg-surface border-surface-border text-ink-secondary hover:border-surface-border-strong hover:text-ink-primary"
@@ -1259,7 +1225,7 @@ export function DailySheetForm({
                             </div>
                           </div>
 
-                          <label className="flex items-center gap-2.5 min-h-[48px] lg:min-h-[44px] text-sm font-medium text-ink-secondary cursor-pointer select-none scroll-mb-40">
+                          <label className="flex items-center gap-2.5 min-h-tap lg:min-h-tap-compact text-sm font-medium text-ink-secondary cursor-pointer select-none scroll-mb-40">
                             <input
                               type="checkbox"
                               disabled={saving}
@@ -1317,7 +1283,7 @@ export function DailySheetForm({
                 <button
                   type="button"
                   onClick={() => setErrorMessage(null)}
-                  className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
+                  className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-tap-compact min-h-tap-compact -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
                   aria-label={t.closeLabel}
                 >
                   ✕
@@ -1331,12 +1297,12 @@ export function DailySheetForm({
                   <svg className="w-4 h-4 mt-0.5 shrink-0 text-brand-broccoli" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
-                  <span className="break-words whitespace-normal">{successMessage}</span>
+                  <span className="break-words whitespace-normal">{successMessage.text}</span>
                 </div>
                 <button
                   type="button"
                   onClick={dismissSuccessMessage}
-                  className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+                  className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-tap-compact min-h-tap-compact -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
                   aria-label={t.closeLabel}
                 >
                   ✕
@@ -1507,7 +1473,7 @@ export function DailySheetForm({
                   setDeleteSheetError(null);
                   setShowDeleteSheetModal(true);
                 }}
-                className="min-h-[48px] lg:min-h-[44px] px-4 scroll-mb-40 rounded-xl text-finance-loss/85 hover:text-finance-loss hover:bg-finance-loss-light border border-transparent hover:border-finance-loss-border transition-colors font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 cursor-pointer"
+                className="min-h-tap lg:min-h-tap-compact px-4 scroll-mb-40 rounded-xl text-finance-loss/85 hover:text-finance-loss hover:bg-finance-loss-light border border-transparent hover:border-finance-loss-border transition-colors font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 cursor-pointer"
               >
                 <svg aria-hidden="true" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.9" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -1588,7 +1554,7 @@ export function DailySheetForm({
                 autoFocus
                 disabled={deletingSheet}
                 onClick={() => setShowDeleteSheetModal(false)}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
               >
                 {t.cancel}
               </button>
@@ -1596,7 +1562,7 @@ export function DailySheetForm({
                 type="button"
                 disabled={deletingSheet}
                 onClick={() => void handleDeleteSheet()}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer disabled:opacity-50"
               >
                 {deletingSheet ? t.deleting : t.confirmDeleteBtn}
               </button>
@@ -1688,14 +1654,14 @@ export function DailySheetForm({
                 type="button"
                 autoFocus
                 onClick={() => dispatch({ type: "deleteAsked", index: null })}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="button"
                 onClick={() => handleRemoveCostLine(pendingDeleteIndex)}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >
                 {t.confirmDeleteBtn}
               </button>
@@ -1731,14 +1697,14 @@ export function DailySheetForm({
                 type="button"
                 autoFocus
                 onClick={() => setShowDiscardDraftModal(false)}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}
               </button>
               <button
                 type="button"
                 onClick={handleRevert}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >
                 {t.discardChangesBtn}
               </button>
@@ -1774,7 +1740,7 @@ export function DailySheetForm({
                 type="button"
                 autoFocus
                 onClick={keepEditing}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}
               </button>
@@ -1784,7 +1750,7 @@ export function DailySheetForm({
                   setPendingNavigation(null);
                   leave();
                 }}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >
                 {t.discardAndSwitchBtn}
               </button>
@@ -1875,7 +1841,7 @@ export function DailySheetForm({
                   setSaveModalError(null);
                   setShowConfirmModal(false);
                 }}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
               >
                 {t.cancel}
               </button>
@@ -1883,7 +1849,7 @@ export function DailySheetForm({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleConfirmSave()}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
               >
                 {saving ? t.saving : t.confirmSaveBtn}
               </button>

@@ -133,7 +133,7 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
                 return (
                   <label
                     key={opt.value}
-                    className={`group relative text-left p-4 rounded-xl border btn-tactile flex flex-col gap-3.5 min-h-[48px] cursor-pointer focus-within:ring-2 focus-within:ring-brand-broccoli ${
+                    className={`group relative text-left p-4 rounded-xl border btn-tactile flex flex-col gap-3.5 min-h-tap cursor-pointer focus-within:ring-2 focus-within:ring-brand-broccoli ${
                       active
                         ? "border-brand-broccoli bg-brand-broccoli-light/65 ring-1 ring-brand-broccoli/25"
                         : "border-surface-border bg-surface hover:border-surface-border-strong hover:bg-surface-subtle/50"
@@ -327,7 +327,7 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
                 ref={signOutBtnRef}
                 type="button"
                 onClick={() => setShowSignOutModal(true)}
-                className="w-full min-h-[48px] px-4 rounded-xl bg-danger-cta hover:bg-danger-cta-hover text-danger-cta-ink font-semibold text-sm btn-tactile shadow-card flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface cursor-pointer"
+                className="w-full min-h-tap px-4 rounded-xl bg-danger-cta hover:bg-danger-cta-hover text-danger-cta-ink font-semibold text-sm btn-tactile shadow-card flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 focus-visible:ring-offset-1 focus-visible:ring-offset-surface cursor-pointer"
               >
                 <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l3 3m0 0l-3 3m3-3H2.25" />
@@ -397,14 +397,14 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
               <button
                 type="button"
                 onClick={() => setShowSignOutModal(false)}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="button"
                 onClick={() => window.location.assign("/cdn-cgi/access/logout")}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
               >
                 <span>{t.confirmSignOutBtn}</span>
               </button>

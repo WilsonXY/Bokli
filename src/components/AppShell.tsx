@@ -195,7 +195,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
                 to={item.href}
                 onClick={(e) => handleNavClick(e, item.href)}
                 aria-current={active ? "page" : undefined}
-                className={`group relative flex items-center gap-3 px-3.5 min-h-[44px] rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
+                className={`group relative flex items-center gap-3 px-3.5 min-h-tap-compact rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
                   active
                     ? "bg-brand-broccoli-light text-brand-broccoli font-semibold"
                     : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium"
@@ -217,7 +217,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
             aria-current={isNavActive("/settings") ? "page" : undefined}
             aria-label={isNavActive("/settings") ? t.closeSettings : t.navSettings}
             title={isNavActive("/settings") ? t.closeSettings : t.navSettings}
-            className={`group flex items-center justify-between gap-2.5 px-3.5 py-2.5 min-h-[48px] rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
+            className={`group flex items-center justify-between gap-2.5 px-3.5 py-2.5 min-h-tap rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli ${
               isNavActive("/settings")
                 ? "bg-brand-broccoli-light text-brand-broccoli font-semibold"
                 : "text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary font-medium"
@@ -244,7 +244,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
           <Link
             to="/dashboard"
             onClick={(e) => handleNavClick(e, "/dashboard")}
-            className="flex items-center gap-2.5 min-h-[44px] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli rounded-lg"
+            className="flex items-center gap-2.5 min-h-tap-compact select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli rounded-lg"
           >
             <span className="w-8 h-8 rounded-lg bg-brand-broccoli-light border border-brand-broccoli/20 text-brand-broccoli flex items-center justify-center shrink-0">
               <BokliMark className="w-5 h-5" />
@@ -267,7 +267,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
             aria-label={isNavActive("/settings") ? t.closeSettings : t.navSettings}
             aria-current={isNavActive("/settings") ? "page" : undefined}
             title={isNavActive("/settings") ? t.closeSettings : t.navSettings}
-            className="group min-h-[48px] min-w-[48px] -mr-1.5 flex items-center justify-center focus:outline-none"
+            className="group min-h-tap min-w-tap -mr-1.5 flex items-center justify-center focus:outline-none"
           >
             <span
               className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors group-focus-visible:ring-2 group-focus-visible:ring-brand-broccoli ${
@@ -303,7 +303,7 @@ export function AppShell({ children, userRole }: AppShellProps) {
                   to={item.href}
                   onClick={(e) => handleNavClick(e, item.href)}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-1 min-h-[48px] px-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
+                  className={`relative flex flex-col items-center justify-center gap-1 min-h-tap px-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
                     active
                       ? "text-brand-broccoli font-semibold"
                       : "text-ink-muted hover:text-ink-primary font-medium"

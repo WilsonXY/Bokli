@@ -2,6 +2,8 @@ import type { Config } from "tailwindcss";
 
 const withAlpha = (variable: string) => `rgb(var(${variable}) / <alpha-value>)`;
 
+const tapSizes = { tap: "48px", "tap-compact": "44px" };
+
 const config: Config = {
   darkMode: "class",
   future: {
@@ -79,12 +81,8 @@ const config: Config = {
           "sans-serif",
         ],
       },
-      minHeight: {
-        tap: "48px",
-      },
-      minWidth: {
-        tap: "48px",
-      },
+      minHeight: tapSizes,
+      minWidth: tapSizes,
       boxShadow: {
         card: "var(--shadow-card)",
         control: "var(--shadow-control)",

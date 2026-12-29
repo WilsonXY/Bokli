@@ -1,4 +1,4 @@
-import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, expectTypeOf, vi } from "vitest";
 import React from "react";
 import { amountAfter, bareText, renderInRouter } from "./render-in-router";
 
@@ -318,13 +318,6 @@ describe("every figure of a closed month sits next to its own label", () => {
 });
 
 describe("submitMonthClose (Month Close submit handler)", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   function setup(overrides: {
     cashInput: string;
     tngInput: string;
@@ -355,7 +348,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
       t,
       setErrorMessage: vi.fn(),
       setSubmitting: vi.fn(),
-      setSuccessMessage: vi.fn(),
+      showSuccessMessage: vi.fn(),
       onClosed: vi.fn(),
       saveImpl,
     };
@@ -429,11 +422,8 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     });
     expect(deps.setSubmitting.mock.calls).toEqual([[true], [false]]);
     expect(deps.setErrorMessage.mock.calls).toEqual([[null]]);
-    expect(deps.setSuccessMessage).toHaveBeenCalledWith(t.closeSuccess);
+    expect(deps.showSuccessMessage).toHaveBeenCalledWith(t.closeSuccess);
     expect(deps.onClosed).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(3500);
-    expect(deps.setSuccessMessage).toHaveBeenLastCalledWith(null);
   });
 
   it("submits a mismatched Reconciliation with a trimmed note and empty-month confirmation", async () => {
@@ -468,7 +458,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
 
     expect(deps.saveImpl).toHaveBeenCalledTimes(1);
     expect(deps.setErrorMessage).toHaveBeenLastCalledWith(t.closeChangedError);
-    expect(deps.setSuccessMessage).not.toHaveBeenCalled();
+    expect(deps.showSuccessMessage).not.toHaveBeenCalled();
     expect(deps.onClosed).not.toHaveBeenCalled();
     expect(deps.setSubmitting.mock.calls).toEqual([[true], [false]]);
   });

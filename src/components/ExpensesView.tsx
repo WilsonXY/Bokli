@@ -5,6 +5,7 @@ import { checkUnconfirmed, save } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
+import { useSuccessMessage } from "@/lib/use-success-message";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import type { OperatingExpenseType } from "@/lib/vocab";
@@ -148,7 +149,7 @@ function SuccessBanner({
       <button
         type="button"
         onClick={onClose}
-        className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+        className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-tap-compact min-h-tap-compact -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
         aria-label={closeLabel}
       >
         ✕
@@ -238,40 +239,8 @@ export function ExpensesView({
   }
 
   const [inlineError, setInlineError] = useState<string | null>(initialInlineError);
-  const [successBanner, setSuccessBanner] = useState<{ text: string; autoHides: boolean } | null>(null);
-  // Add and delete share one banner, so both share one timer: every show/dismiss
-  // cancels the pending expiry first, otherwise the timeout armed by an earlier
-  // action wipes the banner raised by a later one within SUCCESS_BANNER_MS.
-  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  function clearSuccessTimer() {
-    if (successTimerRef.current !== null) {
-      clearTimeout(successTimerRef.current);
-      successTimerRef.current = null;
-    }
-  }
-
-  function dismissSuccessBanner() {
-    clearSuccessTimer();
-    setSuccessBanner(null);
-  }
-
-  function showSuccessBanner(message: string) {
-    clearSuccessTimer();
-    setSuccessBanner({ text: message, autoHides: true });
-    successTimerRef.current = setTimeout(() => {
-      successTimerRef.current = null;
-      setSuccessBanner(null);
-    }, SUCCESS_BANNER_MS);
-  }
-
-  useEffect(() => {
-    return () => {
-      if (successTimerRef.current !== null) {
-        clearTimeout(successTimerRef.current);
-      }
-    };
-  }, []);
+  const { successMessage, showSuccessMessage, keepSuccessMessage, dismissSuccessMessage } =
+    useSuccessMessage(SUCCESS_BANNER_MS);
 
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [deleteExpenseError, setDeleteExpenseError] = useState<string | null>(null);
@@ -299,8 +268,7 @@ export function ExpensesView({
 
       shown();
       if (saved.length > 0) {
-        clearSuccessTimer();
-        setSuccessBanner({ text: `${t.lastAddSaved} · ${saved.map(describeStored).join(", ")}`, autoHides: false });
+        keepSuccessMessage(`${t.lastAddSaved} · ${saved.map(describeStored).join(", ")}`);
         startTransition(() => {
           refresh();
         });
@@ -417,7 +385,7 @@ export function ExpensesView({
     if (isClosed || adding) return;
 
     setInlineError(null);
-    dismissSuccessBanner();
+    dismissSuccessMessage();
 
     let parsedSen: bigint;
     try {
@@ -480,7 +448,7 @@ export function ExpensesView({
         setNewType(initialNewType);
         requestAnimationFrame(() => addExpenseBtnRef.current?.focus());
       }
-      showSuccessBanner(t.addExpenseSuccess);
+      showSuccessMessage(t.addExpenseSuccess);
 
       startTransition(() => {
         refresh();
@@ -495,7 +463,7 @@ export function ExpensesView({
     if (isClosed || deletingKey !== null) return false;
     setInlineError(null);
     setDeleteExpenseError(null);
-    dismissSuccessBanner();
+    dismissSuccessMessage();
     deleteExpenseModalRef.current?.focus();
     setDeletingKey(key);
 
@@ -511,7 +479,7 @@ export function ExpensesView({
       return false;
     }
     setExpenses((prev) => prev.filter((item) => !records.some(({ id }) => id === item.id)));
-    showSuccessBanner(t.deleteExpenseSuccess);
+    showSuccessMessage(t.deleteExpenseSuccess);
     startTransition(() => {
       refresh();
     });
@@ -542,7 +510,7 @@ export function ExpensesView({
         aria-live="polite"
         aria-atomic="true"
       >
-        {adding ? t.saving : successBanner?.text ?? ""}
+        {adding ? t.saving : successMessage?.text ?? ""}
       </span>
 
       <div className="space-y-6">
@@ -553,10 +521,10 @@ export function ExpensesView({
         </h1>
 
         <div className="pointer-events-none fixed inset-x-4 top-[calc(var(--top-bar-height)+0.5rem)] z-20 flex justify-center lg:relative lg:inset-auto lg:z-auto lg:flex-1 lg:self-stretch">
-          {successBanner?.autoHides && (
+          {successMessage?.autoHides && (
             <SuccessBanner
-              text={successBanner.text}
-              onClose={dismissSuccessBanner}
+              text={successMessage.text}
+              onClose={dismissSuccessMessage}
               closeLabel={t.closeLabel}
               className="pointer-events-auto min-h-10 w-full max-w-md px-3 py-2 leading-tight lg:absolute lg:inset-0 lg:m-auto lg:h-fit lg:w-fit lg:py-0.5"
             />
@@ -598,7 +566,7 @@ export function ExpensesView({
           <button
             type="button"
             onClick={() => setInlineError(null)}
-            className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
+            className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-tap-compact min-h-tap-compact -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
             aria-label={t.closeLabel}
           >
             ✕
@@ -606,10 +574,10 @@ export function ExpensesView({
         </div>
       )}
 
-      {successBanner && !successBanner.autoHides && (
+      {successMessage && !successMessage.autoHides && (
         <SuccessBanner
-          text={successBanner.text}
-          onClose={dismissSuccessBanner}
+          text={successMessage.text}
+          onClose={dismissSuccessMessage}
           closeLabel={t.closeLabel}
           className="py-2.5 px-4"
         />
@@ -814,7 +782,7 @@ export function ExpensesView({
                               if (cat.key !== "other" && noteError) setNoteError(false);
                               if (inlineError) setInlineError(null);
                             }}
-                            className={`min-h-[48px] lg:min-h-[44px] px-3.5 py-2 rounded-xl text-sm font-semibold border btn-tactile select-none flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer ${
+                            className={`min-h-tap lg:min-h-tap-compact px-3.5 py-2 rounded-xl text-sm font-semibold border btn-tactile select-none flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer ${
                               isSelected
                                 ? "bg-brand-cta text-brand-cta-ink border-brand-cta shadow-card"
                                 : "bg-surface border-surface-border text-ink-secondary hover:border-surface-border-strong hover:text-ink-primary"
@@ -929,14 +897,14 @@ export function ExpensesView({
                         if (inlineError) setInlineError(null);
                         requestAnimationFrame(() => addExpenseBtnRef.current?.focus());
                       }}
-                      className="flex-1 min-h-[48px] px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle text-ink-secondary font-semibold text-sm btn-tactile flex items-center justify-center cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+                      className="flex-1 min-h-tap px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle text-ink-secondary font-semibold text-sm btn-tactile flex items-center justify-center cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
                     >
                       {t.cancel}
                     </button>
                     <button
                       type="submit"
                       disabled={adding}
-                      className="flex-1 min-h-[48px] px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm shadow-card cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli"
+                      className="flex-1 min-h-tap px-3 py-2 scroll-mb-24 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm shadow-card cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli"
                     >
                       {adding ? t.saving : t.addExpense}
                     </button>
@@ -1074,7 +1042,7 @@ export function ExpensesView({
                   setDeleteExpenseError(null);
                   setPendingDeleteExpense(null);
                 }}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer"
               >
                 {t.cancel}
               </button>
@@ -1082,7 +1050,7 @@ export function ExpensesView({
                 type="button"
                 disabled={deletingKey !== null}
                 onClick={() => void handleConfirmDeleteExpense(pendingDeleteExpense)}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {deletingKey !== null ? t.deleting : t.confirmDeleteBtn}
               </button>
@@ -1120,7 +1088,7 @@ export function ExpensesView({
                 type="button"
                 autoFocus
                 onClick={keepEditing}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}
               </button>
@@ -1136,7 +1104,7 @@ export function ExpensesView({
                   setNoteError(false);
                   leave();
                 }}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >
                 {pendingNavigation.isMonthSwitch
                   ? t.discardAndSwitchMonthBtn
