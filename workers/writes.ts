@@ -7,7 +7,7 @@ import { normalizeEmail, type CloudIdentity, type WorkerEnv } from "./auth";
 import { id, integer, nullable, rowReader, text } from "./rows";
 import { getTodayInKualaLumpur, type BusinessDate, type BusinessMonth } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, evaluateReconciliation } from "../src/lib/money";
-import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES, type CostCategory } from "../src/lib/vocab";
+import { isValidCostCategory, OPERATING_EXPENSE_TYPES, type CostCategory } from "../src/lib/vocab";
 import { groupCostLines, CostLineAmountOverflowError } from "../src/lib/cost-line-group";
 import { parseJsonBody, parsePositiveId } from "../src/lib/parse";
 import type { ApiErrorCode } from "../src/lib/cloud-contract";
@@ -189,11 +189,11 @@ const saveSheet: Run = async (db, {identity, email}, key, body) => {
     if (!line || typeof line !== "object" || Array.isArray(line)) invalid("Each Cost Line must be an object");
     const amountSen = amount(line.amountSen);
     if (!amountSen) invalid("Daily Cost amount must be greater than 0", "invalidAmount");
-    if (!COST_CATEGORIES.includes(line.category)) invalid("Invalid Cost Category");
+    if (!isValidCostCategory(line.category)) invalid("Invalid Cost Category");
     const trimmed = note(line.note);
     if (line.category === "other" && !trimmed) invalid("Note is required for other", "otherNoteRequired");
     if (![undefined,true,false].includes(line.paidFromCash)) invalid("paidFromCash must be true or false");
-    return { category: line.category as CostCategory, amountSen, note: trimmed, paidFromCash: line.paidFromCash as boolean | undefined };
+    return { category: line.category, amountSen, note: trimmed, paidFromCash: line.paidFromCash as boolean | undefined };
   });
   let lines: {category:CostCategory;amountSen:number;note:string|null;paidFromCash?:true}[];
   try { lines = groupCostLines(validated).map(({category,amountSen,note,paidFromCash}) => ({category,amountSen,note,...(paidFromCash && {paidFromCash})})); }

@@ -33,7 +33,7 @@ import {
   type CostLineItem,
 } from "@/components/daily-sheet-draft";
 import type { CostLine } from "@/lib/cloud-contract";
-import { formatWeekday, type BusinessDate } from "@/lib/datetime";
+import { formatWeekday, monthOf, type BusinessDate } from "@/lib/datetime";
 import { scrollBehavior } from "@/lib/motion";
 
 export interface DailySheetFormProps {
@@ -427,7 +427,7 @@ export function DailySheetForm({
       showSaveError(t.saveError);
     } finally {
       // Even a refused or unknown outcome may have changed the day (stored before the reply was lost).
-      void refreshSheetDates(savedDate.slice(0, 7));
+      void refreshSheetDates(monthOf(savedDate));
       dispatch({ type: "saveEnded" });
       mutationInFlightRef.current = null;
       setSaving(false);
@@ -483,7 +483,7 @@ export function DailySheetForm({
         refresh();
       });
     } finally {
-      void refreshSheetDates(savedDate.slice(0, 7)); // even after a refused delete: a conflict means another device changed the day
+      void refreshSheetDates(monthOf(savedDate)); // even after a refused delete: a conflict means another device changed the day
       mutationInFlightRef.current = null;
       setDeletingSheet(false);
     }

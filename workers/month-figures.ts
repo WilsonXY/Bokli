@@ -1,9 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { BusinessMonth } from "../src/lib/datetime";
 import { computeProfit, sumSen } from "../src/lib/money";
-import { bigInteger, integer, rowReader, text } from "./rows";
+import { bigInteger, businessMonth, integer, rowReader } from "./rows";
 
-export const monthTotals = rowReader({month:text<BusinessMonth>,cash:bigInteger,tng:bigInteger,cost:bigInteger,operating:bigInteger,sheetCount:integer});
+export const monthTotals = rowReader({month:businessMonth,cash:bigInteger,tng:bigInteger,cost:bigInteger,operating:bigInteger,sheetCount:integer});
 
 export const monthClosedSql = sql`reopened_at IS NULL`;
 

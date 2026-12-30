@@ -191,10 +191,11 @@ export async function saveSheet(
   return { reply, updatedAt, unconfirmedKey: (!reply.saved && reply.unconfirmedKey) || null };
 }
 
-export async function checkUnconfirmed<O extends CloudOperation>(
-  operation: O,
-): Promise<{ saved: SaveInput<O>[]; notSaved: SaveInput<O>[]; shown: () => void }> {
-  const found = { saved: [] as SaveInput<O>[], notSaved: [] as SaveInput<O>[], shown: () => {} };
+type StoredInput = Record<string, unknown>;
+export async function checkUnconfirmed(
+  operation: CloudOperation,
+): Promise<{ saved: StoredInput[]; notSaved: StoredInput[]; shown: () => void }> {
+  const found = { saved: [] as StoredInput[], notSaved: [] as StoredInput[], shown: () => {} };
   const entries = load().filter((e) => e.operation === operation);
   if (!entries.length) return found;
   const actor = await cloudIdentity().then((i) => String(i.id), () => null);

@@ -1,13 +1,17 @@
 import { sumSen } from "../src/lib/money";
+import type { BusinessDate, BusinessMonth } from "../src/lib/datetime";
 import { ApiError } from "./api-error";
 
 type Kind<T> = (value: unknown) => T;
 
 function refuse(): never { throw new ApiError(503,"invalidRecord"); }
 
-export const text = <T extends string = string>(value: unknown): T => typeof value === "string" ? value as T : refuse();
+export const text: Kind<string> = value => typeof value === "string" ? value : refuse();
+const shaped = <T extends string>(shape: RegExp): Kind<T> => value => typeof value === "string" && shape.test(value) ? value as T : refuse();
+export const businessDate = shaped<BusinessDate>(/^\d{4}-\d{2}-\d{2}$/);
+export const businessMonth = shaped<BusinessMonth>(/^\d{4}-\d{2}$/);
 export const flag: Kind<boolean> = value => value === 0 || value === 1 ? value === 1 : refuse();
-const decimal: Kind<string> = value => typeof value === "string" && /^-?\d+$/.test(value) ? value : refuse();
+const decimal = shaped<string>(/^-?\d+$/);
 export const bigInteger: Kind<bigint> = value => sumSen([BigInt(decimal(value))]);
 export const integer: Kind<number> = value => {
   const result = Number(decimal(value));

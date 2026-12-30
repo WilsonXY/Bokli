@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { expect,it } from "vitest";
-import { bigInteger,flag,id,integer,nullable,oneOf,rowReader,text } from "../rows";
+import { OPERATING_EXPENSE_TYPES } from "../../src/lib/vocab";
+import { bigInteger,businessDate,businessMonth,flag,id,integer,nullable,oneOf,rowReader,text } from "../rows";
 const first=(sql:string)=>env.BOKLI_DB.prepare(sql).first();
 const invalidRecord=expect.objectContaining({status:503,code:"invalidRecord"});
 it("gives each listed column its kind and leaves out the rest",async()=>{
@@ -27,4 +28,13 @@ it.each([[id,"0"],[integer,"12.5"],[integer,""],[flag,2],[flag,"1"],[flag,null],
 it("keeps an amount above 2^53 a money refusal instead of a broken record",()=>{
   for(const kind of [integer,bigInteger,id]) for(const sen of ["9007199254740992","9007199254740993","-9007199254740992","9223372036854775807"])
     expect(()=>rowReader({sen:kind})({sen}),sen).toThrow(expect.objectContaining({name:"MoneyRangeError"}));
+});
+it.each([["note read as an Operating Expense type",oneOf(OPERATING_EXPENSE_TYPES),"'stall A'"],["month read as a date",businessDate,"'2026-01'"],["date read as a month",businessMonth,"'2026-01-02'"],["note read as a month",businessMonth,"'rent'"]])(
+  "refuses a %s, so a wrong name in the SQL never reaches a screen",async(_name,kind,sql)=>{
+  const row=await first(`SELECT ${sql} AS value`);
+  expect(()=>rowReader({value:kind})(row)).toThrow(invalidRecord);
+});
+it("still reads an old row dated on a day that does not exist, because a date column promises only its shape",async()=>{
+  const read=rowReader({date:businessDate,month:businessMonth});
+  expect(read(await first("SELECT '2024-02-31' AS date,'2024-02' AS month"))).toEqual({date:"2024-02-31",month:"2024-02"});
 });

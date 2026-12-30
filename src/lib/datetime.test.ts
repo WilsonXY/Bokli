@@ -5,6 +5,7 @@ import {
   formatKlDateTime,
   getTodayInKualaLumpur,
   isFutureDateInKL,
+  monthOf,
   type BusinessDate,
   type BusinessMonth,
 } from "./datetime";
@@ -86,10 +87,9 @@ describe("formatWeekday", () => {
   });
 });
 
-it("keeps a business date and a month apart in typecheck, where only the first seven characters of a date make a month", () => {
+it("keeps a business date and a month apart in typecheck, where monthOf makes one from the other", () => {
   expectTypeOf<BusinessDate>().not.toExtend<BusinessMonth>();
   expectTypeOf<BusinessMonth>().not.toExtend<BusinessDate>();
   expectTypeOf<string>().not.toExtend<BusinessMonth>();
-  expectTypeOf(getTodayInKualaLumpur().slice(0, 7)).toEqualTypeOf<BusinessMonth>();
-  expectTypeOf("2026-05-15T10:00:00.000Z".slice(0, 7)).toEqualTypeOf<string>();
+  expect(monthOf("2026-05-15")).toBe("2026-05");
 });

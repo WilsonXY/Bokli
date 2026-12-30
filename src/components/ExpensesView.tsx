@@ -14,7 +14,7 @@ import { scrollBehavior } from "@/lib/motion";
 
 const SUCCESS_BANNER_MS = 3000;
 
-type UnconfirmedAdds = Awaited<ReturnType<typeof checkUnconfirmed<"expense.add">>>;
+type UnconfirmedAdds = Awaited<ReturnType<typeof checkUnconfirmed>>;
 
 export interface OperatingExpenseItem {
   id: number;
@@ -264,7 +264,7 @@ export function ExpensesView({
   useEffect(() => {
     reportUnconfirmedAddsRef.current = ({ saved, notSaved, shown }) => {
       if (addAttemptedRef.current) return;
-      const describeStored = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
+      const describeStored = ({ type, amountSen }: Record<string, unknown>) =>
         `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
 
       shown();

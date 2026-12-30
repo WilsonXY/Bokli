@@ -1,28 +1,28 @@
 import { sql } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
 import { monthClosedSql, monthFigures, monthTotals, monthTotalsQuery } from "./month-figures";
-import { getTodayInKualaLumpur, type BusinessDate, type BusinessMonth } from "../src/lib/datetime";
+import { getTodayInKualaLumpur, monthOf } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { resolveActiveMonthView } from "../src/lib/months";
-import { COST_CATEGORIES, type CostCategory, type OperatingExpenseType } from "../src/lib/vocab";
+import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES, type CostCategory } from "../src/lib/vocab";
 import type { CloudReads, MonthCloseWithReconciliation, MonthTile, Wire } from "../src/lib/cloud-contract";
 import { ApiError } from "./api-error";
 import type { CloudIdentity } from "./auth";
-import { bigInteger, flag, id, integer, nullable, oneOf, rowReader, text } from "./rows";
+import { bigInteger, businessDate, businessMonth, flag, id, integer, nullable, oneOf, rowReader, text } from "./rows";
 type Db = ReturnType<typeof createD1Adapter>;
 
-const sheetRow = rowReader({id,date:text<BusinessDate>,cashSen:integer,tngSen:integer,note:nullable(text),createdAt:text,updatedAt:text});
-const lineRow = rowReader({lineId:id,lineSheetId:id,lineAmount:integer,lineCategory:text<CostCategory>,lineNote:nullable(text),lineCreatedAt:text,linePaidFromCash:flag});
+const sheetRow = rowReader({id,date:businessDate,cashSen:integer,tngSen:integer,note:nullable(text),createdAt:text,updatedAt:text});
+const lineRow = rowReader({lineId:id,lineSheetId:id,lineAmount:integer,lineCategory:oneOf(COST_CATEGORIES),lineNote:nullable(text),lineCreatedAt:text,linePaidFromCash:flag});
 const sheetStateRow = rowReader({id:nullable(id),isClosed:flag});
-const closeRow = rowReader({id,month:text<BusinessMonth>,revenueSen:integer,dailyCostSen:integer,grossSen:integer,operatingSen:integer,netSen:integer,
+const closeRow = rowReader({id,month:businessMonth,revenueSen:integer,dailyCostSen:integer,grossSen:integer,operatingSen:integer,netSen:integer,
   cashOnHandSen:nullable(integer),tngOnHandSen:nullable(integer),note:nullable(text),closedAt:text,reopenedAt:nullable(text),reopenReason:nullable(text)});
-const monthListRow = rowReader({month:text<BusinessMonth>,closeJson:nullable(text)});
-const monthRow = rowReader({month:text<BusinessMonth>,closeJson:nullable(text),cash:bigInteger,tng:bigInteger,cost:bigInteger,operating:bigInteger});
-const expenseRow = rowReader({id,month:text<BusinessMonth>,type:text<OperatingExpenseType>,amountSen:integer,note:nullable(text),createdAt:text,updatedAt:text});
-const trendRow = rowReader({date:text<BusinessDate>,cash:bigInteger,tng:bigInteger,cost:bigInteger});
+const monthListRow = rowReader({month:businessMonth,closeJson:nullable(text)});
+const monthRow = rowReader({month:businessMonth,closeJson:nullable(text),cash:bigInteger,tng:bigInteger,cost:bigInteger,operating:bigInteger});
+const expenseRow = rowReader({id,month:businessMonth,type:oneOf(OPERATING_EXPENSE_TYPES),amountSen:integer,note:nullable(text),createdAt:text,updatedAt:text});
+const trendRow = rowReader({date:businessDate,cash:bigInteger,tng:bigInteger,cost:bigInteger});
 const categoryRow = rowReader({category:oneOf(COST_CATEGORIES),amount:bigInteger});
 const historyRow = rowReader({closeJson:text});
-const sheetDateRow = rowReader({date:text<BusinessDate>});
+const sheetDateRow = rowReader({date:businessDate});
 
 export async function readDailySheet(db: Db, requestedDate?: string): Promise<CloudReads["sheets"]> {
   const todayKl = getTodayInKualaLumpur();
@@ -119,7 +119,7 @@ function monthList(rows: ReturnType<typeof monthListRow>[]) {
 }
 
 export async function readMonthPage(db: Db, page: "dashboard"|"expenses"|"close", identity: CloudIdentity, requestedMonth?: string): Promise<CloudReads[typeof page]> {
-  const current = getTodayInKualaLumpur().slice(0,7);
+  const current = monthOf(getTodayInKualaLumpur());
   const active = requestedMonth && isValidMonthStr(requestedMonth) ? sql`${requestedMonth>current?current:requestedMonth}` : sql`
     COALESCE((SELECT MAX(month) FROM (
       SELECT substr(MAX(date),1,7) AS month FROM daily_sheets WHERE date<=${`${current}-31`}

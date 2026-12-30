@@ -1,11 +1,7 @@
 export type BusinessMonth = `${number}-${number}`;
 export type BusinessDate = `${BusinessMonth}-${number}`;
 
-declare global {
-  interface String {
-    slice(this: BusinessDate, start: 0, end: 7): BusinessMonth;
-  }
-}
+export const monthOf = (date: BusinessDate): BusinessMonth => date.slice(0, 7) as BusinessMonth;
 
 const KL_TIME_ZONE = "Asia/Kuala_Lumpur";
 
