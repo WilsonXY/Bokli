@@ -169,3 +169,81 @@ it("warns before leaving Month Close with only a Close Note typed", async () => 
   expect((document.getElementById("close-note-input") as HTMLInputElement).value).toBe("Extra float");
   expect(router.state.location.pathname).toBe("/");
 });
+
+describe("the success message hides by itself", () => {
+  const month = { currentMonth: "2026-05", monthOptions: [{ month: "2026-05", status: "open" as const }], onRefresh: () => {} };
+  const screens = [
+    {
+      screen: "Daily Sheet",
+      afterMs: 3500,
+      text: t.deleteSheetSuccess,
+      element: React.createElement(DailySheetForm, {
+        date: "2026-05-15",
+        todayKl: "2026-05-15",
+        initialCashSen: 45000,
+        initialTngSen: 0,
+        initialCostLines: [],
+        savedSheet: { id: 1, updatedAt: "2026-05-15 10:00:00" },
+        isClosed: false,
+        onRefresh: () => {},
+      }),
+      succeed: () => {
+        click(t.deleteSheetBtn);
+        fireEvent.click(within(dialog(t.confirmDeleteSheetTitle)).getByRole("button", { name: t.confirmDeleteBtn }));
+      },
+    },
+    {
+      screen: "Operating Expenses",
+      afterMs: 3000,
+      text: t.addExpenseSuccess,
+      element: React.createElement(ExpensesView, {
+        ...month,
+        initialExpenses: [],
+        summary: null,
+        isClosed: false,
+        initialIsDraftOpen: true,
+      }),
+      succeed: () => {
+        type("expense-amount-input", "5");
+        click(t.addExpense);
+      },
+    },
+    {
+      screen: "Month Close",
+      afterMs: 3500,
+      text: t.closeSuccess,
+      element: React.createElement(MonthCloseView, {
+        ...month,
+        financials: { revenueSen: 0, dailyCostSen: 0, grossSen: 0, operatingSen: 0, netSen: 0 },
+        hasSheetsInMonth: true,
+      }),
+      succeed: () => {
+        type("close-cash-input", "0");
+        type("close-tng-input", "0");
+        click(t.btnPerformClose);
+      },
+    },
+  ];
+  const shown = (text: string) => screen.queryAllByText(text).some((el) => !el.classList.contains("sr-only"));
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.stubGlobal("fetch", async (input: string | Request) =>
+      Response.json(typeof input === "string" ? { id: 7, role: "Operator" } : { expense: { id: 1, month: "2026-05", type: "rental", amountSen: 500, note: null } }));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(screens)("$screen: after $afterMs ms", async ({ element, succeed, text, afterMs }) => {
+    open(element);
+    succeed();
+    for (let i = 0; i < 100 && !shown(text); i++) await act(() => new Promise((done) => setImmediate(done)));
+    expect(shown(text)).toBe(true);
+    await wait(afterMs - 100);
+    expect(shown(text)).toBe(true);
+    await wait(100);
+    expect(shown(text)).toBe(false);
+  });
+});

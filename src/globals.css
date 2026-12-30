@@ -251,12 +251,6 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Minimum touch target helper */
-.touch-target {
-  min-height: 48px;
-  min-width: 48px;
-}
-
 /* Tactile button press micro-interaction */
 .btn-tactile {
   transition:
