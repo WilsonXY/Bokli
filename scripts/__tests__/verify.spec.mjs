@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -105,4 +105,20 @@ describe("which files changed", () => {
     git("update-ref", "-d", "refs/remotes/origin/main");
     for (const start of [undefined, "0123456789", ""]) expect(() => changedFiles(repo, start)).toThrow();
   });
+
+  it("refuses a start commit that is a git option, which would compare HEAD with itself and skip checks", () => {
+    for (const start of ["--fork-point", "--octopus", "--independent"]) expect(() => changedFiles(repo, start), start).toThrow();
+  });
+});
+
+it("runs the checks when started through a symlinked folder, instead of passing without running any", () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-verify-link-"));
+  try {
+    fs.symlinkSync(path.resolve(import.meta.dirname, "../.."), path.join(folder, "bokli"));
+    const run = spawnSync(process.execPath, [path.join(folder, "bokli/scripts/verify.mjs")], { encoding: "utf8", env: { PATH: folder } });
+    expect(run.stdout).toContain("FAILED   typecheck (spawnSync npm ENOENT)");
+    expect(run.status).toBe(1);
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });

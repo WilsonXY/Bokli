@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,7 +27,7 @@ export function planChecks(files) {
 
 export function changedFiles(root, start = "origin/main") {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  const base = git("merge-base", start, "HEAD").trim();
+  const base = git("merge-base", "--", start, "HEAD").trim();
   const diff = (...args) => git("diff", "--name-only", "--no-renames", "-z", ...args);
   const lists = [diff(base, "HEAD"), diff("--cached", base), diff(base), git("ls-files", "--others", "--exclude-standard", "-z")];
   return [...new Set(lists.join("").split("\0").filter(Boolean))];
@@ -46,12 +47,13 @@ function main(start) {
     if (!run) return `skipped  ${name} (${reason})`;
     if (failed) return `NOT RUN  ${name} (stopped because ${failed} failed)`;
     console.log(`\n==> npm run ${name} (${reason})`);
-    if (spawnSync("npm", ["run", name], { cwd: root, stdio: "inherit" }).status === 0) return `passed   ${name}`;
+    const { status, signal, error } = spawnSync("npm", ["run", name], { cwd: root, stdio: "inherit" });
+    if (status === 0) return `passed   ${name}`;
     failed = name;
-    return `FAILED   ${name}`;
+    return `FAILED   ${name} (${error?.message ?? signal ?? `exit code ${status}`})`;
   });
   console.log(`\n${report.join("\n")}`);
   process.exitCode = failed ? 1 : 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv[2]);
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv[2]);
