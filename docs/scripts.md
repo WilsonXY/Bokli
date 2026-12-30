@@ -85,7 +85,9 @@ npm run verify [-- <start-commit>]
 Finds the files changed since `<start-commit>` (default: where the branch left `origin/main`), whether
 committed, staged, unstaged or untracked, and runs the npm checks they need one after another. A path it
 does not know, a config file, no changes at all or a git error means every check runs. The first failure
-stops it. Which folder needs which check is the `CHECKS` table in the script.
+stops it. Which folder needs which check is the `CHECKS` table in the script. `build` is skipped when
+`test:deploy` runs, which builds the app itself. When `node_modules` does not match `package.json` and
+`package-lock.json`, it runs `npm ci` first.
 
 ## staging-db.mjs
 

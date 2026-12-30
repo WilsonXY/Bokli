@@ -3,10 +3,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { changedFiles, planChecks } from "../verify.mjs";
+import { changedFiles, installIsCurrent, planChecks } from "../verify.mjs";
 
 const ALWAYS = ["typecheck", "lint", "test:unit", "build"];
-const EVERYTHING = ["typecheck", "lint", "test:unit", "test:d1", "test:deploy", "build"];
+const EVERYTHING = ["typecheck", "lint", "test:unit", "test:d1", "test:deploy"];
 const chosen = (files) => planChecks(files).filter((check) => check.run).map((check) => check.name);
 
 describe("which checks a changed file needs", () => {
@@ -16,7 +16,7 @@ describe("which checks a changed file needs", () => {
     ["AGENTS.md", ALWAYS],
     ["src/lib/money.ts", ["typecheck", "lint", "test:unit", "test:d1", "build"]],
     ["src/db/schema.ts", ["typecheck", "lint", "test:unit", "test:d1", "build"]],
-    ["scripts/staging-db.mjs", ["typecheck", "lint", "test:unit", "test:deploy", "build"]],
+    ["scripts/staging-db.mjs", ["typecheck", "lint", "test:unit", "test:deploy"]],
     ["workers/reads.ts", EVERYTHING],
     ["drizzle/0000_smooth_boomer.sql", EVERYTHING],
   ])("%s", (file, checks) => {
@@ -40,6 +40,56 @@ describe("which checks a changed file needs", () => {
   it("says why a check is skipped", () => {
     expect(planChecks(["src/main.tsx"]).find((check) => check.name === "test:deploy"))
       .toEqual({ name: "test:deploy", run: false, reason: "no change in workers/, drizzle/, scripts/" });
+  });
+});
+
+it("does not build twice: test:deploy builds the app itself", () => {
+  expect(planChecks(["workers/reads.ts"]).find((check) => check.name === "build"))
+    .toEqual({ name: "build", run: false, reason: "test:deploy builds the app" });
+  expect(fs.readFileSync(path.join(import.meta.dirname, "build-app.mjs"), "utf8")).toContain('["run", "build"]');
+});
+
+describe("whether npm ci can be skipped", () => {
+  let folder;
+  const lock = { "": { name: "bokli", dependencies: { a: "^1.0.0" } }, "node_modules/a": { version: "1.0.0", integrity: "sha512-a" }, "node_modules/mac-only": { version: "1.0.0", integrity: "sha512-m", optional: true } };
+  const installed = { "node_modules/a": lock["node_modules/a"] };
+  const write = (file, packages) => fs.writeFileSync(path.join(folder, file), JSON.stringify({ packages }));
+
+  beforeEach(() => {
+    folder = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-install-"));
+    fs.mkdirSync(path.join(folder, "node_modules"));
+    fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify(lock[""]));
+    write("package-lock.json", lock);
+    write("node_modules/.package-lock.json", installed);
+  });
+  afterEach(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+  it("skips it when npm's own record of the install matches the lock file, leaving out packages for other systems", () => {
+    expect(installIsCurrent(folder)).toBe(true);
+  });
+
+  it.each([
+    ["another version", { "node_modules/a": { version: "2.0.0", integrity: "sha512-b" } }],
+    ["a missing package", {}],
+    ["a package the lock file no longer has", { ...installed, "node_modules/old": { version: "1.0.0" } }],
+  ])("installs again after %s", (_, packages) => {
+    write("node_modules/.package-lock.json", packages);
+    expect(installIsCurrent(folder)).toBe(false);
+  });
+
+  it("installs again when package.json changed without the lock file", () => {
+    fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify({ name: "bokli", dependencies: { a: "^2.0.0" } }));
+    expect(installIsCurrent(folder)).toBe(false);
+  });
+
+  it("installs again when an interrupted install left half a record", () => {
+    fs.writeFileSync(path.join(folder, "node_modules/.package-lock.json"), '{"packages": {"node_mod');
+    expect(installIsCurrent(folder)).toBe(false);
+  });
+
+  it("installs when nothing is installed", () => {
+    fs.rmSync(path.join(folder, "node_modules"), { recursive: true });
+    expect(installIsCurrent(folder)).toBe(false);
   });
 });
 
