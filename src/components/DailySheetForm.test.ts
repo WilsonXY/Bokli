@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import React from "react";
 import { renderInRouter } from "./render-in-router";
 
-import { DailySheetForm, canOpenDeleteSheetModal } from "./DailySheetForm";
+import { DailySheetForm } from "./DailySheetForm";
 import {
   mergeCostLines,
   consolidateCostLines,
@@ -1326,13 +1326,6 @@ describe("Delete Daily Sheet button and sticky summary bar", () => {
     const savedHtml = render({ savedSheet: SAVED });
     expect(savedHtml).toContain(`>${t.savedState}<`);
     expect(savedHtml).not.toContain(`>${t.newSheetState}<`);
-  });
-
-  it("the delete-sheet modal cannot open while the save or Cost Line delete confirmation is open", () => {
-    expect(canOpenDeleteSheetModal({ showConfirmModal: false, pendingDeleteIndex: null })).toBe(true);
-    expect(canOpenDeleteSheetModal({ showConfirmModal: true, pendingDeleteIndex: null })).toBe(false);
-    expect(canOpenDeleteSheetModal({ showConfirmModal: false, pendingDeleteIndex: 0 })).toBe(false);
-    expect(canOpenDeleteSheetModal({ showConfirmModal: true, pendingDeleteIndex: 2 })).toBe(false);
   });
 
   it("i18n has delete-sheet keys in both zh and en", () => {

@@ -3,9 +3,9 @@ import { useNavigate } from "react-router";
 import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput } from "@/lib/money";
 import { checkUnconfirmed, save } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
-import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useSuccessMessage } from "@/lib/use-success-message";
+import { Dialog } from "@/components/Dialog";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import type { OperatingExpenseType } from "@/lib/vocab";
@@ -300,7 +300,6 @@ export function ExpensesView({
     returnFocusTo: HTMLElement | null;
     isMonthSwitch: boolean;
   } | null>(null);
-  const discardModalRef = useRef<HTMLDivElement | null>(null);
 
   const isDraftDirty =
     isDraftOpen &&
@@ -358,27 +357,10 @@ export function ExpensesView({
     return () => ro?.disconnect();
   }, [pendingDeleteExpense]);
 
-  useModalFocusTrap({
-    isOpen: pendingNavigation !== null,
-    containerRef: discardModalRef,
-    onClose: keepEditing,
-    returnFocusTo: pendingNavigation?.returnFocusTo ?? null,
-    fallbackFocusRef: amountInputRef,
-  });
-
-  useModalFocusTrap({
-    isOpen: pendingDeleteExpense !== null,
-    containerRef: deleteExpenseModalRef,
-    onClose: () => {
-      setDeleteExpenseError(null);
-      setPendingDeleteExpense(null);
-    },
-    canClose: deletingKey === null,
-    returnFocusTo: deleteExpenseTriggerRef.current,
-    // With the add form open its button is gone; fall back to the form's field.
-    fallbackFocusRef: isDraftOpen ? amountInputRef : addExpenseBtnRef,
-    suppressFocusRestore: pendingNavigation !== null,
-  });
+  const closeDeleteExpense = () => {
+    setDeleteExpenseError(null);
+    setPendingDeleteExpense(null);
+  };
 
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
@@ -940,29 +922,21 @@ export function ExpensesView({
         </section>
       </div>
 
-      {pendingDeleteExpense && (
-        <div
-          ref={deleteExpenseModalRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-delete-expense-title"
-          aria-describedby="confirm-delete-expense-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down focus:outline-none"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && deletingKey === null) {
-              setDeleteExpenseError(null);
-              setPendingDeleteExpense(null);
-            }
-          }}
-        >
-          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {deletingKey !== null ? t.deleting : ""}
-          </span>
-          <div
-            aria-busy={deletingKey !== null}
-            className="w-full max-w-sm max-h-[calc(100dvh-2rem)] flex flex-col bg-surface rounded-2xl p-6 shadow-popover border border-surface-border gap-5 overflow-hidden"
-          >
+      <Dialog
+        open={pendingDeleteExpense !== null}
+        id="confirm-delete-expense"
+        onClose={closeDeleteExpense}
+        busy={deletingKey !== null}
+        busyText={t.deleting}
+        dialogRef={deleteExpenseModalRef}
+        tabIndex={-1}
+        returnFocusTo={deleteExpenseTriggerRef.current}
+        fallbackFocusRef={isDraftOpen ? amountInputRef : addExpenseBtnRef}
+        suppressFocusRestore={pendingNavigation !== null}
+        boxClassName="max-w-sm flex flex-col gap-5 overflow-hidden"
+      >
+        {pendingDeleteExpense && (
+          <>
             <div className="flex items-center gap-3.5 shrink-0">
               <div className="w-11 h-11 rounded-xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -1038,10 +1012,7 @@ export function ExpensesView({
                 type="button"
                 autoFocus
                 disabled={deletingKey !== null}
-                onClick={() => {
-                  setDeleteExpenseError(null);
-                  setPendingDeleteExpense(null);
-                }}
+                onClick={closeDeleteExpense}
                 className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli disabled:opacity-50 cursor-pointer"
               >
                 {t.cancel}
@@ -1055,65 +1026,57 @@ export function ExpensesView({
                 {deletingKey !== null ? t.deleting : t.confirmDeleteBtn}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Dialog>
 
-      {pendingNavigation !== null && (
-        <div
-          ref={discardModalRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="discard-expense-title"
-          aria-describedby="discard-expense-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) keepEditing();
-          }}
-        >
-          <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
-            <div className="space-y-1.5">
-              <h3 id="discard-expense-title" className="text-lg font-bold text-ink-primary">
-                {t.discardUnsavedTitle}
-              </h3>
-              <p id="discard-expense-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
-                {pendingNavigation.isMonthSwitch
-                  ? t.discardUnsavedExpenseMonthDesc
-                  : t.discardUnsavedExpenseDesc}
-              </p>
-            </div>
-
-            <div className="flex items-stretch gap-2.5 pt-1">
-              <button
-                type="button"
-                autoFocus
-                onClick={keepEditing}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
-              >
-                {t.keepEditingBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingNavigation(null);
-                  setIsDraftOpen(false);
-                  setNewType(initialNewType);
-                  setAmountInput("");
-                  setNoteInput("");
-                  setAmountError(false);
-                  setNoteError(false);
-                  leave();
-                }}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
-              >
-                {pendingNavigation.isMonthSwitch
-                  ? t.discardAndSwitchMonthBtn
-                  : t.discardAndSwitchBtn}
-              </button>
-            </div>
-          </div>
+      <Dialog
+        open={pendingNavigation !== null}
+        id="discard-expense"
+        onClose={keepEditing}
+        returnFocusTo={pendingNavigation?.returnFocusTo ?? null}
+        fallbackFocusRef={amountInputRef}
+      >
+        <div className="space-y-1.5">
+          <h3 id="discard-expense-title" className="text-lg font-bold text-ink-primary">
+            {t.discardUnsavedTitle}
+          </h3>
+          <p id="discard-expense-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
+            {pendingNavigation?.isMonthSwitch
+              ? t.discardUnsavedExpenseMonthDesc
+              : t.discardUnsavedExpenseDesc}
+          </p>
         </div>
-      )}
+
+        <div className="flex items-stretch gap-2.5 pt-1">
+          <button
+            type="button"
+            autoFocus
+            onClick={keepEditing}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+          >
+            {t.keepEditingBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPendingNavigation(null);
+              setIsDraftOpen(false);
+              setNewType(initialNewType);
+              setAmountInput("");
+              setNoteInput("");
+              setAmountError(false);
+              setNoteError(false);
+              leave();
+            }}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+          >
+            {pendingNavigation?.isMonthSwitch
+              ? t.discardAndSwitchMonthBtn
+              : t.discardAndSwitchBtn}
+          </button>
+        </div>
+      </Dialog>
       </div>
     </>
   );

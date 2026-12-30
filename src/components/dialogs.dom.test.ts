@@ -189,3 +189,44 @@ describe("leaving the Daily Sheet with a dialog open", () => {
     },
   );
 });
+
+describe("focus after a dialog whose button is gone", () => {
+  const confirm = async (reply: unknown) => {
+    answer = async () => Response.json(reply);
+    const box = opened()[0];
+    fireEvent.click(within(box).getAllByRole("button").at(-1)!);
+    for (let i = 0; i < 100 && opened().length; i++) await settled();
+    expect(opened()).toEqual([]);
+  };
+
+  it("after a save, goes to the day's result, never to a number field that opens the keyboard", async () => {
+    show(sheet());
+    type("cash-input", "500");
+    fireEvent.click(button(t.saveSheet));
+    await confirm({ sheet: { id: 1, date: "2026-05-15", cashSen: 50000, tngSen: 12050, updatedAt: "2026-05-15 11:00:00" }, costLines: [] });
+    expect((button(t.saveSheet) as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement!.tagName).toBe("DIV");
+    expect(document.activeElement!.textContent).toContain(t.grossProfit);
+  });
+
+  it("after deleting the Daily Sheet, goes to Cash Revenue", async () => {
+    show(sheet());
+    fireEvent.click(button(t.deleteSheetBtn));
+    await confirm({ deleted: true });
+    expect(document.activeElement).toBe(byId("cash-input"));
+  });
+
+  it("after deleting a Cost Line, goes to the button that adds one", async () => {
+    show(sheet());
+    fireEvent.click(button(`${t.delete} ${t.catGas} RM 12.50`));
+    await confirm({});
+    expect(document.activeElement).toBe(button(t.addCostLine));
+  });
+
+  it("after deleting an Operating Expense with the add form open, goes to the form's amount, as the add button is not there", async () => {
+    show(expenses());
+    fireEvent.click(button(new RegExp(`^${t.delete} ${t.catRental}`)));
+    await confirm({ deleted: 1 });
+    expect(document.activeElement).toBe(byId("expense-amount-input"));
+  });
+});
