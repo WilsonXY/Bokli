@@ -44,7 +44,7 @@ INSERT INTO operating_expenses(month,type,amount_sen,note) VALUES
 
 const freePort = () => new Promise((resolve) => {
   const probe = net.createServer().listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
+    const port = probe.address()["port"];
     probe.close(() => resolve(port));
   });
 });
@@ -101,7 +101,7 @@ async function waitUntilReady(child, baseURL, { arrivals, log }) {
   }
 }
 
-export async function startCloudLocal({ port, testIdentity = false, build = true, publicOrigin, prepareIn, preparedIn } = {}) {
+export async function startCloudLocal({ port = undefined, testIdentity = false, build = true, publicOrigin = undefined, prepareIn = undefined, preparedIn = undefined } = {}) {
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error(`Bad --port: ${port}`);
   const upstream = publicOrigin && new URL(publicOrigin).origin;
   if (prepareIn) fs.mkdirSync(prepareIn, { recursive: true });

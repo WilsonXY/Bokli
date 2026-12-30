@@ -58,7 +58,7 @@ const eslintConfig = [
     rules: {
       "no-empty": "error",
       "no-restricted-syntax": ["error", {
-        selector: "CatchClause > BlockStatement[body.length=0], CallExpression[callee.property.name='catch'] > :function > BlockStatement[body.length=0]",
+        selector: "CatchClause > BlockStatement[body.length=0], CallExpression[callee.property.name='catch'] > :function > BlockStatement[body.length=0], CallExpression[callee.property.name='then'] > :function:nth-child(2) > BlockStatement[body.length=0]",
         message: "This drops the error, with or without a comment inside: handle it, report it, or return a value that says what happens instead.",
       }, ...["Literal[value", "TemplateElement[value.raw"].map((text) => ({
         selector: `${text}=/min-[hw]-\\[4[48]px\\]/]`,

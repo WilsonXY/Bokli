@@ -14,7 +14,7 @@ export default async function flow({ page, shot }) {
     for (const [path, englishText] of Object.entries(pages)) {
       await page.goto(path);
       if (lang === "EN") await page.getByText(englishText).first().waitFor();
-      else await page.locator("[aria-busy]").waitFor({ state: "detached" }).catch((err) => console.warn(`${path} still shows its loading state:`, err.message));
+      else await page.locator("[aria-busy]").waitFor({ state: "detached" }).catch((err) => console.warn(`${path} still shows its loading state:`, err?.message ?? err));
       await shot(`${lang === "EN" ? "en" : "zh"}${path.replace("/", "-") || "-"}`.replace(/-$/, "-sheet"));
     }
   }

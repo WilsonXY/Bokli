@@ -35,7 +35,7 @@ it("knows which requests reached the server, also one it never answers, and does
   server = await start();
   const { hostname, port } = new URL(server.baseURL);
   const before = Date.now();
-  const socket = net.connect(port, hostname);
+  const socket = net.connect(Number(port), hostname);
   try {
     socket.write(`POST /api/cloud-v1/sheets?never=ends HTTP/1.1\r\nHost: ${hostname}:${port}\r\nContent-Length: 9\r\n\r\n{`);
     const url = `${server.baseURL}/api/cloud-v1/sheets?never=ends`;

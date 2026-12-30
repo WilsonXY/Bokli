@@ -11,7 +11,8 @@
     "test:unit": "vitest run --max-workers=1 --project unit --project clicks",
     "test:deploy": "vitest run --max-workers=1 --project deploy --project staging-db",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.scripts.json",
+    "verify": "node scripts/verify.mjs",
     "lint": "eslint . --max-warnings=0",
     "db:generate": "drizzle-kit generate",
     "test:d1": "vitest run --config workers/d1-tests/vitest.config.ts --max-workers=1 && vitest run --config workers/api-tests/vitest.config.ts --max-workers=1"

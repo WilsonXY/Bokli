@@ -76,6 +76,17 @@ Change them together, and never copy them from what the app shows.
 the page header and where the content starts: their cards change height with language and data, so
 Katte chose not to mirror every card.
 
+## verify.mjs
+
+```bash
+npm run verify [-- <start-commit>]
+```
+
+Finds the files changed since `<start-commit>` (default: where the branch left `origin/main`), whether
+committed, staged, unstaged or untracked, and runs the npm checks they need one after another. A path it
+does not know, a config file, no changes at all or a git error means every check runs. The first failure
+stops it. Which folder needs which check is the `CHECKS` table in the script.
+
 ## staging-db.mjs
 
 Guards and resets the staging database (`env.staging` in `workers/wrangler.json`).

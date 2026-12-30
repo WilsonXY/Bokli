@@ -37,7 +37,7 @@ function watchPicks(isTaken) {
 }
 
 const takePort = () => new Promise((resolve) => {
-  const stranger = net.createServer(answerAsStranger).listen(0, "127.0.0.1", () => resolve(stranger.address().port));
+  const stranger = net.createServer(answerAsStranger).listen(0, "127.0.0.1", () => resolve(stranger.address()["port"]));
   strangers.push(stranger);
 });
 
