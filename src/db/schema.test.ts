@@ -19,21 +19,18 @@ import {
 } from "./schema";
 
 
-let tmpDir: string;
 type Db = BetterSQLite3Database<typeof schema>;
 let db: Db;
 let sqlite: Database.Database;
 
-function openDb(dbPath: string): { db: Db; sqlite: Database.Database } {
-  const raw = new Database(dbPath);
+function openDb(): { db: Db; sqlite: Database.Database } {
+  const raw = new Database(":memory:");
   raw.pragma("foreign_keys = ON");
   return { db: drizzle(raw, { schema }), sqlite: raw };
 }
 
 beforeAll(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-test-"));
-  const dbPath = path.join(tmpDir, "test.db");
-  const opened = openDb(dbPath);
+  const opened = openDb();
   db = opened.db;
   sqlite = opened.sqlite;
   migrate(db, { migrationsFolder: path.resolve(process.cwd(), "drizzle") });
@@ -41,7 +38,6 @@ beforeAll(() => {
 
 afterAll(() => {
   sqlite.close();
-  fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
 describe("schema sanity", () => {
@@ -433,8 +429,7 @@ describe("migration 0007 (CHECK tightening table rebuild)", () => {
       const pre = path.join(dir, "drizzle-pre");
       copyMigrationsBefore("0007_ordinary_jasper_sitwell", pre);
 
-      const dbPath = path.join(dir, "mig.db");
-      const opened = openDb(dbPath);
+      const opened = openDb();
       const raw = opened.sqlite;
       try {
         migrate(opened.db, { migrationsFolder: pre });
