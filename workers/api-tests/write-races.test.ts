@@ -122,7 +122,10 @@ it("writes each Month Close event in the same batch as its month_closes change, 
   const lost=instrument(env.BOKLI_DB,undefined,()=>{throw new Error("reply lost after commit");}).binding;
   expect((await f.send("close","POST",close,"lost-close",f.mom,lost)).status).toBe(503);
   expect((await f.send("close/reopen","POST",{month:"2026-01",reason:"lost"},"lost-reopen",f.admin,lost)).status).toBe(503);
-  expect((await env.BOKLI_DB.prepare("SELECT action FROM month_close_events ORDER BY id").all()).results).toEqual([{action:"close"},{action:"reopen"}]);
+  expect(await env.BOKLI_DB.prepare("SELECT reopened_at IS NOT NULL AS reopened FROM month_closes").first()).toEqual({reopened:1});
+  expect((await f.send("close","POST",close,"lost-reclose",f.mom,lost)).status).toBe(503);
+  expect(await env.BOKLI_DB.prepare("SELECT reopened_at IS NOT NULL AS reopened FROM month_closes").first()).toEqual({reopened:0});
+  expect((await env.BOKLI_DB.prepare("SELECT action FROM month_close_events ORDER BY id").all()).results).toEqual([{action:"close"},{action:"reopen"},{action:"close"}]);
 });
 it("refuses a bulk expense deletion spanning locked and open months without partial deletion",async()=>{
   const a=await (await f.send("expenses","POST",expense,"expense-a")).json() as any;
