@@ -162,7 +162,7 @@ describe("Month Close", () => {
     expect(body.warning).toBeUndefined();
   });
 
-  it("snapshots exactly the figures the Month Close and Operating Expenses pages preview", async () => {
+  it("snapshots exactly the figures the Month Close and Operating Expenses pages preview, because those are what the Operator reviewed", async () => {
     const f = await january();
     await f.run("sheet.save", day("2026-01-09", [line("restock",1234),line("other",5,"ice")], 77, 0));
     const db = createD1Adapter(env.BOKLI_DB);

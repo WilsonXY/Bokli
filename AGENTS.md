@@ -8,8 +8,8 @@ Human = Katte; only he merges, deploys, and approves PRs.
 
 ## Where it runs
 Production is Cloudflare only: static pages from `npm run build` (`out/`), the
-Worker in `workers/`, and the D1 database `bokli`. The laptop server was retired
-on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
+Worker in `workers/`, and the D1 database `bokli`. `docs/runbook-cloud.md` covers
+deploys, backups and restores.
 - Never run a command against the remote D1 database (`--remote`) unless Katte
   asked for it in this task. This includes staging, which CI resets itself. Use `npm run cloud:local` or the tests (fake data).
 - The Worker is the only implementation of the bookkeeping rules. Test a rule
@@ -22,13 +22,10 @@ on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 npm run verify
 ```
 
-It runs the checks your changes since `origin/main` need, stops at the first failure and lists
-what ran and what it skipped. In a copy without `origin/main` (a remote box) it runs everything,
-unless you pass the commit your branch started from:
+In a copy without `origin/main` (a remote box) it runs everything, unless you pass the commit
+your branch started from:
 `npm run verify -- "$(git merge-base origin/main HEAD)"`.
 Tests that click or type go in `*.dom.test.ts` (jsdom).
-
-Commits run `.githooks/pre-commit`: `eslint --fix` on fully staged JS/TS files, blocking on any error or warning left; partly staged files are skipped and left to CI (`npm ci` turns it on).
 
 UI or user-visible changes also need proof of the changed interaction:
 `node scripts/cloud-verify.mjs <flow.mjs> [mom|katte] [--mobile]`. It builds, starts
@@ -46,8 +43,7 @@ browser: phone size on PRs, desktop on `main`; skipped for docs- or test-only PR
 as decided by `app-changed`). On `main` a last job, `staging`, deploys to
 https://bokli-staging.ktte.me (real Cloudflare, fake data) and runs the same flows there;
 a release tag is refused unless it passed on that commit (`docs/runbook-cloud.md`).
-A flow fails on any page error or Worker 5xx. A PR is not done until `gh pr checks`
-is green.
+A PR is not done until `gh pr checks` is green.
 
 ## Git & deploy (hard rules)
 - Never commit straight to `main`; never push without the checks above passing.
@@ -61,12 +57,7 @@ independent review, commit, push, open the PR against `main`, fix CI and review
 comments, then report. Don't stop to ask permission to commit, push the feature
 branch, or open the PR; merge and deploy stay with Katte (see Git & deploy).
 
-Start with the `full-cycle` skill; it owns the order of steps. Then use:
-- Bug or failing test, cause unknown → `systematic-debugging`
-- New behaviour or bug fix → `test-driven-development`
-- Test or build over a minute → `long-running-commands`
-- Before opening a PR → `requesting-code-review`
-- Commit, PR, CI, review comments → `github`
+Start with the `full-cycle` skill; it owns the order of steps.
 
 The skills are installed at user level on this machine (`~/.claude/skills`).
 Skill details live in the skills, not in this file.

@@ -117,6 +117,13 @@ it("rolls back close audit, snapshot and receipt for every batch position",async
   }
   console.log("STAGE4_CLOSE_FAULT_POSITIONS",JSON.stringify({positions:count+1,runtimeConstraint:true}));
 },120000);
+it("writes each Month Close event in the same batch as its month_closes change, so a reply lost after the commit leaves no gap in the history",async()=>{
+  await f.send("sheets","POST",daily,"first");
+  const lost=instrument(env.BOKLI_DB,undefined,()=>{throw new Error("reply lost after commit");}).binding;
+  expect((await f.send("close","POST",close,"lost-close",f.mom,lost)).status).toBe(503);
+  expect((await f.send("close/reopen","POST",{month:"2026-01",reason:"lost"},"lost-reopen",f.admin,lost)).status).toBe(503);
+  expect((await env.BOKLI_DB.prepare("SELECT action FROM month_close_events ORDER BY id").all()).results).toEqual([{action:"close"},{action:"reopen"}]);
+});
 it("refuses a bulk expense deletion spanning locked and open months without partial deletion",async()=>{
   const a=await (await f.send("expenses","POST",expense,"expense-a")).json() as any;
   const b=await (await f.send("expenses","POST",{...expense,month:"2026-02"},"expense-b")).json() as any;
