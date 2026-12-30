@@ -190,6 +190,22 @@ describe("leaving the Daily Sheet with a dialog open", () => {
   );
 });
 
+it.each(dialogs.filter(({ dialog }) => ["save the Daily Sheet", "delete a Cost Line"].includes(dialog)))(
+  "keeps Delete Daily Sheet from replacing the open dialog to $dialog",
+  async ({ prepare, open }) => {
+    show(sheet());
+    await settled();
+    prepare?.();
+    const deleteSheet = button(t.deleteSheetBtn) as HTMLButtonElement;
+    expect(deleteSheet.disabled).toBe(false);
+    await open();
+    const [box] = opened();
+    expect(deleteSheet.disabled).toBe(true);
+    fireEvent.click(deleteSheet);
+    expect(opened()).toEqual([box]);
+  },
+);
+
 describe("focus after a dialog whose button is gone", () => {
   const confirm = async (reply: unknown) => {
     answer = async () => Response.json(reply);
