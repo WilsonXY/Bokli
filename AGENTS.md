@@ -19,15 +19,14 @@ on 2026-11-01. `docs/runbook-cloud.md` covers deploys, backups and restores.
 
 ## Verification (before claiming any change done)
 ```bash
-npm run typecheck
-npm run lint           # ESLint, zero warnings allowed
-npm run test:unit      # fast (~20 s); tests that click or type go in *.dom.test.ts (jsdom)
-npm run test:d1        # Worker + local D1 tests: when touching workers/, drizzle/,
-                       # src/db/ or src/lib/
-npm run test:deploy    # Worker bundle, migration folder + local server start: when
-                       # touching workers/, drizzle/, scripts/, package*.json or .nvmrc
-npm run build          # static pages into out/
+npm run verify
 ```
+
+It runs the checks your changes since `origin/main` need, stops at the first failure and lists
+what ran and what it skipped. In a copy without `origin/main` (a remote box) it runs everything,
+unless you pass the commit your branch started from:
+`npm run verify -- "$(git merge-base origin/main HEAD)"`.
+Tests that click or type go in `*.dom.test.ts` (jsdom).
 
 Commits run `.githooks/pre-commit`: `eslint --fix` on fully staged JS/TS files, blocking on any error or warning left; partly staged files are skipped and left to CI (`npm ci` turns it on).
 

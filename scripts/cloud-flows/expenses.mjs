@@ -99,8 +99,7 @@ async function unconfirmedAddsAreCheckedOncePerLoad(page, shot) {
 
   await addWithLostReply(page, "Utilities", "4");
   await cancel();
-  let release;
-  const held = new Promise((r) => { release = r; });
+  const { promise: held, resolve: release } = Promise.withResolvers();
   await page.route("**/api/cloud-v1/operations/status*", async (route) => { await held; await route.continue(); });
   await page.reload();
   await (await draft(page, "Monthly Wages", "6")).click();

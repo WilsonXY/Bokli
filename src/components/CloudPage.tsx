@@ -199,7 +199,7 @@ export function CloudPage<P>({ param, load, render, skeleton = <Skeleton /> }: C
             });
           });
         }}
-        className="shrink-0 min-h-[44px] w-full sm:w-auto sm:min-w-[8.5rem] px-4 rounded-xl border border-finance-loss-border bg-surface hover:bg-surface-subtle text-finance-loss font-semibold text-sm btn-tactile inline-flex items-center justify-center gap-1.5 cursor-pointer aria-disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
+        className="shrink-0 min-h-tap-compact w-full sm:w-auto sm:min-w-[8.5rem] px-4 rounded-xl border border-finance-loss-border bg-surface hover:bg-surface-subtle text-finance-loss font-semibold text-sm btn-tactile inline-flex items-center justify-center gap-1.5 cursor-pointer aria-disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
       >
         {retrying && (
           <svg aria-hidden="true" className="w-3.5 h-3.5 shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none">

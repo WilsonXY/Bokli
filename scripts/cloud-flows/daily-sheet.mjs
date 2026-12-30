@@ -215,8 +215,7 @@ async function leavingAfterStayingGoesToTheNewPlace(page) {
 async function backWaitsForASave(page) {
   await tapLink(page, "Daily Sheet");
   await page.locator("#cash-input").fill("78");
-  let releaseSave;
-  const held = new Promise((resolve) => { releaseSave = resolve; });
+  const { promise: held, resolve: releaseSave } = Promise.withResolvers();
   await page.route("**/api/cloud-v1/sheets", async (route) => {
     if (route.request().method() === "POST") await held;
     await route.continue();
@@ -443,8 +442,7 @@ export default async function flow({ page, shot, openAs }) {
   await costRows(page).first().click();
   await refusedDeleteShowsOtherDevice(page, other, "300", shot);
 
-  let releaseRefresh;
-  const held = new Promise((resolve) => { releaseRefresh = resolve; });
+  const { promise: held, resolve: releaseRefresh } = Promise.withResolvers();
   await page.route("**/api/cloud-v1/sheets", async (route) => {
     if (route.request().method() === "GET") await held;
     await route.continue();
