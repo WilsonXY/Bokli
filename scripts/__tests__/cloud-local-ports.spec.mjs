@@ -4,6 +4,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { startCloudLocal } from "../cloud-local.mjs";
+import { preparedIn } from "./build-app.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-ports-"));
 const realClose = net.Server.prototype.close;
@@ -41,7 +42,7 @@ const takePort = () => new Promise((resolve) => {
   strangers.push(stranger);
 });
 
-const start = (options) => startCloudLocal({ testIdentity: true, build: false, ...options });
+const start = (options) => startCloudLocal({ testIdentity: true, preparedIn, build: false, ...options });
 const portOf = ({ baseURL }) => Number(new URL(baseURL).port);
 
 it("moves to new ports when the chosen server port is taken before the server starts", async () => {
