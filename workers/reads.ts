@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
-import { monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
+import { monthClosedSql, monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
 import { getTodayInKualaLumpur } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { resolveActiveMonthView } from "../src/lib/months";
@@ -26,7 +26,7 @@ export async function readDailySheet(db: Db, requestedDate?: string): Promise<Cl
     lineId:string|null;lineSheetId:string;lineAmount:string;lineCategory:string;lineNote:string|null;lineCreatedAt:string;linePaidFromCash:number}>(sql`
     SELECT CAST(s.id AS TEXT) AS id,s.date,CAST(s.cash_sen AS TEXT) AS cashSen,CAST(s.tng_sen AS TEXT) AS tngSen,
       s.note,s.created_at AS createdAt,s.updated_at AS updatedAt,
-      CASE WHEN c.id IS NOT NULL AND (c.reopened_at IS NULL OR c.reopened_at='') THEN 1 ELSE 0 END AS isClosed,
+      CASE WHEN c.id IS NOT NULL AND ${monthClosedSql} THEN 1 ELSE 0 END AS isClosed,
       CAST(l.id AS TEXT) AS lineId,CAST(l.daily_sheet_id AS TEXT) AS lineSheetId,CAST(l.amount_sen AS TEXT) AS lineAmount,
       l.category AS lineCategory,l.note AS lineNote,l.created_at AS lineCreatedAt,l.paid_from_cash AS linePaidFromCash
     FROM (SELECT ${date} AS date) target LEFT JOIN daily_sheets s ON s.date=target.date
@@ -67,7 +67,7 @@ interface MonthRow extends MonthListRow { cash:string;tng:string;cost:string;ope
 function monthsQuery(current: string) {
   return sql`
     WITH closed AS MATERIALIZED (
-      SELECT month FROM month_closes WHERE month<=${current} AND (reopened_at IS NULL OR reopened_at='')
+      SELECT month FROM month_closes WHERE month<=${current} AND ${monthClosedSql}
     ),
     open_sheets AS MATERIALIZED (
       SELECT id,substr(date,1,7) AS month FROM daily_sheets

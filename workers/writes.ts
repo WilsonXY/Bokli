@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
-import { monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
+import { monthClosedSql, monthFigures, monthTotalsQuery, type MonthTotals } from "./month-figures";
 import type { D1Database } from "@cloudflare/workers-types";
 import { ApiError, normalizeEmail, type CloudIdentity, type WorkerEnv } from "./auth";
 import { getTodayInKualaLumpur } from "../src/lib/datetime";
@@ -128,6 +128,7 @@ const guardErrors: Record<string,[number,ApiErrorCode]> = {
   BOKLI_ALREADY_OPEN:[400,"saveError"], BOKLI_STALE_CLOSE:[409,"closeChanged"], BOKLI_EMPTY_MONTH:[400,"saveError"], BOKLI_VARIANCE_NOTE:[400,"varianceNoteRequired"],
   BOKLI_RESULT_MISSING:[503,"outcomeUnknown"], BOKLI_OPERATION_CONFLICT:[409,"operationConflict"],
   BOKLI_EXPENSE_OVERFLOW:[400,"invalidAmount"],
+  BOKLI_INVALID_DATE:[400,"saveError"], BOKLI_INVALID_MONTH:[400,"saveError"], BOKLI_INVALID_SEN:[400,"saveError"], BOKLI_GROSS_MISMATCH:[400,"saveError"],
 };
 /** Exact registered errors only: substring lookalikes remain unknown outcomes. */
 function writeGuardError(error: unknown): WriteError | undefined {
@@ -225,7 +226,7 @@ const deleteSheet: Run = async (db, {identity, email}, key, body) => {
   const id = parsedId.id;
   return commit(db,identity,email,"sheet.delete",key,JSON.stringify({date:businessDate,id,updatedAt}),(pending,guard)=>[
     guard(sql`NOT EXISTS(SELECT 1 FROM daily_sheets WHERE date=${businessDate})`,"BOKLI_NOT_FOUND"),
-    guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessDate.slice(0,7)} AND (reopened_at IS NULL OR reopened_at=''))`,"BOKLI_MONTH_LOCKED"),
+    guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessDate.slice(0,7)} AND ${monthClosedSql})`,"BOKLI_MONTH_LOCKED"),
     guard(sql`NOT EXISTS(SELECT 1 FROM daily_sheets WHERE date=${businessDate} AND id=${id} AND updated_at=${updatedAt})`,"BOKLI_SHEET_CHANGED"),
     sql`DELETE FROM daily_sheets WHERE date=${businessDate} AND id=${id} AND updated_at=${updatedAt} AND ${pending}`,
     sql`UPDATE cloud_operation_receipts SET status=200,result=json_object('deleted',json('true'),'date',${businessDate})
@@ -287,7 +288,7 @@ const closeMonth: Run = async (db, {identity, email}, key, body) => {
     const revenueSen=Number(revenue),dailyCostSen=Number(cost),gross=Number(grossSen),operatingSen=Number(operating),net=Number(netSen);
     try {
       return await commit(db,identity,email,"month.close",key,payload,(pending,guard)=>[
-        guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND (reopened_at IS NULL OR reopened_at=''))`,"BOKLI_MONTH_LOCKED"),
+        guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND ${monthClosedSql})`,"BOKLI_MONTH_LOCKED"),
         guard(sql`EXISTS(SELECT 1 FROM (${monthTotalsQuery(sql`${businessMonth}`)}) live WHERE cash<>${snapshot.cash} OR tng<>${snapshot.tng} OR cost<>${snapshot.cost} OR operating<>${snapshot.operating} OR sheetCount<>${snapshot.sheetCount})`,"BOKLI_STALE_CLOSE"),
         guard(sql`${snapshot.sheetCount}='0' AND ${confirmEmpty?1:0}=0`,"BOKLI_EMPTY_MONTH"),
         guard(sql`${r.balanced?1:0}=0 AND ${trimmed} IS NULL`,"BOKLI_VARIANCE_NOTE"),
@@ -317,7 +318,7 @@ const reopenMonth: Run = async (db, {identity, email}, key, body) => {
   const at = new Date().toISOString();
   return commit(db,identity,email,"month.reopen",key,JSON.stringify({month:businessMonth,reason}),(pending,guard)=>[
     guard(sql`NOT EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth})`,"BOKLI_NOT_FOUND"),
-    guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND reopened_at IS NOT NULL AND reopened_at<>'')`,"BOKLI_ALREADY_OPEN"),
+    guard(sql`EXISTS(SELECT 1 FROM month_closes WHERE month=${businessMonth} AND NOT (${monthClosedSql}))`,"BOKLI_ALREADY_OPEN"),
     sql`UPDATE month_closes SET reopened_at=${at},reopen_reason=${reason} WHERE month=${businessMonth} AND ${pending}`,
     sql`INSERT INTO month_close_events(month,action,at,reason,snapshot,actor_user_id,actor_role)
       SELECT c.month,'reopen',c.reopened_at,c.reopen_reason,${closeJson},${identity.id},${identity.role} FROM month_closes c WHERE c.month=${businessMonth} AND ${pending}`,
