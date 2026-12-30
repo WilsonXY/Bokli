@@ -1,4 +1,4 @@
-import { sumSen } from "../src/lib/money";
+import { sumSen, type Sen } from "../src/lib/money";
 import type { BusinessDate, BusinessMonth } from "../src/lib/datetime";
 import { ApiError } from "./api-error";
 
@@ -13,6 +13,7 @@ export const businessMonth = shaped<BusinessMonth>(/^\d{4}-\d{2}$/);
 export const flag: Kind<boolean> = value => value === 0 || value === 1 ? value === 1 : refuse();
 const decimal = shaped<string>(/^-?\d+$/);
 export const bigInteger: Kind<bigint> = value => sumSen([BigInt(decimal(value))]);
+export const sen: Kind<Sen> = value => Number(bigInteger(value));
 export const integer: Kind<number> = value => {
   const result = Number(decimal(value));
   return Number.isSafeInteger(result) ? result : Number(bigInteger(value));

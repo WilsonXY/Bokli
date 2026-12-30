@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useI18n } from "@/lib/i18n";
-import { amountSizeClass } from "@/lib/money";
+import { amountSizeClass, type Sen } from "@/lib/money";
 import type { MonthStatus } from "@/lib/cloud-contract";
 import { MonthSelectorDropdown } from "@/components/MonthSelectorDropdown";
 import {
@@ -20,26 +20,26 @@ import { formatWeekday, type BusinessDate, type BusinessMonth } from "@/lib/date
 
 export interface SerializedMonthTile {
   month: BusinessMonth;
-  revenueSen: number;
-  dailyCostSen: number;
-  grossSen: number;
-  operatingSen: number;
-  netSen: number;
+  revenueSen: Sen;
+  dailyCostSen: Sen;
+  grossSen: Sen;
+  operatingSen: Sen;
+  netSen: Sen;
   status: MonthStatus;
   balanced?: boolean;
 }
 
 export interface SerializedDailyTrendRow {
   date: BusinessDate;
-  cashSen: number;
-  tngSen: number;
-  totalSen: number;
-  costSen: number;
+  cashSen: Sen;
+  tngSen: Sen;
+  totalSen: Sen;
+  costSen: Sen;
 }
 
 export type TrendMetric = "revenue" | "cost";
 
-export function trendValueSen(row: SerializedDailyTrendRow, metric: TrendMetric): number {
+export function trendValueSen(row: SerializedDailyTrendRow, metric: TrendMetric): Sen {
   return metric === "revenue" ? row.totalSen : row.costSen;
 }
 
@@ -49,17 +49,17 @@ function axisMaxFor(trend: SerializedDailyTrendRow[], metric: TrendMetric): numb
 }
 
 export interface SerializedCostByCategory {
-  restock: number;
-  gas: number;
-  transport: number;
-  "wages-daily": number;
-  maintenance: number;
-  other: number;
+  restock: Sen;
+  gas: Sen;
+  transport: Sen;
+  "wages-daily": Sen;
+  maintenance: Sen;
+  other: Sen;
 }
 
 export interface RankedCostCategory {
   cat: CostCategoryKey;
-  amountSen: number;
+  amountSen: Sen;
   pct: number;
   exactShare: number;
 }
@@ -138,12 +138,12 @@ export function buildCalendarSlots(
 export interface RevenueAllocation {
   isLoss: boolean;
   hasRevenue: boolean;
-  revenueSen: number;
-  dailyCostSen: number;
-  operatingSen: number;
-  coveredDailySen: number;
-  coveredOpSen: number;
-  totalOutflowSen: number;
+  revenueSen: Sen;
+  dailyCostSen: Sen;
+  operatingSen: Sen;
+  coveredDailySen: Sen;
+  coveredOpSen: Sen;
+  totalOutflowSen: Sen;
   dailyOfRevPct: number | null;
   opOfRevPct: number | null;
   netOfRevPct: number | null;
@@ -156,17 +156,17 @@ export interface RevenueAllocation {
   netBarWidth: number;
   shortfallBarWidth: number;
   revenueMarkPct: number | null;
-  shortfallSen: number;
+  shortfallSen: Sen;
 }
 
 export function computeRevenueAllocation(
   tile: SerializedMonthTile | null
 ): RevenueAllocation | null {
   if (!tile) return null;
-  const rev = Math.max(0, tile.revenueSen);
-  const daily = Math.max(0, tile.dailyCostSen);
-  const op = Math.max(0, tile.operatingSen);
-  const totalOutflow = daily + op;
+  const rev = Math.max(0, tile.revenueSen) as Sen;
+  const daily = Math.max(0, tile.dailyCostSen) as Sen;
+  const op = Math.max(0, tile.operatingSen) as Sen;
+  const totalOutflow = (daily + op) as Sen;
   if (rev <= 0 && totalOutflow <= 0) return null;
 
   const isLoss = tile.netSen < 0;
@@ -177,8 +177,8 @@ export function computeRevenueAllocation(
 
   if (isLoss) {
     const denom = totalOutflow > 0 ? totalOutflow : 1;
-    const coveredDaily = Math.min(daily, rev);
-    const coveredOp = Math.max(0, Math.min(op, rev - coveredDaily));
+    const coveredDaily = Math.min(daily, rev) as Sen;
+    const coveredOp = Math.max(0, Math.min(op, rev - coveredDaily)) as Sen;
     const dailyBarWidth = Number(((coveredDaily / denom) * 100).toFixed(1));
     const opBarWidth = Number(((coveredOp / denom) * 100).toFixed(1));
     const shortfallBarWidth = Number(Math.max(0, 100 - dailyBarWidth - opBarWidth).toFixed(1));
@@ -200,7 +200,7 @@ export function computeRevenueAllocation(
       netBarWidth: 0,
       shortfallBarWidth,
       revenueMarkPct,
-      shortfallSen: Math.abs(tile.netSen),
+      shortfallSen: Math.abs(tile.netSen) as Sen,
     };
   }
 
@@ -239,9 +239,9 @@ interface DashboardViewProps {
   activeTile: SerializedMonthTile | null;
   trend: SerializedDailyTrendRow[];
   split: {
-    cashSen: number;
-    tngSen: number;
-    totalSen: number;
+    cashSen: Sen;
+    tngSen: Sen;
+    totalSen: Sen;
   } | null;
   costByCategory: SerializedCostByCategory | null;
 }
@@ -345,7 +345,7 @@ export function DashboardView({
   );
 
   const totalCostsSen = useMemo(
-    () => rankedCosts.reduce((acc, item) => acc + item.amountSen, 0),
+    () => rankedCosts.reduce<number>((acc, item) => acc + item.amountSen, 0) as Sen,
     [rankedCosts]
   );
 
@@ -361,7 +361,7 @@ export function DashboardView({
     if (activeTile.netSen < 0) {
       return t.insightLossCallout.replace(
         "{loss}",
-        formatDisplayMyr(Math.abs(activeTile.netSen))
+        formatDisplayMyr(Math.abs(activeTile.netSen) as Sen)
       );
     }
     const topCost = rankedCosts[0];
@@ -402,7 +402,7 @@ export function DashboardView({
 
   const dailyAvgSen =
     metricValues.length > 0
-      ? Math.round(metricValues.reduce((a, b) => a + b, 0) / metricValues.length)
+      ? (Math.round(metricValues.reduce<number>((a, b) => a + b, 0) / metricValues.length) as Sen)
       : 0;
   const peakRow = useMemo(() => {
     if (trend.length === 0) return null;
@@ -1355,7 +1355,7 @@ export function DashboardView({
 
                 <div className="divide-y divide-surface-border">
                   {[...trend].reverse().map((row) => {
-                    const grossSen = row.totalSen - row.costSen;
+                    const grossSen = (row.totalSen - row.costSen) as Sen;
                     const weekday = formatWeekday(row.date, lang);
                     return (
                       <Link

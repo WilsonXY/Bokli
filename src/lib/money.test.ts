@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import type { formatDisplayMyr } from "@/components/MoneyValue";
+import type { SaveInput } from "./cloud-client";
 
 import {
   amountSizeClass,
@@ -14,6 +16,7 @@ import {
   sumSen,
   MoneyFormatError,
   MoneyRangeError,
+  type Sen,
 } from "./money";
 
 describe("parseSen", () => {
@@ -277,4 +280,14 @@ describe("isValidMonthStr", () => {
     expect(isValidMonthStr("2026-00")).toBe(false);
     expect(isValidMonthStr("2026")).toBe(false);
   });
+});
+
+it("takes only whole sen in typecheck where money is saved or shown, as every amount is MYR and no row names a currency", () => {
+  expectTypeOf(Number(parseSen("12.50"))).toEqualTypeOf<Sen>();
+  expectTypeOf(Number("12.50")).toEqualTypeOf<number>();
+  expectTypeOf(Number(parseSen("12.50")) / 100).toEqualTypeOf<number>();
+  expectTypeOf<number>().not.toExtend<Sen>();
+  expectTypeOf<SaveInput<"expense.add">["amountSen"]>().toEqualTypeOf<Sen>();
+  expectTypeOf<SaveInput<"month.close">["cashOnHandSen"]>().toEqualTypeOf<Sen>();
+  expectTypeOf<Parameters<typeof formatDisplayMyr>[0]>().toEqualTypeOf<bigint | Sen>();
 });

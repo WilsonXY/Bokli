@@ -2,14 +2,17 @@ import { describe, it, expect } from "vitest";
 import React from "react";
 import { renderInRouter } from "./render-in-router";
 
-import {
+import * as expensesView from "./ExpensesView";
+import { plainSen, type PlainSen } from "@/lib/plain-sen";
+
+const {
   ExpensesView,
   formatDeleteModalRecordCount,
   mergeOperatingExpenses,
   resolveExpenseDraftAfterAdd,
-  type ExpenseDraftField,
-  type OperatingExpenseItem,
-} from "./ExpensesView";
+} = plainSen(expensesView);
+type ExpenseDraftField = expensesView.ExpenseDraftField;
+type OperatingExpenseItem = PlainSen<expensesView.OperatingExpenseItem>;
 
 describe("ExpensesView frontend review fixes", () => {
   describe("mergeOperatingExpenses & formatDeleteModalRecordCount", () => {

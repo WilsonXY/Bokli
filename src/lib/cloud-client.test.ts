@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { plainSen, type PlainSave } from "./plain-sen";
 
 type Sent = { method: string; url: string; key: string | null; actor: string | null; body: string };
 let sent: Sent[];
@@ -36,7 +37,8 @@ afterEach(() => {
 
 async function page() {
   vi.resetModules();
-  return import("./cloud-client");
+  const client = await import("./cloud-client");
+  return { ...client, save: client.save as PlainSave, saveSheet: plainSen(client.saveSheet) };
 }
 const lost = () => { throw new TypeError("Failed to fetch"); };
 const sheet = (cashSen: number) => ({ date: "2026-10-01" as const, updatedAt: null as string | null, cashSen, costLines: [] });

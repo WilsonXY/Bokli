@@ -1,3 +1,5 @@
+import type { Sen } from "./money";
+
 export interface GroupableCostLine {
   category: string;
   note?: unknown;
@@ -8,7 +10,7 @@ export interface GroupableCostLine {
 export interface CostLineGroup<T extends GroupableCostLine> {
   category: T["category"];
   note: string | null;
-  amountSen: number;
+  amountSen: Sen;
   paidFromCash: boolean;
   members: T[];
   indexes: number[];

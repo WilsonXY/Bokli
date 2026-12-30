@@ -1,5 +1,15 @@
 import type { BusinessDate, BusinessMonth } from "./datetime";
 
+declare const unit: unique symbol;
+export type Sen = (number & { readonly [unit]: "sen" }) | 0;
+
+declare global {
+  interface NumberConstructor {
+    (value: bigint | Sen | null): Sen;
+    (value?: unknown): number;
+  }
+}
+
 const MAX_SEN = 9007199254740991n;
 
 export class MoneyFormatError extends Error {

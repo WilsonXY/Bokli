@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
-import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput } from "@/lib/money";
+import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput, type Sen } from "@/lib/money";
 import { checkUnconfirmed, save } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
@@ -20,23 +20,23 @@ export interface OperatingExpenseItem {
   id: number;
   month: BusinessMonth;
   type: OperatingExpenseType;
-  amountSen: number;
+  amountSen: Sen;
   note: string | null;
   createdAt: string;
 }
 
 interface MonthSummary {
-  grossSen: number;
-  operatingSen: number;
-  netSen: number;
+  grossSen: Sen;
+  operatingSen: Sen;
+  netSen: Sen;
 }
 
 export interface MergedExpenseItem {
   key: string;
   type: OperatingExpenseItem["type"];
   note: string | null;
-  amountSen: number;
-  records: { id: number; amountSen: number }[];
+  amountSen: Sen;
+  records: { id: number; amountSen: Sen }[];
 }
 
 export function formatDeleteModalRecordCount(
@@ -60,7 +60,7 @@ export function mergeOperatingExpenses(items: OperatingExpenseItem[]): MergedExp
       (m) => m.type === item.type && (m.note || "").trim() === normNote,
     );
     if (existing) {
-      existing.amountSen += item.amountSen;
+      (existing.amountSen as number) += item.amountSen;
       existing.records.push({ id: item.id, amountSen: item.amountSen });
     } else {
       merged.push({

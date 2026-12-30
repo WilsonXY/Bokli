@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../index";
 import { jwks } from "./jwt-fixtures";
 import { draftReducer, newDraft } from "@/components/daily-sheet-draft";
+import { plainSen, type PlainSave } from "@/lib/plain-sen";
 import { close, daily, expense, records, shown, writeFixture } from "./write-fixtures";
 
 // The screens' real save client against the real Worker. The stub adds only what
@@ -37,7 +38,8 @@ async function openPage(fx: Fixture, identity: string, { lose = () => false, off
   };
   vi.resetModules();
   switchTo();
-  return { ...(await import("@/lib/cloud-client")), switchTo };
+  const client = await import("@/lib/cloud-client");
+  return { ...client, save: client.save as PlainSave, saveSheet: plainSen(client.saveSheet), switchTo };
 }
 
 async function saved<T>(outcome: Promise<{ saved: true; result: T } | { saved: false; error: unknown }>): Promise<T> {

@@ -1,3 +1,5 @@
+import type { Sen } from "@/lib/money";
+
 export interface FormattedMyrParts {
   negative: boolean;
   sign: string;
@@ -6,7 +8,7 @@ export interface FormattedMyrParts {
   plain: string;
 }
 
-export function formatDisplayMyrParts(sen: bigint | number): FormattedMyrParts {
+export function formatDisplayMyrParts(sen: bigint | Sen): FormattedMyrParts {
   const value = typeof sen === "bigint" ? sen : BigInt(Math.round(sen));
   const negative = value < 0n;
   const abs = negative ? -value : value;
@@ -23,7 +25,7 @@ export function formatDisplayMyrParts(sen: bigint | number): FormattedMyrParts {
   };
 }
 
-export function formatDisplayMyr(sen: bigint | number): string {
+export function formatDisplayMyr(sen: bigint | Sen): string {
   return formatDisplayMyrParts(sen).plain;
 }
 
@@ -39,7 +41,7 @@ export function formatCompactMyr(sen: bigint | number): string {
 }
 
 interface MoneyValueProps {
-  sen: bigint | number;
+  sen: bigint | Sen;
   variant?: "hero" | "metric" | "inline";
   showPlus?: boolean;
   className?: string;

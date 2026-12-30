@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
-import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
+import { amountSizeClass, sanitizeMoneyInput, tryParseSen, type Sen } from "@/lib/money";
 import { save, saveSheet } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
@@ -40,8 +40,8 @@ export interface DailySheetFormProps {
   /** Re-fetches the page data (the page is static, so router.refresh() would not). */
   onRefresh: () => void;
   date: BusinessDate;
-  initialCashSen: number;
-  initialTngSen: number;
+  initialCashSen: Sen;
+  initialTngSen: Sen;
   initialCostLines: CostLineItem[];
   isClosed: boolean;
   todayKl: BusinessDate;

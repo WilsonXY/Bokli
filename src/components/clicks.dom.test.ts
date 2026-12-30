@@ -3,11 +3,18 @@ import React from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DailySheetForm } from "./DailySheetForm";
-import { ExpensesView } from "./ExpensesView";
-import { MonthCloseView } from "./MonthCloseView";
+import { DailySheetForm as TypedDailySheetForm } from "./DailySheetForm";
+import { ExpensesView as TypedExpensesView } from "./ExpensesView";
+import { MonthCloseView as TypedMonthCloseView } from "./MonthCloseView";
 import { amountAfter } from "./render-in-router";
 import { DICTIONARY } from "@/lib/i18n";
+import { plainSen } from "@/lib/plain-sen";
+import DailySheetPage from "@/pages/DailySheetPage";
+import MonthClosePage from "@/pages/MonthClosePage";
+
+const DailySheetForm = plainSen(TypedDailySheetForm);
+const ExpensesView = plainSen(TypedExpensesView);
+const MonthCloseView = plainSen(TypedMonthCloseView);
 
 const t = DICTIONARY.zh;
 let requests: { sent: string; body: unknown }[];
@@ -245,5 +252,51 @@ describe("the success message hides by itself", () => {
     expect(shown(text)).toBe(true);
     await wait(100);
     expect(shown(text)).toBe(false);
+  });
+});
+
+describe("Cash and TnG are not swapped between the Worker's reply, the screen and the save", () => {
+  const reads = (page: string, reply: unknown) =>
+    vi.stubGlobal("fetch", async (input: string | Request) => {
+      if (typeof input === "string") return Response.json(input.includes(page) ? reply : { id: 7, role: "Operator" });
+      requests.push({ sent: `${input.method} ${new URL(input.url).pathname}`, body: await input.json() });
+      return Response.json({ error: "Forbidden", code: "forbidden" }, { status: 403 });
+    });
+
+  it("on the Daily Sheet", async () => {
+    reads("/sheets", {
+      date: "2026-05-15",
+      todayKl: "2026-05-15",
+      isClosed: false,
+      data: { sheet: { id: 1, cashSen: 45000, tngSen: 12050, updatedAt: "2026-05-15 10:00:00" }, costLines: [] },
+    });
+    open(React.createElement(DailySheetPage));
+    expect((await screen.findByDisplayValue("450")).id).toBe("cash-input");
+    expect(screen.getByDisplayValue("120.50").id).toBe("tng-input");
+
+    type("cash-input", "500");
+    click(t.saveSheet);
+    fireEvent.click(within(dialog(t.confirmSaveTitle)).getByRole("button", { name: t.confirmSaveBtn }));
+    await screen.findByText(t.forbiddenError);
+    expect(requests).toMatchObject([{ sent: "POST /api/cloud-v1/sheets", body: { cashSen: 50000, tngSen: 12050 } }]);
+  });
+
+  it("on a closed Month Close", async () => {
+    const figures = { revenueSen: 45500, dailyCostSen: 0, grossSen: 45500, operatingSen: 0, netSen: 45500 };
+    reads("/close", {
+      activeMonth: "2026-05",
+      monthOptions: [{ month: "2026-05", status: "closed" }],
+      financials: figures,
+      hasSheetsInMonth: true,
+      userRole: "Operator",
+      closeRecord: {
+        ...figures, closedAt: "2026-06-01T01:00:00.000Z", reopenedAt: null, reopenReason: null, note: null,
+        cashOnHandSen: 30000, tngOnHandSen: 15500, expectedSen: 45500, actualSen: 45500, differenceSen: 0, balanced: true,
+      },
+    });
+    open(React.createElement(MonthClosePage));
+    await screen.findByText(t.cashOnHand);
+    const text = document.body.textContent!;
+    expect({ cash: amountAfter(text, t.cashOnHand), tng: amountAfter(text, t.tngOnHand) }).toEqual({ cash: "RM300.00", tng: "RM155.00" });
   });
 });
