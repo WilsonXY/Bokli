@@ -373,6 +373,7 @@ describe("schema sanity", () => {
       const notes = Array.from({ length: 255 }, (_, i) => String.fromCharCode(i + 1)).filter((note) => note.trim());
       expect(notes.length).toBeGreaterThan(200);
       for (const note of notes) expect(() => insertCostLine(100, "other", note), JSON.stringify(note)).not.toThrow();
+      for (const note of notes) expect(() => insertOpex("other", note), JSON.stringify(note)).not.toThrow();
     });
 
     it("rejects zero-amount Cost Lines, accepts 1 sen", () => {

@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { expect, it } from "vitest";
 import { migrationsBefore } from "../../src/db/migrations-before";
-import { monthTotalsQuery, type MonthTotals } from "../month-figures";
+import { monthTotalsQuery } from "../month-figures";
 import { runOperation } from "../writes";
 import { momActor, seedIdentity } from "./jwt-fixtures";
 
@@ -111,7 +111,7 @@ it("uses indexed range and foreign-key lookups and keeps rows_read O(single mont
     env.BOKLI_DB.prepare("INSERT INTO daily_sheets(date, cash_sen, tng_sen) VALUES ('2025-06-30', 1000, 500)"),
   ]);
   const compiled = dialect.sqlToQuery(monthTotalsQuery(sql`${"2025-06"}`));
-  const oneYearTotals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all<MonthTotals>();
+  const oneYearTotals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all();
   const oneYearRowsRead = oneYearTotals.meta.rows_read;
 
   await seedYears(2021, 4);
@@ -121,14 +121,14 @@ it("uses indexed range and foreign-key lookups and keeps rows_read O(single mont
     .all<{ detail: string }>();
   const planLines = plan.results.map((r) => r.detail);
 
-  const fiveYearTotals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all<MonthTotals>();
+  const fiveYearTotals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all();
   const fiveYearRowsRead = fiveYearTotals.meta.rows_read;
 
   const mayCompiled = dialect.sqlToQuery(monthTotalsQuery(sql`${"2025-05"}`));
-  const mayTotals = await env.BOKLI_DB.prepare(mayCompiled.sql).bind(...mayCompiled.params).all<MonthTotals>();
+  const mayTotals = await env.BOKLI_DB.prepare(mayCompiled.sql).bind(...mayCompiled.params).all();
 
   const emptyCompiled = dialect.sqlToQuery(monthTotalsQuery(sql`${"2020-01"}`));
-  const emptyTotals = await env.BOKLI_DB.prepare(emptyCompiled.sql).bind(...emptyCompiled.params).all<MonthTotals>();
+  const emptyTotals = await env.BOKLI_DB.prepare(emptyCompiled.sql).bind(...emptyCompiled.params).all();
 
   const measured = measureRowsRead(env.BOKLI_DB);
   const closeResult = await runOperation(measured.binding, momActor, "month.close", "scaling-close-2025-06", {
@@ -180,11 +180,11 @@ it("counts a Daily Sheet stored with an odd date before the database checked dat
   ]));
   await applyD1Migrations(env.BOKLI_DB, env.TEST_MIGRATIONS);
   const compiled = dialect.sqlToQuery(monthTotalsQuery(sql`${"2024-02"}`));
-  const totals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all<MonthTotals>();
+  const totals = await env.BOKLI_DB.prepare(compiled.sql).bind(...compiled.params).all();
   const sum = String(2 ** inside.length - 1), count = String(inside.length);
   expect(totals.results).toEqual([{ month: "2024-02", cash: sum, tng: count, cost: sum, operating: "0", sheetCount: count }]);
 
   const malformedMonth = dialect.sqlToQuery(monthTotalsQuery(sql`${"2024-02-31"}`));
-  const none = await env.BOKLI_DB.prepare(malformedMonth.sql).bind(...malformedMonth.params).all<MonthTotals>();
+  const none = await env.BOKLI_DB.prepare(malformedMonth.sql).bind(...malformedMonth.params).all();
   expect(none.results).toEqual([{ month: "2024-02-31", cash: "0", tng: "0", cost: "0", operating: "0", sheetCount: "0" }]);
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DICTIONARY, translateApiError } from "./i18n";
+import { API_ERROR_CODE_TO_KEY, DICTIONARY, translateApiError } from "./i18n";
 
 const zh = DICTIONARY.zh;
 const en = DICTIONARY.en;
@@ -30,6 +30,13 @@ describe("translateApiError", () => {
     expect(zh[key]).toBeTruthy();
     expect(translateApiError({ code }, zh)).toBe(zh[key]);
     expect(translateApiError({ code }, en)).toBe(en[key]);
+  });
+
+  it("shows the general save error on purpose for the codes the Operator can only retry or report, so a new code cannot join them unnoticed", () => {
+    expect(Object.keys(API_ERROR_CODE_TO_KEY).filter((code) => API_ERROR_CODE_TO_KEY[code] === "saveError").sort()).toEqual([
+      "futureDate", "identityUnavailable", "invalidConfiguration", "invalidQuery", "invalidRecord", "legacyReceiptUnscoped",
+      "maintenance", "mutationNotSupported", "notFound", "operationConflict", "readUnavailable", "saveError",
+    ]);
   });
 
   it.each(["nonsense", "constructor", ""])('shows the general save error for the unknown code "%s"', (code) => {
