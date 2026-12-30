@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { spawn } from "node:child_process";
 import { startCloudLocal } from "../cloud-local.mjs";
+import { preparedIn } from "./build-app.mjs";
 
 let server;
 
@@ -10,7 +11,7 @@ afterEach(() => {
   server = undefined;
 });
 
-const start = () => startCloudLocal({ testIdentity: true, build: false });
+const start = () => startCloudLocal({ testIdentity: true, preparedIn, build: false });
 
 const processesOf = (group) => {
   try {
@@ -28,7 +29,7 @@ it.each([
 ])("leaves no server behind when the script %s", async (_, ending) => {
   const module = new URL("../cloud-local.mjs", import.meta.url).href;
   const script = `import { startCloudLocal } from "${module}";
-    const { child } = await startCloudLocal({ testIdentity: true, build: false });
+    const { child } = await startCloudLocal({ testIdentity: true, build: false, preparedIn: ${JSON.stringify(preparedIn)} });
     console.log("STARTED " + child.pid);
     ${ending};`;
   const child = spawn(process.execPath, ["--input-type=module", "--eval", script], { stdio: ["ignore", "pipe", "inherit"] });
