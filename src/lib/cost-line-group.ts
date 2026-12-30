@@ -1,14 +1,16 @@
+import { toSen, type Sen } from "./money";
+
 export interface GroupableCostLine {
   category: string;
   note?: unknown;
-  amountSen: number | bigint;
+  amountSen: Sen | bigint;
   paidFromCash?: boolean;
 }
 
 export interface CostLineGroup<T extends GroupableCostLine> {
   category: T["category"];
   note: string | null;
-  amountSen: number;
+  amountSen: Sen;
   paidFromCash: boolean;
   members: T[];
   indexes: number[];
@@ -66,7 +68,7 @@ export function groupCostLines<T extends GroupableCostLine>(
       groups.push({
         category: line.category,
         note: normalizeCostLineNote(line.note),
-        amountSen: Number(amount),
+        amountSen: toSen(amount),
         paidFromCash: line.paidFromCash ?? false,
         members: [line],
         indexes: [index],
@@ -83,7 +85,7 @@ export function groupCostLines<T extends GroupableCostLine>(
     }
     totals[groupIdx] = total;
     const group = groups[groupIdx];
-    group.amountSen = Number(total);
+    group.amountSen = toSen(total);
     group.members.push(line);
     group.indexes.push(index);
   });

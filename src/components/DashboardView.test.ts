@@ -2,17 +2,20 @@ import { describe, it, expect } from "vitest";
 import React from "react";
 import { amountAfter, bareText, renderInRouter } from "./render-in-router";
 
-import {
+import * as dashboard from "./DashboardView";
+import { DICTIONARY } from "@/lib/i18n";
+import { plainSen, type PlainSen } from "@/lib/plain-sen";
+
+const {
   DashboardView,
   buildCalendarSlots,
   buildRankedCostCategories,
   computeRevenueAllocation,
   previousCalendarMonth,
   trendValueSen,
-  type SerializedCostByCategory,
-  type SerializedMonthTile,
-} from "./DashboardView";
-import { DICTIONARY } from "@/lib/i18n";
+} = plainSen(dashboard);
+type SerializedCostByCategory = PlainSen<dashboard.SerializedCostByCategory>;
+type SerializedMonthTile = PlainSen<dashboard.SerializedMonthTile>;
 
 describe("DashboardView deterministic analytics & hydration stability", () => {
   describe("buildRankedCostCategories", () => {

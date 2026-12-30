@@ -2,8 +2,15 @@ import { describe, it, expect } from "vitest";
 import React from "react";
 import { renderInRouter } from "./render-in-router";
 
-import { DailySheetForm } from "./DailySheetForm";
-import {
+import * as form from "./DailySheetForm";
+import * as sheetDraft from "./daily-sheet-draft";
+import { DICTIONARY } from "@/lib/i18n";
+import { CostLineAmountOverflowError } from "@/lib/cost-line-group";
+import { tryParseSen } from "@/lib/money";
+import { plainSen, type PlainSen } from "@/lib/plain-sen";
+
+const { DailySheetForm } = plainSen(form);
+const {
   mergeCostLines,
   consolidateCostLines,
   consolidateCostLinesForSave,
@@ -14,11 +21,8 @@ import {
   findZeroCostLineIndex,
   getCostLineKey,
   rebaseCostLinesAfterSave,
-  type CostLineItem,
-} from "./daily-sheet-draft";
-import { DICTIONARY } from "@/lib/i18n";
-import { CostLineAmountOverflowError } from "@/lib/cost-line-group";
-import { tryParseSen } from "@/lib/money";
+} = plainSen(sheetDraft);
+type CostLineItem = PlainSen<sheetDraft.CostLineItem>;
 
 const t = DICTIONARY.zh;
 

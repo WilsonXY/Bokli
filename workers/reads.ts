@@ -2,23 +2,23 @@ import { sql } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
 import { monthClosedSql, monthFigures, monthTotals, monthTotalsQuery } from "./month-figures";
 import { getTodayInKualaLumpur, monthOf } from "../src/lib/datetime";
-import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
+import { isValidDateStr, isValidMonthStr, sumSen, subSen, toSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { resolveActiveMonthView } from "../src/lib/months";
 import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES, type CostCategory } from "../src/lib/vocab";
 import type { CloudReads, MonthCloseWithReconciliation, MonthTile, Wire } from "../src/lib/cloud-contract";
 import { ApiError } from "./api-error";
 import type { CloudIdentity } from "./auth";
-import { bigInteger, businessDate, businessMonth, flag, id, integer, nullable, oneOf, rowReader, text } from "./rows";
+import { bigInteger, businessDate, businessMonth, flag, id, nullable, oneOf, rowReader, sen, text } from "./rows";
 type Db = ReturnType<typeof createD1Adapter>;
 
-const sheetRow = rowReader({id,date:businessDate,cashSen:integer,tngSen:integer,note:nullable(text),createdAt:text,updatedAt:text});
-const lineRow = rowReader({lineId:id,lineSheetId:id,lineAmount:integer,lineCategory:oneOf(COST_CATEGORIES),lineNote:nullable(text),lineCreatedAt:text,linePaidFromCash:flag});
+const sheetRow = rowReader({id,date:businessDate,cashSen:sen,tngSen:sen,note:nullable(text),createdAt:text,updatedAt:text});
+const lineRow = rowReader({lineId:id,lineSheetId:id,lineAmount:sen,lineCategory:oneOf(COST_CATEGORIES),lineNote:nullable(text),lineCreatedAt:text,linePaidFromCash:flag});
 const sheetStateRow = rowReader({id:nullable(id),isClosed:flag});
-const closeRow = rowReader({id,month:businessMonth,revenueSen:integer,dailyCostSen:integer,grossSen:integer,operatingSen:integer,netSen:integer,
-  cashOnHandSen:nullable(integer),tngOnHandSen:nullable(integer),note:nullable(text),closedAt:text,reopenedAt:nullable(text),reopenReason:nullable(text)});
+const closeRow = rowReader({id,month:businessMonth,revenueSen:sen,dailyCostSen:sen,grossSen:sen,operatingSen:sen,netSen:sen,
+  cashOnHandSen:nullable(sen),tngOnHandSen:nullable(sen),note:nullable(text),closedAt:text,reopenedAt:nullable(text),reopenReason:nullable(text)});
 const monthListRow = rowReader({month:businessMonth,closeJson:nullable(text)});
 const monthRow = rowReader({month:businessMonth,closeJson:nullable(text),cash:bigInteger,tng:bigInteger,cost:bigInteger,operating:bigInteger});
-const expenseRow = rowReader({id,month:businessMonth,type:oneOf(OPERATING_EXPENSE_TYPES),amountSen:integer,note:nullable(text),createdAt:text,updatedAt:text});
+const expenseRow = rowReader({id,month:businessMonth,type:oneOf(OPERATING_EXPENSE_TYPES),amountSen:sen,note:nullable(text),createdAt:text,updatedAt:text});
 const trendRow = rowReader({date:businessDate,cash:bigInteger,tng:bigInteger,cost:bigInteger});
 const categoryRow = rowReader({category:oneOf(COST_CATEGORIES),amount:bigInteger});
 const historyRow = rowReader({closeJson:text});
@@ -44,7 +44,7 @@ export async function readDailySheet(db: Db, requestedDate?: string): Promise<Cl
   const totalCostSen = sumSen(costLines.map(r=>BigInt(r.amountSen)));
   const totalRevenueSen = sumSen([BigInt(sheet.cashSen),BigInt(sheet.tngSen)]);
   const grossProfitSen = subSen(totalRevenueSen,totalCostSen);
-  return {date,todayKl,isClosed:state.isClosed,data:{sheet,costLines,totalCostSen:Number(totalCostSen),totalRevenueSen:Number(totalRevenueSen),grossProfitSen:Number(grossProfitSen)}};
+  return {date,todayKl,isClosed:state.isClosed,data:{sheet,costLines,totalCostSen:toSen(totalCostSen),totalRevenueSen:toSen(totalRevenueSen),grossProfitSen:toSen(grossProfitSen)}};
 }
 
 const closeJson = sql`json_object('id',CAST(c.id AS TEXT),'month',c.month,

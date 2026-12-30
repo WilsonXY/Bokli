@@ -3,11 +3,16 @@ import React from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DailySheetForm } from "./DailySheetForm";
-import { ExpensesView } from "./ExpensesView";
-import { MonthCloseView } from "./MonthCloseView";
+import { DailySheetForm as TypedDailySheetForm } from "./DailySheetForm";
+import { ExpensesView as TypedExpensesView } from "./ExpensesView";
+import { MonthCloseView as TypedMonthCloseView } from "./MonthCloseView";
 import { SettingsView } from "./SettingsView";
 import { DICTIONARY } from "@/lib/i18n";
+import { plainSen } from "@/lib/plain-sen";
+
+const DailySheetForm = plainSen(TypedDailySheetForm);
+const ExpensesView = plainSen(TypedExpensesView);
+const MonthCloseView = plainSen(TypedMonthCloseView);
 
 const t = DICTIONARY.zh;
 const month = { currentMonth: "2026-05" as const, monthOptions: [{ month: "2026-05" as const, status: "open" as const }], onRefresh: () => {} };

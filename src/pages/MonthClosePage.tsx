@@ -3,6 +3,7 @@ import { MonthCloseSkeleton } from "@/components/Skeletons";
 import { MonthCloseView } from "@/components/MonthCloseView";
 import { cloudRead } from "@/lib/cloud-client";
 import { formatKlDate, formatKlDateTime } from "@/lib/datetime";
+import { toSen } from "@/lib/money";
 
 async function load(query: string) {
   // The close read already carries the signed-in role; a separate identity
@@ -21,8 +22,8 @@ async function load(query: string) {
       closedAt: c.closedAt ? formatKlDateTime(c.closedAt) : c.closedAt,
       reopenedAt: c.reopenedAt ? formatKlDate(c.reopenedAt) : c.reopenedAt,
       reopenReason: c.reopenReason,
-      cashOnHandSen: Number(c.cashOnHandSen),
-      tngOnHandSen: Number(c.tngOnHandSen),
+      cashOnHandSen: toSen(c.cashOnHandSen ?? 0),
+      tngOnHandSen: toSen(c.tngOnHandSen ?? 0),
       expectedSen: c.expectedSen,
       actualSen: c.actualSen,
       differenceSen: c.differenceSen,

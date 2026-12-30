@@ -1,4 +1,4 @@
-import { sumSen } from "../src/lib/money";
+import { sumSen, type Sen } from "../src/lib/money";
 import type { BusinessDate, BusinessMonth } from "../src/lib/datetime";
 import { ApiError } from "./api-error";
 
@@ -17,6 +17,7 @@ export const integer: Kind<number> = value => {
   const result = Number(decimal(value));
   return Number.isSafeInteger(result) ? result : Number(bigInteger(value));
 };
+export const sen: Kind<Sen> = value => integer(value) as Sen;
 export const id: Kind<number> = value => {
   const result = integer(value);
   return result > 0 ? result : refuse();

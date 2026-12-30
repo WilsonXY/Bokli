@@ -1,4 +1,5 @@
 import type { BusinessDate } from "@/lib/datetime";
+import { toSen, type Sen } from "@/lib/money";
 import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
 import {
   CostLineAmountOverflowError,
@@ -11,7 +12,7 @@ export interface CostLineItem {
   id?: number;
   ids?: number[];
   category: CostCategory;
-  amountSen: number;
+  amountSen: Sen;
   note?: string | null;
   clientId?: string;
   amountInput?: string;
@@ -57,7 +58,7 @@ export function getCostLineKey(line: CostLineItem, fallbackIndex?: number): stri
   return `cost-line-${line.category}-${fallbackIndex ?? "new"}`;
 }
 
-export function senToDecimalStr(sen: number): string {
+export function senToDecimalStr(sen: Sen): string {
   if (!sen) return "";
   const ringgit = Math.floor(sen / 100);
   const cents = (sen % 100).toString().padStart(2, "0");
@@ -68,8 +69,8 @@ export function paidFromCashSen(lines: Pick<CostLineItem, "amountSen" | "paidFro
   return lines.reduce((acc, line) => (line.paidFromCash ? acc + BigInt(line.amountSen) : acc), 0n);
 }
 
-export function cashLeftInput(cashRevenueSen: number, lines: CostLineItem[]): string {
-  return senToDecimalStr(Number(BigInt(cashRevenueSen) - paidFromCashSen(lines)));
+export function cashLeftInput(cashRevenueSen: Sen, lines: CostLineItem[]): string {
+  return senToDecimalStr(toSen(BigInt(cashRevenueSen) - paidFromCashSen(lines)));
 }
 
 function extractCostLineIds(line: CostLineItem): number[] {

@@ -3,13 +3,16 @@ import React from "react";
 import { amountAfter, bareText, renderInRouter } from "./render-in-router";
 
 import {
-  MonthCloseView,
+  MonthCloseView as TypedMonthCloseView,
   computeReconciliationGating,
   submitMonthClose,
   type ReconciliationGatingResult,
 } from "./MonthCloseView";
 import { DICTIONARY } from "@/lib/i18n";
 import { tryParseSen } from "@/lib/money";
+import { plainSen } from "@/lib/plain-sen";
+
+const MonthCloseView = plainSen(TypedMonthCloseView);
 
 const t = DICTIONARY.zh;
 

@@ -1,6 +1,12 @@
 import type { BusinessDate } from "@/lib/datetime";
 import { describe, expect, it } from "vitest";
-import { cashLeftInput, consolidateCostLines, createNewCostLine, draftReducer, isDraftModified, newDraft, paidFromCashSen, rebaseCostLinesAfterSave, toggleCostLineExpansion, type CostLineItem, type DailySheetDraft, type DraftEvent } from "./daily-sheet-draft";
+import * as sheetDraft from "./daily-sheet-draft";
+import { plainSen, type PlainSen } from "@/lib/plain-sen";
+
+const { cashLeftInput, consolidateCostLines, createNewCostLine, draftReducer, isDraftModified, newDraft, paidFromCashSen, rebaseCostLinesAfterSave, toggleCostLineExpansion } = plainSen(sheetDraft);
+type CostLineItem = PlainSen<sheetDraft.CostLineItem>;
+type DailySheetDraft = PlainSen<sheetDraft.DailySheetDraft>;
+type DraftEvent = PlainSen<sheetDraft.DraftEvent>;
 
 const day = "2026-05-15";
 const line = (amountSen: number, note?: string, id?: number): CostLineItem =>

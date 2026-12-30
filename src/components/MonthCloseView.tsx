@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { sanitizeMoneyInput, tryParseSen } from "@/lib/money";
+import { sanitizeMoneyInput, toSen, tryParseSen, type Sen } from "@/lib/money";
 import { save, READ_DEADLINE_MS } from "@/lib/cloud-client";
 import { useI18n, translateApiError, type TranslationMap } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
@@ -15,11 +15,11 @@ import { scrollBehavior } from "@/lib/motion";
 const SUCCESS_BANNER_MS = 3500;
 
 interface FinancialSnapshot {
-  revenueSen: number;
-  dailyCostSen: number;
-  grossSen: number;
-  operatingSen: number;
-  netSen: number;
+  revenueSen: Sen;
+  dailyCostSen: Sen;
+  grossSen: Sen;
+  operatingSen: Sen;
+  netSen: Sen;
 }
 
 export interface CloseRecordData {
@@ -28,11 +28,11 @@ export interface CloseRecordData {
   closedAt?: string | null;
   reopenedAt?: string | null;
   reopenReason?: string | null;
-  cashOnHandSen?: number;
-  tngOnHandSen?: number;
-  expectedSen?: number;
-  actualSen?: number;
-  differenceSen?: number;
+  cashOnHandSen?: Sen;
+  tngOnHandSen?: Sen;
+  expectedSen?: Sen;
+  actualSen?: Sen;
+  differenceSen?: Sen;
   balanced?: boolean;
   note?: string | null;
 }
@@ -147,8 +147,8 @@ export async function submitMonthClose({
 
   const reply = await saveImpl("month.close", {
     month: currentMonth,
-    cashOnHandSen: Number(gating.cashOnHandSen),
-    tngOnHandSen: Number(gating.tngOnHandSen),
+    cashOnHandSen: toSen(gating.cashOnHandSen),
+    tngOnHandSen: toSen(gating.tngOnHandSen),
     note: closeNote.trim() || undefined,
     confirmEmpty,
   });

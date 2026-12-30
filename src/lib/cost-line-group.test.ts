@@ -1,15 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   CostLineAmountOverflowError,
   costLineIdentityKey,
-  groupCostLines,
+  groupCostLines as typedGroupCostLines,
   normalizeCostLineNote,
 } from "./cost-line-group";
+import type { Sen } from "./money";
+import { plainSen } from "./plain-sen";
+
+const groupCostLines = plainSen(typedGroupCostLines);
 
 const MAX = Number.MAX_SAFE_INTEGER;
 
 describe("groupCostLines (single Cost Line merge rule)", () => {
+  it("takes only sen in typecheck, so ringgit or a count cannot come out as sen", () => {
+    expectTypeOf<Parameters<typeof typedGroupCostLines>[0][number]["amountSen"]>().toEqualTypeOf<Sen | bigint>();
+  });
+
   it("groups by category + trimmed note in first-seen order with exact sums", () => {
     const groups = groupCostLines([
       { category: "gas", amountSen: 500, note: null },

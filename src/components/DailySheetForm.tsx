@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
-import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
+import { amountSizeClass, sanitizeMoneyInput, toSen, tryParseSen, type Sen } from "@/lib/money";
 import { save, saveSheet } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
@@ -40,8 +40,8 @@ export interface DailySheetFormProps {
   /** Re-fetches the page data (the page is static, so router.refresh() would not). */
   onRefresh: () => void;
   date: BusinessDate;
-  initialCashSen: number;
-  initialTngSen: number;
+  initialCashSen: Sen;
+  initialTngSen: Sen;
   initialCostLines: CostLineItem[];
   isClosed: boolean;
   todayKl: BusinessDate;
@@ -368,8 +368,8 @@ export function DailySheetForm({
       const { reply, ...sent } = await saveSheet({
         date,
         updatedAt: draft.updatedAt,
-        cashSen: Number(cashSen),
-        tngSen: Number(tngSen),
+        cashSen: toSen(cashSen),
+        tngSen: toSen(tngSen),
         costLines: consolidated
           .filter((l) => l.amountSen > 0)
           .map((l) => ({
@@ -397,13 +397,13 @@ export function DailySheetForm({
           data.costLines.map((l: CostLine) => ({
             id: l.id,
             category: l.category,
-            amountSen: Number(l.amountSen),
+            amountSen: toSen(l.amountSen),
             note: l.note || undefined,
             paidFromCash: l.paidFromCash,
           }))
         );
-        const savedCash = cashLeftInput(Number(data.sheet.cashSen), savedCostLines);
-        const savedTng = senToDecimalStr(Number(data.sheet.tngSen));
+        const savedCash = cashLeftInput(toSen(data.sheet.cashSen), savedCostLines);
+        const savedTng = senToDecimalStr(toSen(data.sheet.tngSen));
 
         dispatch({
           type: "saved",
@@ -1099,7 +1099,7 @@ export function DailySheetForm({
                                       const sen = tryParseSen(sanitized);
                                       handleUpdateCostLine(idx, {
                                         amountInput: sanitized,
-                                        amountSen: Number(sen ?? 0n),
+                                        amountSen: toSen(sen ?? 0n),
                                       });
                                     }
                                   }}

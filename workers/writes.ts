@@ -6,7 +6,7 @@ import { ApiError } from "./api-error";
 import { normalizeEmail, type CloudIdentity, type WorkerEnv } from "./auth";
 import { id, integer, nullable, rowReader, text } from "./rows";
 import { getTodayInKualaLumpur, type BusinessDate, type BusinessMonth } from "../src/lib/datetime";
-import { isValidDateStr, isValidMonthStr, sumSen, subSen, evaluateReconciliation } from "../src/lib/money";
+import { isValidDateStr, isValidMonthStr, sumSen, subSen, evaluateReconciliation, type Sen } from "../src/lib/money";
 import { isValidCostCategory, OPERATING_EXPENSE_TYPES, type CostCategory } from "../src/lib/vocab";
 import { groupCostLines, CostLineAmountOverflowError } from "../src/lib/cost-line-group";
 import { parseJsonBody, parsePositiveId } from "../src/lib/parse";
@@ -19,10 +19,10 @@ export class WriteError extends ApiError {
   constructor(status: number, code: ApiErrorCode, readonly error: string) { super(status, code); }
 }
 function invalid(error: string, code: ApiErrorCode = "saveError"): never { throw new WriteError(400, code, error); }
-function amount(value: unknown): number {
+function amount(value: unknown): Sen {
   if (typeof value === "string" && /^-?\d+$/.test(value.trim())) value = Number(value.trim());
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) invalid("Amount must be a non-negative safe integer (sen)", "invalidAmount");
-  return value;
+  return value as Sen;
 }
 function note(value: unknown): string | null {
   if (value === undefined || value === null) return null;
