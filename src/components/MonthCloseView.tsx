@@ -5,10 +5,13 @@ import { save, READ_DEADLINE_MS } from "@/lib/cloud-client";
 import { useI18n, translateApiError, type TranslationMap } from "@/lib/i18n";
 import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
+import { useSuccessMessage } from "@/lib/use-success-message";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue } from "@/components/MoneyValue";
 import { CashIcon, TngIcon } from "@/components/BokliIcons";
 import { scrollBehavior } from "@/lib/motion";
+
+const SUCCESS_BANNER_MS = 3500;
 
 interface FinancialSnapshot {
   revenueSen: number;
@@ -113,8 +116,7 @@ export interface SubmitMonthCloseParams {
   t: TranslationMap;
   setErrorMessage: (message: string | null) => void;
   setSubmitting: (submitting: boolean) => void;
-  setSuccessMessage: (message: string | null) => void;
-  showSuccessMessage?: (message: string) => void;
+  showSuccessMessage: (message: string) => void;
   onClosed: () => void;
   saveImpl?: typeof save;
 }
@@ -128,7 +130,6 @@ export async function submitMonthClose({
   t,
   setErrorMessage,
   setSubmitting,
-  setSuccessMessage,
   showSuccessMessage,
   onClosed,
   saveImpl = save,
@@ -155,12 +156,7 @@ export async function submitMonthClose({
     setErrorMessage(translateApiError(reply.error, t));
     return;
   }
-  if (showSuccessMessage) {
-    showSuccessMessage(t.closeSuccess);
-  } else {
-    setSuccessMessage(t.closeSuccess);
-    setTimeout(() => setSuccessMessage(null), 3500);
-  }
+  showSuccessMessage(t.closeSuccess);
   onClosed();
 }
 
@@ -196,7 +192,6 @@ export function MonthCloseView({
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
   const staleRetryRef = useRef<HTMLButtonElement | null>(null);
   const pageHeadingRef = useRef<HTMLHeadingElement | null>(null);
-  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [pendingStatusTarget, setPendingStatusTarget] = useState<"closed" | "open" | null>(null);
@@ -207,7 +202,7 @@ export function MonthCloseView({
   // out or superseded attempt that settles later is ignored.
   const refreshAttemptRef = useRef(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const { successMessage, showSuccessMessage, dismissSuccessMessage } = useSuccessMessage(SUCCESS_BANNER_MS);
   const [pendingNavigation, setPendingNavigation] = useState<{
     returnFocusTo: HTMLElement | null;
     isMonthSwitch: boolean;
@@ -219,14 +214,6 @@ export function MonthCloseView({
       errorAlertRef.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
     }
   }, [errorMessage]);
-
-  useEffect(() => {
-    return () => {
-      if (successTimerRef.current !== null) {
-        clearTimeout(successTimerRef.current);
-      }
-    };
-  }, []);
 
   const expectedNetSen = financials ? BigInt(financials.netSen) : 0n;
   const gating = computeReconciliationGating({
@@ -377,15 +364,6 @@ export function MonthCloseView({
     fallbackFocusRef: isClosed ? reopenReasonRef : cashOnHandInputRef,
   });
 
-  function showSuccessMessage(message: string) {
-    if (successTimerRef.current !== null) clearTimeout(successTimerRef.current);
-    setSuccessMessage(message);
-    successTimerRef.current = setTimeout(() => {
-      successTimerRef.current = null;
-      setSuccessMessage(null);
-    }, 3500);
-  }
-
   // A retry keeps the saved-but-stale notice (and its focused button) mounted
   // and shows progress in place, instead of unmounting it mid-request.
   async function runStatusRefresh(target: "closed" | "open", isRetry = false) {
@@ -429,7 +407,6 @@ export function MonthCloseView({
       t,
       setErrorMessage,
       setSubmitting,
-      setSuccessMessage,
       showSuccessMessage,
       // Keep the submitted count on screen (read-only) until the closed record
       // lands; the reset happens then, so a later reopen starts fresh.
@@ -509,7 +486,7 @@ export function MonthCloseView({
           onClick={() => {
             if (!retryingRefresh) void runStatusRefresh(pendingStatusTarget, true);
           }}
-          className="shrink-0 min-h-[44px] w-full sm:w-auto sm:min-w-[9.5rem] px-4 rounded-xl border border-status-reopened/30 bg-surface hover:bg-surface-subtle btn-tactile text-sm font-semibold inline-flex items-center justify-center gap-1.5 aria-disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+          className="shrink-0 min-h-tap-compact w-full sm:w-auto sm:min-w-[9.5rem] px-4 rounded-xl border border-status-reopened/30 bg-surface hover:bg-surface-subtle btn-tactile text-sm font-semibold inline-flex items-center justify-center gap-1.5 aria-disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
         >
           {retryingRefresh && spinner}
           {retryingRefresh ? t.refreshingStatus : t.retry}
@@ -534,7 +511,7 @@ export function MonthCloseView({
             ? pendingStatusTarget === "closed"
               ? t.closeSavedUpdating
               : t.reopenSavedUpdating
-            : successMessage ?? ""}
+            : successMessage?.text ?? ""}
       </span>
 
       <div className="space-y-6">
@@ -573,18 +550,12 @@ export function MonthCloseView({
             <svg className="w-4 h-4 mt-0.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
-            <span className="break-words whitespace-normal">{successMessage}</span>
+            <span className="break-words whitespace-normal">{successMessage.text}</span>
           </div>
           <button
             type="button"
-            onClick={() => {
-              if (successTimerRef.current !== null) {
-                clearTimeout(successTimerRef.current);
-                successTimerRef.current = null;
-              }
-              setSuccessMessage(null);
-            }}
-            className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
+            onClick={dismissSuccessMessage}
+            className="text-xs font-bold text-ink-muted hover:text-brand-broccoli min-w-tap-compact min-h-tap-compact -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli"
             aria-label={t.closeLabel}
           >
             ✕
@@ -607,7 +578,7 @@ export function MonthCloseView({
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
+            className="text-xs font-bold text-ink-muted hover:text-finance-loss min-w-tap-compact min-h-tap-compact -my-2 -mr-2 flex items-center justify-center rounded-lg shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60"
             aria-label={t.closeLabel}
           >
             ✕
@@ -796,7 +767,7 @@ export function MonthCloseView({
                         setShowReopenBox(true);
                         requestAnimationFrame(() => reopenReasonRef.current?.focus());
                       }}
-                      className="min-h-[48px] px-4 rounded-xl border border-surface-border-strong hover:bg-surface-subtle btn-tactile text-sm font-semibold text-ink-secondary hover:text-ink-primary disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                      className="min-h-tap px-4 rounded-xl border border-surface-border-strong hover:bg-surface-subtle btn-tactile text-sm font-semibold text-ink-secondary hover:text-ink-primary disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
                     >
                       {t.reopenTitle}
                     </button>
@@ -847,14 +818,14 @@ export function MonthCloseView({
                             setShowReopenBox(false);
                             requestAnimationFrame(() => reopenBtnRef.current?.focus());
                           }}
-                          className="min-h-[48px] px-4 rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle btn-tactile text-ink-secondary text-sm font-semibold disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                          className="min-h-tap px-4 rounded-xl border border-surface-border bg-surface hover:bg-surface-subtle btn-tactile text-ink-secondary text-sm font-semibold disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
                         >
                           {t.cancel}
                         </button>
                         <button
                           type="submit"
                           disabled={isTransitioning}
-                          className="min-h-[48px] px-5 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-brand-cta-ink btn-tactile font-semibold text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-subtle focus-visible:ring-brand-broccoli cursor-pointer"
+                          className="min-h-tap px-5 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-brand-cta-ink btn-tactile font-semibold text-sm disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-subtle focus-visible:ring-brand-broccoli cursor-pointer"
                         >
                           {submitting ? t.reopening : t.btnPerformReopen}
                         </button>
@@ -1092,7 +1063,7 @@ export function MonthCloseView({
                 </div>
 
                 {!hasSheetsInMonth && (
-                  <label className="flex items-center gap-2.5 min-h-[44px] text-sm font-medium text-ink-secondary cursor-pointer select-none py-1">
+                  <label className="flex items-center gap-2.5 min-h-tap-compact text-sm font-medium text-ink-secondary cursor-pointer select-none py-1">
                     <input
                       type="checkbox"
                       disabled={isTransitioning}
@@ -1157,7 +1128,7 @@ export function MonthCloseView({
                 type="button"
                 autoFocus
                 onClick={keepEditing}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.keepEditingBtn}
               </button>
@@ -1174,7 +1145,7 @@ export function MonthCloseView({
                   setReopenReasonError(null);
                   leave();
                 }}
-                className="flex-1 min-h-[48px] px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
               >
                 {pendingNavigation.isMonthSwitch
                   ? t.discardAndSwitchMonthBtn

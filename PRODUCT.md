@@ -17,7 +17,7 @@ Web-based bookkeeping for a Malaysian family food stall to replace the physical 
 A purpose-built hawker stall ledger that bridges the simplicity of a paper notebook with the rigor of modern financial software. Unlike generic accounting tools, Bokli matches the real-world operational rhythms of a food stall: daily cash and Touch 'n Go intake, immediate ingredient restocking costs, and monthly fixed overheads.
 
 ## Operating Context
-Used primarily on mobile devices inside bright, fast-paced food stall environments where grease, glare, and rush hours demand clear visual feedback and large touch targets (minimum 48px tap targets). Also used on desktop/tablet for monthly review and month close.
+Used primarily on mobile devices inside bright, fast-paced food stall environments where grease, glare, and rush hours demand clear visual feedback and large touch targets. Also used on desktop/tablet for monthly review and month close.
 
 ## Capabilities and Constraints
 - **Daily Sheet**: Records date-specific Cash Revenue, Touch 'n Go Revenue, and dynamic Cost Lines (ingredient restock, gas, transport, other).
@@ -38,7 +38,7 @@ Used primarily on mobile devices inside bright, fast-paced food stall environmen
 Fully functional codebase with unit, Worker and browser tests. Working UI components in `src/components/` (`DailySheetForm`, `DashboardView`, `ExpensesView`, `MonthCloseView`, `AppShell`, `CalendarPopover`, `MonthSelectorDropdown`), one page per screen in `src/pages/`, and the list of addresses in `src/routes.tsx`.
 
 ## Product Principles
-1. **Kitchen Ergonomics Over Decorative SaaS**: 48px+ touch floors, clear button boundaries, and zero micro-taps.
+1. **Kitchen Ergonomics Over Decorative SaaS**: Large touch targets, clear button boundaries, and zero micro-taps.
 2. **Tabular Financial Legibility**: Numbers are bold, high-contrast, and spaced with tabular numerals so columns and totals align instantly.
 3. **Bilingual Family Harmony**: Chinese terms lead for familiarity, with clean English context for cross-generational clarity.
 4. **Resilient Simplicity**: Never block operators with rigid accounting errors; warn gracefully and protect data integrity.

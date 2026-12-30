@@ -473,7 +473,7 @@ export function DashboardView({
           <Link
             to="/"
             aria-label={t.recordTodaySheet}
-            className="inline-flex items-center gap-1.5 min-h-[48px] h-12 lg:min-h-[44px] lg:h-11 px-3 sm:px-4 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-brand-cta-ink text-sm font-semibold btn-tactile shadow-card whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas focus-visible:ring-brand-broccoli"
+            className="inline-flex items-center gap-1.5 min-h-tap h-12 lg:min-h-tap-compact lg:h-11 px-3 sm:px-4 rounded-xl bg-brand-cta hover:bg-brand-cta-hover text-brand-cta-ink text-sm font-semibold btn-tactile shadow-card whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-canvas focus-visible:ring-brand-broccoli"
           >
             <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -784,7 +784,7 @@ export function DashboardView({
                           trendTabRefs.current[nextIdx]?.focus();
                         }
                       }}
-                      className={`relative min-h-[48px] lg:min-h-[44px] px-3 sm:px-4 rounded-t-xl -mb-px border text-[0.8125rem] sm:text-sm font-semibold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
+                      className={`relative min-h-tap lg:min-h-tap-compact px-3 sm:px-4 rounded-t-xl -mb-px border text-[0.8125rem] sm:text-sm font-semibold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 sm:gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-broccoli ${
                         active
                           ? "z-10 bg-surface text-ink-primary border-surface-border border-b-surface"
                           : "text-ink-muted hover:text-ink-primary hover:bg-surface/65 border-transparent"
