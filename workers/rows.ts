@@ -23,7 +23,7 @@ export const nullable = <T>(kind: Kind<T>): Kind<T | null> => value => value ===
 export function rowReader<C extends Record<string,Kind<unknown>>>(columns: C) {
   return (row: unknown) => {
     const checked: Record<string,unknown> = {};
-    for (const name in columns) checked[name] = columns[name]((row as Record<string,unknown>)[name]);
+    for (const name in columns) checked[name] = columns[name]((row as Record<string,unknown> | null)?.[name]);
     return checked as { [K in keyof C]: ReturnType<C[K]> };
   };
 }

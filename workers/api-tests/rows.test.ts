@@ -12,6 +12,9 @@ it.each([["a required",text],["a nullable",nullable(text)]])("refuses a row with
   const row=await first("SELECT 'rent' AS noet");
   expect(()=>rowReader({note:kind})(row)).toThrow(invalidRecord);
 });
+it("refuses a JSON null where a row belongs as a broken record",()=>{
+  expect(()=>rowReader({note:nullable(text)})(null)).toThrow(invalidRecord);
+});
 it("refuses an integer read without CAST AS TEXT, because D1 hands it over as a number already rounded above 2^53",async()=>{
   const row=await first("SELECT 9007199254740993 AS sen");
   expect(row).toEqual({sen:9007199254740992});

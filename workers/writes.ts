@@ -132,15 +132,18 @@ export const guardErrors = {
   BOKLI_ALREADY_OPEN:[400,"saveError"], BOKLI_STALE_CLOSE:[409,"closeChanged"], BOKLI_EMPTY_MONTH:[400,"saveError"], BOKLI_VARIANCE_NOTE:[400,"varianceNoteRequired"],
   BOKLI_RESULT_MISSING:[503,"outcomeUnknown"], BOKLI_OPERATION_CONFLICT:[409,"operationConflict"],
   BOKLI_EXPENSE_OVERFLOW:[400,"invalidAmount"],
-  BOKLI_INVALID_DATE:[400,"saveError"], BOKLI_INVALID_MONTH:[400,"saveError"], BOKLI_INVALID_SEN:[400,"saveError"], BOKLI_GROSS_MISMATCH:[400,"saveError"],
 } satisfies Record<string,[number,ApiErrorCode]>;
+export const refusals: Partial<Record<string,[number,ApiErrorCode]>> = {
+  ...guardErrors,
+  BOKLI_INVALID_DATE:[400,"saveError"], BOKLI_INVALID_MONTH:[400,"saveError"], BOKLI_INVALID_SEN:[400,"saveError"], BOKLI_GROSS_MISMATCH:[400,"saveError"],
+};
 type GuardCode = keyof typeof guardErrors;
 type Guard = (condition: SQL, code: GuardCode) => SQL;
 /** Exact registered errors only: substring lookalikes remain unknown outcomes. */
 function writeGuardError(error: unknown): WriteError | undefined {
   const cause = error instanceof Error ? error.message.replace(/^D1_ERROR: /, "").replace(/: SQLITE_CONSTRAINT(?:_[A-Z]+)?(?: \(extended: SQLITE_CONSTRAINT_[A-Z]+\))?$/, "") : "";
   const code = /^BOKLI_[A-Z_]+$/.test(cause) ? cause : undefined;
-  const mapped = code && (guardErrors as Partial<Record<string,[number,ApiErrorCode]>>)[code];
+  const mapped = code && refusals[code];
   return mapped ? new WriteError(mapped[0],mapped[1],"Cloud write guard refused the operation") : undefined;
 }
 
