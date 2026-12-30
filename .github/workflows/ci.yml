@@ -214,8 +214,12 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - name: Install packages and a Chinese font, side by side (not --with-deps, see browser-flows)
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-wqy-zenhei &
+          npm ci --no-audit --no-fund
+          wait $!
+      - run: npx playwright install --only-shell chromium
       - run: npm run build
       - name: Worker bundles (before any database change)
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/bundle" --config workers/wrangler.json --env staging
