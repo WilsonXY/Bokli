@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useI18n, type Language } from "@/lib/i18n";
 import { useTheme, type ThemeMode } from "@/lib/theme";
-import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { cloudIdentity } from "@/lib/cloud-client";
+import { Dialog } from "@/components/Dialog";
 import type { UserRole } from "@/lib/cloud-contract";
 
 interface SettingsViewProps {
@@ -15,14 +15,6 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
   const [role, setRole] = useState<UserRole | null>(initialRole);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const signOutBtnRef = useRef<HTMLButtonElement>(null);
-  const signOutModalRef = useRef<HTMLDivElement>(null);
-
-  useModalFocusTrap({
-    isOpen: showSignOutModal,
-    containerRef: signOutModalRef,
-    onClose: () => setShowSignOutModal(false),
-    returnFocusTo: signOutBtnRef.current,
-  });
 
   useEffect(() => {
     if (initialRole) return;
@@ -364,54 +356,46 @@ export function SettingsView({ initialRole = null }: SettingsViewProps) {
         </div>
       </div>
 
-      {showSignOutModal && (
-        <div
-          ref={signOutModalRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="settings-signout-title"
-          aria-describedby="settings-signout-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowSignOutModal(false);
-          }}
-        >
-          <div className="w-full max-w-xs sm:max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
-            <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l3 3m0 0l-3 3m3-3H2.25" />
-                </svg>
-              </div>
-              <div className="min-w-0">
-                <h3 id="settings-signout-title" className="text-base font-bold text-ink-primary">
-                  {t.confirmSignOutTitle}
-                </h3>
-                <p id="settings-signout-desc" className="text-[0.8125rem] text-ink-muted mt-0.5">
-                  {t.signOutDesc}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-stretch gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowSignOutModal(false)}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
-              >
-                {t.cancel}
-              </button>
-              <button
-                type="button"
-                onClick={() => window.location.assign("/cdn-cgi/access/logout")}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
-              >
-                <span>{t.confirmSignOutBtn}</span>
-              </button>
-            </div>
+      <Dialog
+        open={showSignOutModal}
+        id="settings-signout"
+        onClose={() => setShowSignOutModal(false)}
+        returnFocusTo={signOutBtnRef.current}
+        boxClassName="max-w-xs sm:max-w-sm overflow-y-auto space-y-5"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l3 3m0 0l-3 3m3-3H2.25" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <h3 id="settings-signout-title" className="text-base font-bold text-ink-primary">
+              {t.confirmSignOutTitle}
+            </h3>
+            <p id="settings-signout-desc" className="text-[0.8125rem] text-ink-muted mt-0.5">
+              {t.signOutDesc}
+            </p>
           </div>
         </div>
-      )}
+
+        <div className="flex items-stretch gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setShowSignOutModal(false)}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+          >
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={() => window.location.assign("/cdn-cgi/access/logout")}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface cursor-pointer"
+          >
+            <span>{t.confirmSignOutBtn}</span>
+          </button>
+        </div>
+      </Dialog>
     </div>
   );
 }

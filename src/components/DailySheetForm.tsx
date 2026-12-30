@@ -1,13 +1,13 @@
 import { flushSync } from "react-dom";
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
 import { amountSizeClass, sanitizeMoneyInput, tryParseSen } from "@/lib/money";
 import { save, saveSheet } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useSuccessMessage } from "@/lib/use-success-message";
-import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { CalendarPopover } from "@/components/CalendarPopover";
+import { Dialog } from "@/components/Dialog";
 import { refreshSheetDates } from "@/lib/sheet-dates";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import {
@@ -58,16 +58,7 @@ export interface DailySheetFormProps {
 const SUCCESS_BANNER_MS = 3500;
 const datesBlockedUntilPageReload = new Set<string>();
 
-// The delete-sheet modal may only open while no other confirmation is open:
-// the save and Cost Line delete confirmations render later at the same z-50,
-// so they would sit visibly on top while the delete-sheet modal's inert/focus
-// trap made the hidden delete the one a keyboard confirm acts on.
-export function canOpenDeleteSheetModal(open: {
-  showConfirmModal: boolean;
-  pendingDeleteIndex: number | null;
-}): boolean {
-  return !open.showConfirmModal && open.pendingDeleteIndex === null;
-}
+type SheetDialog = "save" | "deleteSheet" | "deleteLine" | "discardDraft" | "leave";
 
 export function DailySheetForm({
   onRefresh,
@@ -122,10 +113,14 @@ export function DailySheetForm({
   const { pendingDeleteIndex, expandedIndex, noteErrorIndex, costAmountErrorIndex } = draft;
   const isModified = isDraftModified(draft);
 
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const lineToDelete = pendingDeleteIndex === null ? undefined : costLines[pendingDeleteIndex];
+  const [askedDialog, setAskedDialog] = useState<SheetDialog | null>(null);
+  const openDialog = askedDialog === "deleteLine" && !lineToDelete ? null : askedDialog;
+  const closeDialog = useCallback(
+    (dialog: SheetDialog) => setAskedDialog((current) => (current === dialog ? null : current)),
+    [],
+  );
   const [saveModalError, setSaveModalError] = useState<string | null>(null);
-  const [showDeleteSheetModal, setShowDeleteSheetModal] = useState(false);
-  const [showDiscardDraftModal, setShowDiscardDraftModal] = useState(false);
   const [deletingSheet, setDeletingSheet] = useState(false);
   // The delete-sheet modal's own error, apart from the shared errorMessage: the
   // refresh after a refused (409) delete takes the prop-sync full-reset
@@ -141,8 +136,8 @@ export function DailySheetForm({
         ? { id: savedSheetId, updatedAt: savedSheetUpdatedAt }
         : null,
     );
-    if (savedSheetId === null) setShowDeleteSheetModal(false);
-  }, [savedSheetId, savedSheetUpdatedAt]);
+    if (savedSheetId === null) closeDialog("deleteSheet");
+  }, [savedSheetId, savedSheetUpdatedAt, closeDialog]);
   const sheetExists = savedSheet !== null;
   const deleteSheetBtnRef = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
@@ -153,8 +148,6 @@ export function DailySheetForm({
   const saveSummaryRef = useRef<HTMLDivElement>(null);
   const deleteCostLineTriggerRef = useRef<HTMLButtonElement | null>(null);
   const deleteSheetModalRef = useRef<HTMLDivElement>(null);
-  const discardDraftModalRef = useRef<HTMLDivElement>(null);
-  const deleteCostLineModalRef = useRef<HTMLDivElement>(null);
   const deleteCostNoteRef = useRef<HTMLDivElement>(null);
   const [deleteCostNoteOverflows, setDeleteCostNoteOverflows] = useState(false);
   const [deleteCostNoteCanScrollDown, setDeleteCostNoteCanScrollDown] = useState(false);
@@ -164,49 +157,26 @@ export function DailySheetForm({
 
   const mutationInFlightRef = useRef<"save" | "delete" | null>(null);
 
-  const showConfirmModalRef = useRef(showConfirmModal);
+  const dialogOpeners = {
+    save: saveBtnRef,
+    deleteSheet: deleteSheetBtnRef,
+    deleteLine: deleteCostLineTriggerRef,
+    discardDraft: discardDraftBtnRef,
+  };
+  const closeSaveDialog = () => {
+    setSaveModalError(null);
+    closeDialog("save");
+  };
+  const closeDeleteLine = () => {
+    closeDialog("deleteLine");
+    dispatch({ type: "deleteAsked", index: null });
+  };
+  const isSaveDialogOpenRef = useRef(false);
   useEffect(() => {
-    showConfirmModalRef.current = showConfirmModal;
-  }, [showConfirmModal]);
+    isSaveDialogOpenRef.current = openDialog === "save";
+  }, [openDialog]);
 
-  const [pendingNavigation, setPendingNavigation] = useState<{ returnFocusTo: HTMLElement | null } | null>(null);
-  const discardModalRef = useRef<HTMLDivElement | null>(null);
-
-  useModalFocusTrap({
-    isOpen: showDeleteSheetModal,
-    containerRef: deleteSheetModalRef,
-    onClose: () => setShowDeleteSheetModal(false),
-    canClose: !deletingSheet,
-    returnFocusTo: deleteSheetBtnRef.current,
-    fallbackFocusRef: cashInputRef,
-    suppressFocusRestore: pendingNavigation !== null,
-  });
-
-  useModalFocusTrap({
-    isOpen: pendingNavigation !== null,
-    containerRef: discardModalRef,
-    onClose: () => keepEditing(),
-    returnFocusTo: pendingNavigation?.returnFocusTo ?? null,
-    fallbackFocusRef: cashInputRef,
-  });
-
-  useModalFocusTrap({
-    isOpen: showDiscardDraftModal,
-    containerRef: discardDraftModalRef,
-    onClose: () => setShowDiscardDraftModal(false),
-    returnFocusTo: discardDraftBtnRef.current,
-    fallbackFocusRef: cashInputRef,
-    suppressFocusRestore: pendingNavigation !== null,
-  });
-
-  useModalFocusTrap({
-    isOpen: pendingDeleteIndex !== null && Boolean(costLines[pendingDeleteIndex]),
-    containerRef: deleteCostLineModalRef,
-    onClose: () => dispatch({ type: "deleteAsked", index: null }),
-    returnFocusTo: deleteCostLineTriggerRef.current,
-    fallbackFocusRef: addCostBtnRef,
-    suppressFocusRestore: pendingNavigation !== null,
-  });
+  const leaveReturnFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const el = deleteCostNoteRef.current;
@@ -224,21 +194,6 @@ export function DailySheetForm({
     ro?.observe(el);
     return () => ro?.disconnect();
   }, [pendingDeleteIndex, costLines]);
-
-  useModalFocusTrap({
-    isOpen: showConfirmModal,
-    containerRef: confirmSaveModalRef,
-    onClose: () => {
-      setSaveModalError(null);
-      setShowConfirmModal(false);
-    },
-    canClose: !saving,
-    returnFocusTo: saveBtnRef.current,
-    // After a successful save, Save is disabled; land on the Save card's own
-    // result (always on screen, never a number field that pops the keyboard).
-    fallbackFocusRef: saveSummaryRef,
-    suppressFocusRestore: pendingNavigation !== null,
-  });
 
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
   const { successMessage, showSuccessMessage, dismissSuccessMessage } = useSuccessMessage(SUCCESS_BANNER_MS);
@@ -289,13 +244,13 @@ export function DailySheetForm({
   }, [date, initialCashSen, initialTngSen, initialCashInput, initialTngInput, initialCostLines, savedSheetUpdatedAt]);
 
   useEffect(() => {
-    setShowDiscardDraftModal(false);
+    closeDialog("discardDraft");
     setErrorMessage(null);
-  }, [filledFrom]);
+  }, [filledFrom, closeDialog]);
 
   function handleRevert() {
     dispatch({ type: "reverted" });
-    setShowDiscardDraftModal(false);
+    closeDialog("discardDraft");
     setErrorMessage(datesBlockedUntilPageReload.has(date) ? t.sheetChangedSaveError : null);
   }
 
@@ -352,7 +307,8 @@ export function DailySheetForm({
   }
 
   function handleRemoveCostLine(index: number) {
-    dispatch(isClosed ? { type: "deleteAsked", index: null } : { type: "lineRemoved", index });
+    closeDeleteLine();
+    if (!isClosed) dispatch({ type: "lineRemoved", index });
   }
 
   function handleToggleCostLine(index: number) {
@@ -363,7 +319,7 @@ export function DailySheetForm({
   function showCostLineError(lines: CostLineItem[], error: CostLineError) {
     flushSync(() => {
       dispatch({ type: "saveChecked", costLines: lines, error });
-      setShowConfirmModal(false);
+      closeDialog("save");
       setErrorMessage(null);
     });
     lineErrorRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
@@ -374,7 +330,7 @@ export function DailySheetForm({
     if (saving || mutationInFlightRef.current !== null) return false;
     if (isClosed) return false;
     if (hasParseError || cashSen === null || tngSen === null) {
-      setShowConfirmModal(false);
+      closeDialog("save");
       setErrorMessage(t.invalidAmount);
       return false;
     }
@@ -399,7 +355,7 @@ export function DailySheetForm({
     const savedDate = date;
     let succeeded = false;
     const showSaveError = (msg: string) => {
-      if (showConfirmModalRef.current) {
+      if (isSaveDialogOpenRef.current) {
         setSaveModalError(msg);
         requestAnimationFrame(() => {
           confirmSaveModalRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
@@ -428,7 +384,7 @@ export function DailySheetForm({
       if (!reply.saved) {
         if (reply.error.code === "sheetChanged") {
           datesBlockedUntilPageReload.add(savedDate);
-          setShowConfirmModal(false);
+          closeDialog("save");
           setErrorMessage(t.sheetChangedSaveError);
           return false;
         }
@@ -483,10 +439,7 @@ export function DailySheetForm({
   async function handleConfirmSave() {
     confirmSaveModalRef.current?.focus();
     const ok = await handleSave();
-    if (ok) {
-      setSaveModalError(null);
-      setShowConfirmModal(false);
-    }
+    if (ok) closeSaveDialog();
   }
 
   async function handleDeleteSheet() {
@@ -526,7 +479,7 @@ export function DailySheetForm({
         setSavedSheet(null);
         showSuccessMessage(t.deleteSheetSuccess);
       }
-      setShowDeleteSheetModal(false);
+      closeDialog("deleteSheet");
       startTransition(() => {
         refresh();
       });
@@ -546,38 +499,19 @@ export function DailySheetForm({
     isBusy: () => mutationInFlightRef.current !== null || saving || deletingSheet,
     isDirty: isModified,
     onLeaveAttempt: ({ triggerEl }) => {
-      // Close any open Daily Sheet dialog so Discard always owns the sole focus trap & inert layer,
-      // and preserve each dialog's original live trigger button so Keep Editing / Escape never drops focus to <body>.
-      const calendarWasOpen = isCalendarOpen;
-      const confirmSaveWasOpen = showConfirmModal;
-      const deleteCostWasOpen = pendingDeleteIndex !== null;
-      const deleteSheetWasOpen = showDeleteSheetModal;
-      const discardDraftWasOpen = showDiscardDraftModal;
+      const opener = isCalendarOpen ? dateBtnRef : openDialog && openDialog !== "leave" ? dialogOpeners[openDialog] : null;
+      const returnFocusTo = opener
+        ? opener.current
+        : (triggerEl ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null));
 
-      if (calendarWasOpen) setIsCalendarOpen(false);
-      if (confirmSaveWasOpen) setShowConfirmModal(false);
-      if (deleteCostWasOpen) dispatch({ type: "deleteAsked", index: null });
-      if (deleteSheetWasOpen) setShowDeleteSheetModal(false);
-      if (discardDraftWasOpen) setShowDiscardDraftModal(false);
-
-      const resolvedReturnFocus = calendarWasOpen
-        ? dateBtnRef.current
-        : confirmSaveWasOpen
-          ? saveBtnRef.current
-          : deleteCostWasOpen
-            ? deleteCostLineTriggerRef.current
-            : deleteSheetWasOpen
-              ? deleteSheetBtnRef.current
-              : discardDraftWasOpen
-                ? discardDraftBtnRef.current
-                : (triggerEl ??
-                  (document.activeElement instanceof HTMLElement ? document.activeElement : null));
-
-      setPendingNavigation({ returnFocusTo: resolvedReturnFocus ?? cashInputRef.current });
+      setIsCalendarOpen(false);
+      dispatch({ type: "deleteAsked", index: null });
+      leaveReturnFocusRef.current = returnFocusTo ?? cashInputRef.current;
+      setAskedDialog("leave");
     },
   });
   const keepEditing = () => {
-    setPendingNavigation(null);
+    closeDialog("leave");
     stay();
   };
 
@@ -644,7 +578,7 @@ export function DailySheetForm({
     }
     dispatch({ type: "saveChecked", error: null });
     setSaveModalError(null);
-    setShowConfirmModal(true);
+    setAskedDialog("save");
   }
 
   const sheetStatusBadge = isModified
@@ -807,7 +741,7 @@ export function DailySheetForm({
               todayKl={todayKl}
               isOpen={isCalendarOpen}
               triggerRef={dateBtnRef}
-              suppressFocusRestore={pendingNavigation !== null}
+              suppressFocusRestore={openDialog === "leave"}
               onClose={() => setIsCalendarOpen(false)}
               onSelectDate={(newDate) => {
                 return requestNavigateToDate(newDate, dateBtnRef.current);
@@ -1087,6 +1021,7 @@ export function DailySheetForm({
                               onClick={(e) => {
                                 deleteCostLineTriggerRef.current = e.currentTarget;
                                 dispatch({ type: "deleteAsked", index: idx });
+                                setAskedDialog("deleteLine");
                               }}
                               aria-label={(() => {
                                 const trimmedNote = line.note?.trim() ?? "";
@@ -1403,7 +1338,7 @@ export function DailySheetForm({
                         <button
                           ref={discardDraftBtnRef}
                           type="button"
-                          onClick={() => setShowDiscardDraftModal(true)}
+                          onClick={() => setAskedDialog("discardDraft")}
                           disabled={saving}
                           title={t.discardChanges}
                           aria-label={t.discardChanges}
@@ -1465,13 +1400,13 @@ export function DailySheetForm({
                   isClosed ||
                   saving ||
                   deletingSheet ||
-                  !canOpenDeleteSheetModal({ showConfirmModal, pendingDeleteIndex })
+                  openDialog === "save" ||
+                  openDialog === "deleteLine"
                 }
                 onClick={() => {
-                  if (!canOpenDeleteSheetModal({ showConfirmModal, pendingDeleteIndex })) return;
                   setErrorMessage(null);
                   setDeleteSheetError(null);
-                  setShowDeleteSheetModal(true);
+                  setAskedDialog("deleteSheet");
                 }}
                 className="min-h-tap lg:min-h-tap-compact px-4 scroll-mb-40 rounded-xl text-finance-loss/85 hover:text-finance-loss hover:bg-finance-loss-light border border-transparent hover:border-finance-loss-border transition-colors font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-finance-loss/60 cursor-pointer"
               >
@@ -1484,107 +1419,95 @@ export function DailySheetForm({
           )}
       </div>
 
-      {showDeleteSheetModal && (
-        <div
-          ref={deleteSheetModalRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-delete-sheet-title"
-          aria-describedby="confirm-delete-sheet-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down focus:outline-none"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !deletingSheet) setShowDeleteSheetModal(false);
-          }}
-        >
-          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {deletingSheet ? t.deleting : ""}
-          </span>
-          <div
-            aria-busy={deletingSheet}
-            className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5"
-          >
-            <div className="flex flex-col items-center text-center gap-3">
-              <div className="w-14 h-14 rounded-2xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
-                <svg aria-hidden="true" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v9m0 5h.01" />
-                </svg>
-              </div>
-              <div className="min-w-0">
-                <h3 id="confirm-delete-sheet-title" className="text-lg font-bold text-ink-primary">
-                  {t.confirmDeleteSheetTitle}
-                </h3>
-                <p id="confirm-delete-sheet-desc" className="text-[0.8125rem] text-ink-muted mt-1 leading-relaxed">
-                  {t.confirmDeleteSheetDesc}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-surface-subtle border border-surface-border space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-ink-secondary">{t.sheetDate}</span>
-                <span className="font-bold text-ink-primary num-tabular">{date}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-ink-secondary">{t.savedTotalRevenue}</span>
-                <MoneyValue sen={savedRevenueSen} className="font-bold text-ink-primary" />
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-ink-secondary">{t.savedTotalCosts}</span>
-                <span
-                  className={`font-bold num-tabular ${
-                    savedCostSen > 0n ? "text-finance-loss" : "text-ink-primary"
-                  }`}
-                >
-                  {savedCostSen > 0n ? "\u2212" : ""}
-                  <MoneyValue sen={savedCostSen} />
-                </span>
-              </div>
-            </div>
-
-            {deleteSheetError && (
-              <p role="alert" className="text-sm font-semibold text-finance-loss text-center break-words whitespace-normal">
-                {deleteSheetError}
-              </p>
-            )}
-
-            <div className="flex items-stretch gap-2.5 pt-1">
-              <button
-                type="button"
-                autoFocus
-                disabled={deletingSheet}
-                onClick={() => setShowDeleteSheetModal(false)}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
-              >
-                {t.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={deletingSheet}
-                onClick={() => void handleDeleteSheet()}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer disabled:opacity-50"
-              >
-                {deletingSheet ? t.deleting : t.confirmDeleteBtn}
-              </button>
-            </div>
+      <Dialog
+        open={openDialog === "deleteSheet"}
+        id="confirm-delete-sheet"
+        onClose={() => closeDialog("deleteSheet")}
+        busy={deletingSheet}
+        busyText={t.deleting}
+        dialogRef={deleteSheetModalRef}
+        tabIndex={-1}
+        returnFocusTo={deleteSheetBtnRef.current}
+        fallbackFocusRef={cashInputRef}
+        suppressFocusRestore={openDialog === "leave"}
+      >
+        <div className="flex flex-col items-center text-center gap-3">
+          <div className="w-14 h-14 rounded-2xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
+            <svg aria-hidden="true" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v9m0 5h.01" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <h3 id="confirm-delete-sheet-title" className="text-lg font-bold text-ink-primary">
+              {t.confirmDeleteSheetTitle}
+            </h3>
+            <p id="confirm-delete-sheet-desc" className="text-[0.8125rem] text-ink-muted mt-1 leading-relaxed">
+              {t.confirmDeleteSheetDesc}
+            </p>
           </div>
         </div>
-      )}
 
-      {pendingDeleteIndex !== null && costLines[pendingDeleteIndex] && (
-        <div
-          ref={deleteCostLineModalRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-delete-cost-title"
-          aria-describedby="confirm-delete-cost-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down focus:outline-none"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) dispatch({ type: "deleteAsked", index: null });
-          }}
-        >
-          <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] flex flex-col bg-surface rounded-2xl p-6 shadow-popover border border-surface-border gap-5 overflow-hidden">
+        <div className="p-4 rounded-xl bg-surface-subtle border border-surface-border space-y-2">
+          <div className="flex justify-between text-sm">
+            <span className="text-ink-secondary">{t.sheetDate}</span>
+            <span className="font-bold text-ink-primary num-tabular">{date}</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-ink-secondary">{t.savedTotalRevenue}</span>
+            <MoneyValue sen={savedRevenueSen} className="font-bold text-ink-primary" />
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-ink-secondary">{t.savedTotalCosts}</span>
+            <span
+              className={`font-bold num-tabular ${
+                savedCostSen > 0n ? "text-finance-loss" : "text-ink-primary"
+              }`}
+            >
+              {savedCostSen > 0n ? "\u2212" : ""}
+              <MoneyValue sen={savedCostSen} />
+            </span>
+          </div>
+        </div>
+
+        {deleteSheetError && (
+          <p role="alert" className="text-sm font-semibold text-finance-loss text-center break-words whitespace-normal">
+            {deleteSheetError}
+          </p>
+        )}
+
+        <div className="flex items-stretch gap-2.5 pt-1">
+          <button
+            type="button"
+            autoFocus
+            disabled={deletingSheet}
+            onClick={() => closeDialog("deleteSheet")}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
+          >
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            disabled={deletingSheet}
+            onClick={() => void handleDeleteSheet()}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer disabled:opacity-50"
+          >
+            {deletingSheet ? t.deleting : t.confirmDeleteBtn}
+          </button>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={openDialog === "deleteLine"}
+        id="confirm-delete-cost"
+        onClose={closeDeleteLine}
+        tabIndex={-1}
+        returnFocusTo={deleteCostLineTriggerRef.current}
+        fallbackFocusRef={addCostBtnRef}
+        suppressFocusRestore={openDialog === "leave"}
+        boxClassName="max-w-sm flex flex-col gap-5 overflow-hidden"
+      >
+        {pendingDeleteIndex !== null && lineToDelete && (
+          <>
             <div className="flex items-center gap-3.5 shrink-0">
               <div className="w-11 h-11 rounded-xl bg-finance-loss-light border border-finance-loss-border text-finance-loss flex items-center justify-center shrink-0 select-none">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -1604,19 +1527,19 @@ export function DailySheetForm({
             <div className="p-3.5 rounded-xl bg-surface-subtle border border-surface-border flex flex-col gap-2 min-h-0 flex-1 overflow-hidden">
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-surface border border-surface-border text-ink-secondary whitespace-nowrap">
-                  {getCategoryLabel(costLines[pendingDeleteIndex].category)}
+                  {getCategoryLabel(lineToDelete.category)}
                 </span>
                 <span
                   className={`${amountSizeClass(
-                    formatDisplayMyr(BigInt(costLines[pendingDeleteIndex].amountSen)),
+                    formatDisplayMyr(BigInt(lineToDelete.amountSen)),
                     "text-xs",
                     "text-base"
                   )} font-bold text-finance-loss whitespace-nowrap`}
                 >
-                  <MoneyValue sen={BigInt(costLines[pendingDeleteIndex].amountSen)} />
+                  <MoneyValue sen={BigInt(lineToDelete.amountSen)} />
                 </span>
               </div>
-              {costLines[pendingDeleteIndex].note && (
+              {lineToDelete.note && (
                 <div className="relative min-h-0 flex-1 flex flex-col">
                   <div
                     ref={deleteCostNoteRef}
@@ -1633,7 +1556,7 @@ export function DailySheetForm({
                       deleteCostNoteOverflows ? "pb-5" : ""
                     }`}
                   >
-                    {costLines[pendingDeleteIndex].note}
+                    {lineToDelete.note}
                   </div>
                   {deleteCostNoteCanScrollDown && (
                     <div
@@ -1653,7 +1576,7 @@ export function DailySheetForm({
               <button
                 type="button"
                 autoFocus
-                onClick={() => dispatch({ type: "deleteAsked", index: null })}
+                onClick={closeDeleteLine}
                 className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
               >
                 {t.cancel}
@@ -1666,197 +1589,166 @@ export function DailySheetForm({
                 {t.confirmDeleteBtn}
               </button>
             </div>
-          </div>
+          </>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={openDialog === "discardDraft"}
+        id="discard-draft"
+        onClose={() => closeDialog("discardDraft")}
+        returnFocusTo={discardDraftBtnRef.current}
+        fallbackFocusRef={cashInputRef}
+        suppressFocusRestore={openDialog === "leave"}
+      >
+        <div className="space-y-1.5">
+          <h3 id="discard-draft-title" className="text-lg font-bold text-ink-primary">
+            {t.discardUnsavedTitle}
+          </h3>
+          <p id="discard-draft-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
+            {t.discardDraftDesc}
+          </p>
         </div>
-      )}
 
-      {showDiscardDraftModal && (
-        <div
-          ref={discardDraftModalRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="discard-draft-title"
-          aria-describedby="discard-draft-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowDiscardDraftModal(false);
-          }}
-        >
-          <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
-            <div className="space-y-1.5">
-              <h3 id="discard-draft-title" className="text-lg font-bold text-ink-primary">
-                {t.discardUnsavedTitle}
-              </h3>
-              <p id="discard-draft-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
-                {t.discardDraftDesc}
-              </p>
-            </div>
-
-            <div className="flex items-stretch gap-2.5 pt-1">
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setShowDiscardDraftModal(false)}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
-              >
-                {t.keepEditingBtn}
-              </button>
-              <button
-                type="button"
-                onClick={handleRevert}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
-              >
-                {t.discardChangesBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {pendingNavigation !== null && (
-        <div
-          ref={discardModalRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="discard-unsaved-title"
-          aria-describedby="discard-unsaved-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) keepEditing();
-          }}
-        >
-          <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
-            <div className="space-y-1.5">
-              <h3 id="discard-unsaved-title" className="text-lg font-bold text-ink-primary">
-                {t.discardUnsavedTitle}
-              </h3>
-              <p id="discard-unsaved-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
-                {t.discardUnsavedDesc}
-              </p>
-            </div>
-
-            <div className="flex items-stretch gap-2.5 pt-1">
-              <button
-                type="button"
-                autoFocus
-                onClick={keepEditing}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
-              >
-                {t.keepEditingBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingNavigation(null);
-                  leave();
-                }}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
-              >
-                {t.discardAndSwitchBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showConfirmModal && (
-        <div
-          ref={confirmSaveModalRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="confirm-modal-title"
-          aria-describedby="confirm-modal-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down focus:outline-none"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !saving) {
-              setSaveModalError(null);
-              setShowConfirmModal(false);
-            }
-          }}
-        >
-          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {saving ? t.saving : ""}
-          </span>
-          <div
-            aria-busy={saving}
-            className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5"
+        <div className="flex items-stretch gap-2.5 pt-1">
+          <button
+            type="button"
+            autoFocus
+            onClick={() => closeDialog("discardDraft")}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
           >
-            <div className="space-y-1">
-              <h3 id="confirm-modal-title" className="text-lg font-bold text-ink-primary">
-                {t.confirmSaveTitle}
-              </h3>
-              <p id="confirm-modal-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
-                {t.confirmSaveDesc}
-              </p>
-            </div>
+            {t.keepEditingBtn}
+          </button>
+          <button
+            type="button"
+            onClick={handleRevert}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+          >
+            {t.discardChangesBtn}
+          </button>
+        </div>
+      </Dialog>
 
-            <div className="p-4 rounded-xl bg-surface-subtle border border-surface-border space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-ink-secondary">{t.totalRevenue}</span>
-                <span className="font-bold text-ink-primary num-tabular">
-                  {totalRevenueSen !== null ? <MoneyValue sen={totalRevenueSen} /> : "—"}
-                </span>
-              </div>
-              {addedBackSen > 0n && (
-                <div className="flex justify-between gap-3 text-xs text-ink-muted">
-                  <span>{t.addedBackIncluded}</span>
-                  <MoneyValue sen={addedBackSen} className="font-semibold num-tabular whitespace-nowrap" />
-                </div>
-              )}
-              <div className="flex justify-between text-sm">
-                <span className="text-ink-secondary">{t.totalCosts}</span>
-                <span
-                  className={`font-bold num-tabular ${
-                    totalCostSen > 0n ? "text-finance-loss" : "text-ink-primary"
-                  }`}
-                >
-                  {totalCostSen > 0n ? "\u2212" : ""}
-                  <MoneyValue sen={totalCostSen} />
-                </span>
-              </div>
-              <div className="pt-2.5 border-t border-surface-border flex justify-between text-base">
-                <span className="font-bold text-ink-primary">{t.grossProfit}</span>
-                <span
-                  className={`font-bold num-tabular ${
-                    grossProfitSen !== null && grossProfitSen >= 0n ? "text-finance-profit" : "text-finance-loss"
-                  }`}
-                >
-                  {grossProfitSen !== null ? <MoneyValue sen={grossProfitSen} /> : "—"}
-                </span>
-              </div>
-            </div>
+      <Dialog
+        open={openDialog === "leave"}
+        id="discard-unsaved"
+        onClose={keepEditing}
+        returnFocusTo={leaveReturnFocusRef.current}
+        fallbackFocusRef={cashInputRef}
+      >
+        <div className="space-y-1.5">
+          <h3 id="discard-unsaved-title" className="text-lg font-bold text-ink-primary">
+            {t.discardUnsavedTitle}
+          </h3>
+          <p id="discard-unsaved-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
+            {t.discardUnsavedDesc}
+          </p>
+        </div>
 
-            {saveModalError && (
-              <p role="alert" className="text-sm font-semibold text-finance-loss text-center break-words whitespace-normal">
-                {saveModalError}
-              </p>
-            )}
+        <div className="flex items-stretch gap-2.5 pt-1">
+          <button
+            type="button"
+            autoFocus
+            onClick={keepEditing}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+          >
+            {t.keepEditingBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              closeDialog("leave");
+              leave();
+            }}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+          >
+            {t.discardAndSwitchBtn}
+          </button>
+        </div>
+      </Dialog>
 
-            <div className="flex items-stretch gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => {
-                  setSaveModalError(null);
-                  setShowConfirmModal(false);
-                }}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
-              >
-                {t.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleConfirmSave()}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
-              >
-                {saving ? t.saving : t.confirmSaveBtn}
-              </button>
+      <Dialog
+        open={openDialog === "save"}
+        id="confirm-modal"
+        onClose={closeSaveDialog}
+        busy={saving}
+        busyText={t.saving}
+        dialogRef={confirmSaveModalRef}
+        tabIndex={-1}
+        returnFocusTo={saveBtnRef.current}
+        fallbackFocusRef={saveSummaryRef}
+        suppressFocusRestore={openDialog === "leave"}
+      >
+        <div className="space-y-1">
+          <h3 id="confirm-modal-title" className="text-lg font-bold text-ink-primary">
+            {t.confirmSaveTitle}
+          </h3>
+          <p id="confirm-modal-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
+            {t.confirmSaveDesc}
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl bg-surface-subtle border border-surface-border space-y-2">
+          <div className="flex justify-between text-sm">
+            <span className="text-ink-secondary">{t.totalRevenue}</span>
+            <span className="font-bold text-ink-primary num-tabular">
+              {totalRevenueSen !== null ? <MoneyValue sen={totalRevenueSen} /> : "—"}
+            </span>
+          </div>
+          {addedBackSen > 0n && (
+            <div className="flex justify-between gap-3 text-xs text-ink-muted">
+              <span>{t.addedBackIncluded}</span>
+              <MoneyValue sen={addedBackSen} className="font-semibold num-tabular whitespace-nowrap" />
             </div>
+          )}
+          <div className="flex justify-between text-sm">
+            <span className="text-ink-secondary">{t.totalCosts}</span>
+            <span
+              className={`font-bold num-tabular ${
+                totalCostSen > 0n ? "text-finance-loss" : "text-ink-primary"
+              }`}
+            >
+              {totalCostSen > 0n ? "\u2212" : ""}
+              <MoneyValue sen={totalCostSen} />
+            </span>
+          </div>
+          <div className="pt-2.5 border-t border-surface-border flex justify-between text-base">
+            <span className="font-bold text-ink-primary">{t.grossProfit}</span>
+            <span
+              className={`font-bold num-tabular ${
+                grossProfitSen !== null && grossProfitSen >= 0n ? "text-finance-profit" : "text-finance-loss"
+              }`}
+            >
+              {grossProfitSen !== null ? <MoneyValue sen={grossProfitSen} /> : "—"}
+            </span>
           </div>
         </div>
-      )}
+
+        {saveModalError && (
+          <p role="alert" className="text-sm font-semibold text-finance-loss text-center break-words whitespace-normal">
+            {saveModalError}
+          </p>
+        )}
+
+        <div className="flex items-stretch gap-2.5 pt-1">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={closeSaveDialog}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
+          >
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void handleConfirmSave()}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-brand-cta hover:bg-brand-cta-hover btn-tactile text-brand-cta-ink font-semibold text-sm flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-brand-broccoli cursor-pointer disabled:opacity-50"
+          >
+            {saving ? t.saving : t.confirmSaveBtn}
+          </button>
+        </div>
+      </Dialog>
       </div>
     </>
   );

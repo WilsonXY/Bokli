@@ -3,9 +3,9 @@ import { useNavigate } from "react-router";
 import { sanitizeMoneyInput, tryParseSen } from "@/lib/money";
 import { save, READ_DEADLINE_MS } from "@/lib/cloud-client";
 import { useI18n, translateApiError, type TranslationMap } from "@/lib/i18n";
-import { useModalFocusTrap } from "@/lib/use-modal-focus-trap";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
 import { useSuccessMessage } from "@/lib/use-success-message";
+import { Dialog } from "@/components/Dialog";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue } from "@/components/MoneyValue";
 import { CashIcon, TngIcon } from "@/components/BokliIcons";
@@ -207,7 +207,6 @@ export function MonthCloseView({
     returnFocusTo: HTMLElement | null;
     isMonthSwitch: boolean;
   } | null>(null);
-  const discardModalRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (errorMessage) {
@@ -355,14 +354,6 @@ export function MonthCloseView({
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isCloseDraftDirty]);
-
-  useModalFocusTrap({
-    isOpen: pendingNavigation !== null,
-    containerRef: discardModalRef,
-    onClose: keepEditing,
-    returnFocusTo: pendingNavigation?.returnFocusTo ?? null,
-    fallbackFocusRef: isClosed ? reopenReasonRef : cashOnHandInputRef,
-  });
 
   // A retry keeps the saved-but-stale notice (and its focused button) mounted
   // and shows progress in place, instead of unmounting it mid-request.
@@ -1099,62 +1090,54 @@ export function MonthCloseView({
           )}
         </div>
       </div>
-      {pendingNavigation !== null && (
-        <div
-          ref={discardModalRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="discard-close-title"
-          aria-describedby="discard-close-desc"
-          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm animate-slide-down"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) keepEditing();
-          }}
-        >
-          <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface rounded-2xl p-6 shadow-popover border border-surface-border space-y-5">
-            <div className="space-y-1.5">
-              <h3 id="discard-close-title" className="text-lg font-bold text-ink-primary">
-                {t.discardUnsavedTitle}
-              </h3>
-              <p id="discard-close-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
-                {pendingNavigation.isMonthSwitch
-                  ? t.discardUnsavedCloseMonthDesc
-                  : t.discardUnsavedCloseDesc}
-              </p>
-            </div>
-
-            <div className="flex items-stretch gap-2.5 pt-1">
-              <button
-                type="button"
-                autoFocus
-                onClick={keepEditing}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
-              >
-                {t.keepEditingBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingNavigation(null);
-                  setCashOnHandInput(initialCashOnHandInput);
-                  setTngOnHandInput(initialTngOnHandInput);
-                  setCloseNote(initialCloseNote);
-                  setConfirmEmpty(initialConfirmEmpty);
-                  setShowReopenBox(false);
-                  setReopenReasonInput("");
-                  setReopenReasonError(null);
-                  leave();
-                }}
-                className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
-              >
-                {pendingNavigation.isMonthSwitch
-                  ? t.discardAndSwitchMonthBtn
-                  : t.discardAndSwitchBtn}
-              </button>
-            </div>
-          </div>
+      <Dialog
+        open={pendingNavigation !== null}
+        id="discard-close"
+        onClose={keepEditing}
+        returnFocusTo={pendingNavigation?.returnFocusTo ?? null}
+        fallbackFocusRef={isClosed ? reopenReasonRef : cashOnHandInputRef}
+      >
+        <div className="space-y-1.5">
+          <h3 id="discard-close-title" className="text-lg font-bold text-ink-primary">
+            {t.discardUnsavedTitle}
+          </h3>
+          <p id="discard-close-desc" className="text-[0.8125rem] text-ink-muted leading-relaxed">
+            {pendingNavigation?.isMonthSwitch
+              ? t.discardUnsavedCloseMonthDesc
+              : t.discardUnsavedCloseDesc}
+          </p>
         </div>
-      )}
+
+        <div className="flex items-stretch gap-2.5 pt-1">
+          <button
+            type="button"
+            autoFocus
+            onClick={keepEditing}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl border border-surface-border hover:bg-surface-subtle btn-tactile text-ink-secondary font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-broccoli cursor-pointer"
+          >
+            {t.keepEditingBtn}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPendingNavigation(null);
+              setCashOnHandInput(initialCashOnHandInput);
+              setTngOnHandInput(initialTngOnHandInput);
+              setCloseNote(initialCloseNote);
+              setConfirmEmpty(initialConfirmEmpty);
+              setShowReopenBox(false);
+              setReopenReasonInput("");
+              setReopenReasonError(null);
+              leave();
+            }}
+            className="flex-1 min-h-tap px-3 py-2 text-center leading-snug rounded-xl bg-danger-cta hover:bg-danger-cta-hover btn-tactile text-danger-cta-ink font-semibold text-sm flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:ring-finance-loss/60 cursor-pointer"
+          >
+            {pendingNavigation?.isMonthSwitch
+              ? t.discardAndSwitchMonthBtn
+              : t.discardAndSwitchBtn}
+          </button>
+        </div>
+      </Dialog>
       </div>
     </>
   );
