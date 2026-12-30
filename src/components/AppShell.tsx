@@ -6,11 +6,12 @@ import { cloudIdentity } from "@/lib/cloud-client";
 import { rememberPressed } from "@/lib/unsaved-guard";
 import { BokliMark } from "@/components/BokliIcons";
 import type { UserRole } from "@/lib/cloud-contract";
+import type { BusinessDate } from "@/lib/datetime";
 
 interface AppShellProps {
   children: React.ReactNode;
   userRole?: string;
-  todayKl?: string;
+  todayKl?: BusinessDate;
 }
 
 /**

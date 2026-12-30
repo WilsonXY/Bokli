@@ -10,7 +10,7 @@ import { SettingsView } from "./SettingsView";
 import { DICTIONARY } from "@/lib/i18n";
 
 const t = DICTIONARY.zh;
-const month = { currentMonth: "2026-05", monthOptions: [{ month: "2026-05", status: "open" as const }], onRefresh: () => {} };
+const month = { currentMonth: "2026-05" as const, monthOptions: [{ month: "2026-05" as const, status: "open" as const }], onRefresh: () => {} };
 const sheet = () =>
   React.createElement(DailySheetForm, {
     date: "2026-05-15",

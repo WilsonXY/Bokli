@@ -1,3 +1,4 @@
+import type { BusinessDate } from "@/lib/datetime";
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import type ReactType from "react";
 
@@ -172,7 +173,7 @@ describe("CalendarPopover", () => {
   });
 
   describe("saved Daily Sheet dots", () => {
-    const render = (date: string) =>
+    const render = (date: BusinessDate) =>
       ReactDOMServer.renderToStaticMarkup(
         React.createElement(CalendarPopover, { date, todayKl: "2026-05-20", isOpen: true, onClose: vi.fn(), onSelectDate: vi.fn() }),
       );

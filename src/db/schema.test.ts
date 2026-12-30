@@ -6,6 +6,8 @@ import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3"
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import type { BusinessDate, BusinessMonth } from "../lib/datetime";
+import type { CostCategory, OperatingExpenseType } from "../lib/vocab";
 import { copyMigrationsBefore } from "./migration-folder";
 import * as schema from "./schema";
 import {
@@ -213,7 +215,7 @@ describe("schema sanity", () => {
   });
 
   describe("Operating Expense identity (month, type, note) is unique", () => {
-    const insertOpex = (month: string, type: string, note: string | null) =>
+    const insertOpex = (month: BusinessMonth, type: OperatingExpenseType, note: string | null) =>
       db
         .insert(operatingExpenses)
         .values({ month, type, amountSen: 100, note })
@@ -260,9 +262,9 @@ describe("schema sanity", () => {
   });
 
   describe("Cost Line identity (Daily Sheet, category, note) is unique", () => {
-    const sheet = (date: string) =>
+    const sheet = (date: BusinessDate) =>
       db.insert(dailySheets).values({ date }).returning({ id: dailySheets.id }).get()!.id;
-    const insertLine = (dailySheetId: number, category: string, note: string | null) =>
+    const insertLine = (dailySheetId: number, category: CostCategory, note: string | null) =>
       db.insert(costLines).values({ dailySheetId, amountSen: 100, category, note }).run();
 
     it("rejects a second row with the same non-NULL note", () => {
@@ -327,18 +329,18 @@ describe("schema sanity", () => {
         .get()!.id;
     });
 
-    const insertCostLine = (amountSen: number, category: string, note: string | null) =>
+    const insertCostLine = (amountSen: number, category: CostCategory, note: string | null) =>
       db
         .insert(costLines)
         .values({ dailySheetId: sheetId, amountSen, category, note })
         .run();
-    const insertOpex = (type: string, note: string | null, amountSen = 100) =>
+    const insertOpex = (type: OperatingExpenseType, note: string | null, amountSen = 100) =>
       db
         .insert(operatingExpenses)
         .values({ month: "2024-01", type, amountSen, note })
         .run();
     const insertClose = (
-      month: string,
+      month: BusinessMonth,
       cashOnHandSen: number | null,
       tngOnHandSen: number | null,
     ) =>

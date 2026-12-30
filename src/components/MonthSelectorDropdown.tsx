@@ -1,17 +1,18 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { MonthStatus } from "@/lib/cloud-contract";
+import type { BusinessMonth } from "@/lib/datetime";
 
 export interface MonthOption {
-  month: string;
+  month: BusinessMonth;
   status?: MonthStatus;
   disabled?: boolean;
 }
 
 interface MonthSelectorDropdownProps {
-  currentMonth: string;
+  currentMonth: BusinessMonth;
   options: MonthOption[];
-  onSelect: (month: string, triggerEl?: HTMLButtonElement | null) => boolean | void;
+  onSelect: (month: BusinessMonth, triggerEl?: HTMLButtonElement | null) => boolean | void;
   ariaLabel?: string;
   showStatusInTrigger?: boolean;
   className?: string;

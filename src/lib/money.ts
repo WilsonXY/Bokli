@@ -1,3 +1,5 @@
+import type { BusinessDate, BusinessMonth } from "./datetime";
+
 const MAX_SEN = 9007199254740991n;
 
 export class MoneyFormatError extends Error {
@@ -125,7 +127,7 @@ export function sanitizeMoneyInput(raw: string): string | null {
   return null;
 }
 
-export function isValidDateStr(s: string): boolean {
+export function isValidDateStr(s: string): s is BusinessDate {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) return false;
   const [, y, mo, d] = m;
@@ -137,7 +139,7 @@ export function isValidDateStr(s: string): boolean {
   return day >= 1 && day <= daysInMonth;
 }
 
-export function isValidMonthStr(s: string): boolean {
+export function isValidMonthStr(s: string): s is BusinessMonth {
   const m = /^(\d{4})-(\d{2})$/.exec(s);
   if (!m) return false;
   const month = Number(m[2]);

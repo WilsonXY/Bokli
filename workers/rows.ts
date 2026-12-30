@@ -5,7 +5,7 @@ type Kind<T> = (value: unknown) => T;
 
 function refuse(): never { throw new ApiError(503,"invalidRecord"); }
 
-export const text: Kind<string> = value => typeof value === "string" ? value : refuse();
+export const text = <T extends string = string>(value: unknown): T => typeof value === "string" ? value as T : refuse();
 export const flag: Kind<boolean> = value => value === 0 || value === 1 ? value === 1 : refuse();
 const decimal: Kind<string> = value => typeof value === "string" && /^-?\d+$/.test(value) ? value : refuse();
 export const bigInteger: Kind<bigint> = value => sumSen([BigInt(decimal(value))]);

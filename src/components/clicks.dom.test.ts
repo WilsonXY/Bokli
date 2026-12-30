@@ -171,7 +171,7 @@ it("warns before leaving Month Close with only a Close Note typed", async () => 
 });
 
 describe("the success message hides by itself", () => {
-  const month = { currentMonth: "2026-05", monthOptions: [{ month: "2026-05", status: "open" as const }], onRefresh: () => {} };
+  const month = { currentMonth: "2026-05" as const, monthOptions: [{ month: "2026-05" as const, status: "open" as const }], onRefresh: () => {} };
   const screens = [
     {
       screen: "Daily Sheet",

@@ -9,6 +9,8 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import type { BusinessDate, BusinessMonth } from "../lib/datetime";
+import type { CostCategory, OperatingExpenseType } from "../lib/vocab";
 
 function notBlank(column: AnySQLiteColumn): SQL {
   return sql`(${column} IS NOT NULL AND trim(${column}, char(32, 9, 10, 11, 12, 13)) <> '')`;
@@ -47,7 +49,7 @@ export const dailySheets = sqliteTable(
   "daily_sheets",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    date: text("date").notNull(),
+    date: text("date").$type<BusinessDate>().notNull(),
     cashSen: integer("cash_sen").notNull().default(0),
     tngSen: integer("tng_sen").notNull().default(0),
     note: text("note"),
@@ -72,7 +74,7 @@ export const costLines = sqliteTable(
       .notNull()
       .references(() => dailySheets.id, { onDelete: "cascade" }),
     amountSen: integer("amount_sen").notNull(),
-    category: text("category").notNull(),
+    category: text("category").$type<CostCategory>().notNull(),
     note: text("note"),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
     paidFromCash: integer("paid_from_cash", { mode: "boolean" }).notNull().default(false),
@@ -104,8 +106,8 @@ export const operatingExpenses = sqliteTable(
   "operating_expenses",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    month: text("month").notNull(),
-    type: text("type").notNull(),
+    month: text("month").$type<BusinessMonth>().notNull(),
+    type: text("type").$type<OperatingExpenseType>().notNull(),
     amountSen: integer("amount_sen").notNull(),
     note: text("note"),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -132,8 +134,8 @@ export const operatingExpenseAddRequests = sqliteTable(
   "operating_expense_add_requests",
   {
     idempotencyKey: text("idempotency_key").primaryKey(),
-    month: text("month").notNull(),
-    type: text("type").notNull(),
+    month: text("month").$type<BusinessMonth>().notNull(),
+    type: text("type").$type<OperatingExpenseType>().notNull(),
     amountSen: integer("amount_sen").notNull(),
     note: text("note"),
     result: text("result").notNull(),
@@ -145,7 +147,7 @@ export const monthCloses = sqliteTable(
   "month_closes",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    month: text("month").notNull(),
+    month: text("month").$type<BusinessMonth>().notNull(),
     revenueSen: integer("revenue_sen").notNull(),
     dailyCostSen: integer("daily_cost_sen").notNull(),
     grossSen: integer("gross_sen").notNull(),
@@ -180,7 +182,7 @@ export const monthCloseEvents = sqliteTable(
   "month_close_events",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    month: text("month").notNull(),
+    month: text("month").$type<BusinessMonth>().notNull(),
     action: text("action").$type<MonthCloseEventAction>().notNull(),
     at: text("at").notNull(),
     reason: text("reason"),

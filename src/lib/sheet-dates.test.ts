@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import type { BusinessMonth } from "./datetime";
 
 const cloudRead = vi.fn();
 vi.mock("./cloud-client", () => ({ cloudRead: (...args: unknown[]) => cloudRead(...args) }));
@@ -13,7 +14,7 @@ beforeEach(async () => {
   React = await import("react");
   ({ renderToStaticMarkup } = await import("react-dom/server"));
 });
-function datesOf(month: string): string[] | undefined {
+function datesOf(month: BusinessMonth): string[] | undefined {
   let seen: ReadonlySet<string> | undefined;
   renderToStaticMarkup(React.createElement(() => {
     seen = store.useSheetDates(month, false);

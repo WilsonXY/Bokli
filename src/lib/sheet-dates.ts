@@ -1,15 +1,16 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { cloudRead } from "./cloud-client";
+import type { BusinessDate, BusinessMonth } from "./datetime";
 
 // For this page load: month (YYYY-MM) -> dates with a saved Daily Sheet. A
 // failed read leaves the month unknown (the calendar shows no dots) and is
 // tried again the next time that month is shown.
-const known = new Map<string, ReadonlySet<string>>();
-const pending = new Map<string, Promise<void>>(); // a refresh replaces the entry: older replies are dropped
+const known = new Map<BusinessMonth, ReadonlySet<BusinessDate>>();
+const pending = new Map<BusinessMonth, Promise<void>>(); // a refresh replaces the entry: older replies are dropped
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
 
-export function loadSheetDates(month: string): Promise<void> {
+export function loadSheetDates(month: BusinessMonth): Promise<void> {
   if (known.has(month)) return Promise.resolve();
   const inFlight = pending.get(month);
   if (inFlight) return inFlight;
@@ -26,7 +27,7 @@ export function loadSheetDates(month: string): Promise<void> {
   return read;
 }
 
-export function refreshSheetDates(month: string): Promise<void> {
+export function refreshSheetDates(month: BusinessMonth): Promise<void> {
   known.delete(month);
   pending.delete(month);
   notify();
@@ -38,7 +39,7 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-export function useSheetDates(month: string, active: boolean): ReadonlySet<string> | undefined {
+export function useSheetDates(month: BusinessMonth, active: boolean): ReadonlySet<BusinessDate> | undefined {
   useEffect(() => {
     if (active) void loadSheetDates(month);
   }, [month, active]);

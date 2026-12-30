@@ -39,7 +39,7 @@ async function page() {
   return import("./cloud-client");
 }
 const lost = () => { throw new TypeError("Failed to fetch"); };
-const sheet = (cashSen: number) => ({ date: "2026-10-01", updatedAt: null as string | null, cashSen, costLines: [] });
+const sheet = (cashSen: number) => ({ date: "2026-10-01" as const, updatedAt: null as string | null, cashSen, costLines: [] });
 const status = (key: string | null, operation = "sheet.save") =>
   ({ method: "GET", url: `/api/cloud-v1/operations/status?operation=${operation}&operationId=${key}` });
 const pending = () => JSON.parse(stored.get("bokli.pendingSaves") ?? "[]");
@@ -129,8 +129,8 @@ it("leaves a read's own timeout as a timeout, not a lost connection", async () =
 });
 
 it("tells the Expenses screen once which unconfirmed adds went through", async () => {
-  const rental = { month: "2026-05", type: "rental", amountSen: 5000 };
-  const wages = { month: "2026-05", type: "wages", amountSen: 7000 };
+  const rental = { month: "2026-05" as const, type: "rental" as const, amountSen: 5000 };
+  const wages = { month: "2026-05" as const, type: "wages" as const, amountSen: 7000 };
   replies.push(lost, lost, lost, lost);
   const first = await page();
   await first.save("expense.add", rental);
@@ -301,7 +301,7 @@ it("leaves unconfirmed adds untouched when the server can't be asked", async () 
 });
 
 it("lets a Month Close after a reopen go through, even with the same counts", async () => {
-  const counts = { month: "2026-09", cashOnHandSen: 100, tngOnHandSen: 0, confirmEmpty: true };
+  const counts = { month: "2026-09" as const, cashOnHandSen: 100, tngOnHandSen: 0, confirmEmpty: true };
   const { save } = await page();
   replies.push(lost, lost);
   await save("month.close", counts);
