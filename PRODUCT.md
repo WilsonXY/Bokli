@@ -23,7 +23,7 @@ Used primarily on mobile devices inside bright, fast-paced food stall environmen
 - **Daily Sheet**: Records date-specific Cash Revenue, Touch 'n Go Revenue, and dynamic Cost Lines (ingredient restock, gas, transport, other).
 - **Operating Expenses**: Monthly fixed expenses (rent, utilities, salaries, maintenance).
 - **Dashboard**: High-level financial overview calculating Gross Profit (Revenues - Daily Costs) and Net Profit (Gross Profit - Operating Expenses).
-- **Month Close**: Formal review and locking of monthly financial snapshots, with reconciliation warning check between physical funds and Net Profit.
+- **Month Close**: Formal review and locking of monthly financial snapshots, with reconciliation warning check between physical funds and Net Profit. Figures stay a live preview until someone taps Close, because closing means what "Done" means in Mom's paper book.
 - **Bilingual Interface**: Chinese primary terms paired with English secondary subtitles for family collaboration.
 - **Currency Standard**: All monetary values represented and computed in integer sen (MYR) with no floating-point rounding errors.
 - **Tech Stack**: React with React Router, built by Vite into static pages, Tailwind CSS, Cloudflare Worker with D1 (Drizzle ORM), Cloudflare Access email login.
