@@ -554,7 +554,7 @@ export interface ApiErrorPayload {
   error?: string | null;
 }
 
-const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap> = {
+export const API_ERROR_CODE_TO_KEY: Record<string, keyof TranslationMap> = {
   invalidIdentity: "unauthorizedError",
   identityChanged: "unauthorizedError",
   unknownIdentity: "forbiddenError",

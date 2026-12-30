@@ -1,5 +1,6 @@
 import type { ExecutionContext, ScheduledController } from "@cloudflare/workers-types";
-import { ApiError, validateConfig, verifyAccess, lookupIdentity, withStagingTestIdentity, type WorkerEnv } from "./auth";
+import { ApiError } from "./api-error";
+import { validateConfig, verifyAccess, lookupIdentity, withStagingTestIdentity, type WorkerEnv } from "./auth";
 import { createD1Adapter } from "./d1";
 import { readDailySheet, readMonthPage, readHistory, readSheetDates } from "./reads";
 import { MoneyRangeError } from "../src/lib/money";

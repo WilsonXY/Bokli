@@ -24,5 +24,7 @@ it("bundles the real Worker without laptop runtime, fake identities or test hook
   const transport=await build({entryPoints:["src/lib/cloud-write.ts"],bundle:true,write:false,format:"esm",platform:"browser",target:"es2022",metafile:true});
   expect(Object.keys(transport.metafile.inputs)).toEqual(["src/lib/cloud-contract.ts","src/lib/cloud-write.ts"]);
   expect(transport.outputFiles[0].text).not.toMatch(/\/api\/(?!cloud-v1)|cloudflare:test|stage4_missing_test_table/);
-  expect(path.resolve("workers",JSON.parse(fs.readFileSync("workers/wrangler.json","utf8")).main)).toBe(path.resolve("workers/index.ts"));
+  const config=JSON.parse(fs.readFileSync("workers/wrangler.json","utf8"));
+  expect(path.resolve("workers",config.main)).toBe(path.resolve("workers/index.ts"));
+  expect(Object.keys(config.env).filter(name=>"main" in config.env[name]),"environments that deploy another file than the one checked here").toEqual([]);
 });

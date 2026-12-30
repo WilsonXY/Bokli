@@ -1,9 +1,10 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { eq, sql } from "drizzle-orm";
+import { ApiError } from "./api-error";
 import { createD1Adapter } from "./d1";
+import { id, oneOf, rowReader } from "./rows";
 import { userEmails, users } from "../src/db/schema";
 import type { UserRole } from "../src/db/schema";
-import type { ApiErrorCode } from "../src/lib/cloud-contract";
 
 export interface WorkerEnv {
   BOKLI_DB: D1Database;
@@ -28,9 +29,6 @@ export function withStagingTestIdentity(claims: Record<string,unknown>, env: Wor
   const services = stagingTestServices(env);
   if (typeof claims.common_name !== "string" || !services.includes(claims.common_name) || claims.sub !== "" || claims.email !== undefined) return claims;
   return {sub:claims.common_name,email:STAGING_TEST_EMAILS[services.indexOf(claims.common_name)]};
-}
-export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: ApiErrorCode) { super(code); }
 }
 export function normalizeEmail(value: unknown): string {
   if (typeof value !== "string" || [...value].some(character=>character.charCodeAt(0)>127)) throw new ApiError(403,"unknownIdentity");
@@ -102,14 +100,14 @@ export async function verifyAccess(request: Request, env: WorkerEnv): Promise<Re
   }
 }
 export interface CloudIdentity { id: number; role: UserRole }
+const identityRow = rowReader({id,role:oneOf<UserRole>(["Operator","Admin"])});
 export async function lookupIdentity(claims: Record<string,unknown>, env: WorkerEnv, allowedEmails: string[]): Promise<CloudIdentity> {
   if (claims.common_name !== undefined || typeof claims.sub !== "string" || !claims.sub) throw new ApiError(403,"unknownIdentity");
   const email = normalizeEmail(claims.email);
   if (!allowedEmails.includes(email)) throw new ApiError(403,"unknownIdentity");
   const db = createD1Adapter(env.BOKLI_DB);
-  const rows = await db.select({id:sql<string>`CAST(${users.id} AS TEXT)`,role:users.role}).from(userEmails)
+  const rows = await db.select({id:sql`CAST(${users.id} AS TEXT)`,role:users.role}).from(userEmails)
     .innerJoin(users,eq(users.id,userEmails.userId)).where(eq(userEmails.email,email)).limit(1);
-  const row = rows[0];
-  if (!row || !Number.isSafeInteger(Number(row.id)) || Number(row.id) <= 0 || !["Operator","Admin"].includes(row.role)) throw new ApiError(403,"unknownIdentity");
-  return {id:Number(row.id),role:row.role};
+  if (!rows.length) throw new ApiError(403,"unknownIdentity");
+  return identityRow(rows[0]);
 }

@@ -1,7 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import { computeProfit, sumSen } from "../src/lib/money";
+import { bigInteger, integer, rowReader, text } from "./rows";
 
-export interface MonthTotals { month: string; cash: string; tng: string; cost: string; operating: string; sheetCount: string }
+export const monthTotals = rowReader({month:text,cash:bigInteger,tng:bigInteger,cost:bigInteger,operating:bigInteger,sheetCount:integer});
 
 export const monthClosedSql = sql`reopened_at IS NULL`;
 
@@ -16,8 +17,7 @@ export function monthTotalsQuery(month: SQL): SQL {
     FROM m,(SELECT CAST(COALESCE(SUM(cash_sen),0) AS TEXT) AS cash,CAST(COALESCE(SUM(tng_sen),0) AS TEXT) AS tng,CAST(COUNT(*) AS TEXT) AS sheetCount FROM s) st`;
 }
 
-export function monthFigures(totals: MonthTotals) {
-  const cashSen = sumSen([BigInt(totals.cash)]), tngSen = sumSen([BigInt(totals.tng)]);
-  const revenueSen = sumSen([cashSen, tngSen]), dailyCostSen = sumSen([BigInt(totals.cost)]), operatingSen = sumSen([BigInt(totals.operating)]);
+export function monthFigures(totals: ReturnType<typeof monthTotals>) {
+  const revenueSen = sumSen([totals.cash, totals.tng]), dailyCostSen = totals.cost, operatingSen = totals.operating;
   return { month: totals.month, revenueSen, dailyCostSen, operatingSen, ...computeProfit({ revenueSen, dailyCostSen, operatingSen }) };
 }
