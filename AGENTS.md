@@ -22,6 +22,7 @@ deploys, backups and restores.
 npm run verify
 ```
 
+It installs packages first if `package-lock.json` changed, so don't run `npm ci` before it.
 In a copy without `origin/main` (a remote box) it runs everything, unless you pass the commit
 your branch started from:
 `npm run verify -- "$(git merge-base origin/main HEAD)"`.
