@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import Database from "better-sqlite3";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,6 +9,7 @@ import { assertSeparateDatabases } from "../staging-db.mjs";
 const wranglerConfig = JSON.parse(fs.readFileSync("workers/wrangler.json", "utf8"));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "bokli-staging-db-"));
 const seeded = path.join(root, "seeded");
+const d1Folder = "v3/d1/miniflare-D1DatabaseObject";
 const env = { ...process.env, STAGING_OWNER_EMAIL: "owner@example.invalid", WRANGLER_SEND_METRICS: "false", CI: "1" };
 const run = (command, args, extra = {}) => new Promise((resolve) => {
   execFile(command, args, { encoding: "utf8", env: { ...env, ...extra } }, (error, stdout, stderr) => resolve({ status: error ? error.code : 0, stdout, stderr }));
@@ -16,13 +18,16 @@ function database(name, { empty = false } = {}) {
   const state = path.join(root, name);
   if (!empty && fs.existsSync(seeded)) fs.cpSync(seeded, state, { recursive: true });
   const local = ["--local", "--persist-to", state];
+  const open = (use) => {
+    const file = fs.readdirSync(path.join(seeded, d1Folder)).find((name) => /^[0-9a-f]{64}\.sqlite$/.test(name));
+    fs.mkdirSync(path.join(state, d1Folder), { recursive: true });
+    const sqlite = new Database(path.join(state, d1Folder, file));
+    try { return use(sqlite); } finally { sqlite.close(); }
+  };
   return {
     staging: (action, extra) => run("node", ["scripts/staging-db.mjs", action, ...local], extra),
-    async query(sql) {
-      const result = await run("node_modules/.bin/wrangler", ["d1", "execute", "BOKLI_DB", "--config", "workers/wrangler.json", "--env", "staging", ...local, "--json", "--command", sql]);
-      if (result.status !== 0) throw new Error(result.stderr + result.stdout);
-      return JSON.parse(result.stdout).at(-1).results;
-    },
+    query: (sql) => open((sqlite) => sqlite.prepare(sql).all()),
+    change: (sql) => open((sqlite) => sqlite.exec(sql)),
   };
 }
 const sheets = "SELECT count(*) AS n FROM daily_sheets";
@@ -51,61 +56,61 @@ it.each([
 });
 
 describe.concurrent("on a local database", { timeout: 120000 }, () => {
-  it("fills an empty database with fake people and books", async ({ expect }) => {
+  it("fills an empty database with fake people and books", ({ expect }) => {
     const { query } = database("filled");
-    expect(await query("SELECT u.id, u.role, e.email FROM users u JOIN user_emails e ON e.user_id=u.id ORDER BY u.id")).toEqual([
+    expect(query("SELECT u.id, u.role, e.email FROM users u JOIN user_emails e ON e.user_id=u.id ORDER BY u.id")).toEqual([
       { id: 1, role: "Operator", email: "operator@staging.invalid" },
       { id: 2, role: "Admin", email: "admin@staging.invalid" },
       { id: 3, role: "Admin", email: "owner@example.invalid" },
     ]);
-    expect(await query(sheets)).toEqual([{ n: 3 }]);
+    expect(query(sheets)).toEqual([{ n: 3 }]);
   });
   it("resets used data, with a closed month and permanent history", async ({ expect }) => {
-    const { query, staging } = database("used");
-    await query(`${addSheet};
+    const { query, change, staging } = database("used");
+    change(`${addSheet};
       INSERT INTO operating_expense_add_requests(idempotency_key,month,type,amount_sen,result) VALUES ('k','2020-01','rental',1,'{}');
       INSERT INTO month_closes(month,revenue_sen,daily_cost_sen,gross_sen,operating_sen,net_sen,cash_on_hand_sen,tng_on_hand_sen)
         SELECT DISTINCT substr(date,1,7),0,0,0,0,0,0,0 FROM daily_sheets`);
-    await expect(query("DELETE FROM operating_expense_add_requests")).rejects.toThrow();
-    await expect(query("DELETE FROM cost_lines")).rejects.toThrow(/BOKLI_MONTH_LOCKED/);
+    expect(() => change("DELETE FROM operating_expense_add_requests")).toThrow();
+    expect(() => change("DELETE FROM cost_lines")).toThrow(/BOKLI_MONTH_LOCKED/);
     const result = await staging("reset");
     expect(result.status, result.stderr + result.stdout).toBe(0);
-    expect(await query(`SELECT (SELECT count(*) FROM operating_expense_add_requests) AS requests, (SELECT count(*) FROM month_closes) AS closes,
+    expect(query(`SELECT (SELECT count(*) FROM operating_expense_add_requests) AS requests, (SELECT count(*) FROM month_closes) AS closes,
       (${sheets}) AS sheets, (SELECT count(*) FROM d1_migrations) AS steps`))
       .toEqual([{ requests: 0, closes: 0, sheets: 3, steps: fs.readdirSync("drizzle").filter((f) => f.endsWith(".sql")).length }]);
   });
   it("prepare keeps used data and applies a missing database step", async ({ expect }) => {
-    const { query, staging } = database("prepared");
+    const { query, change, staging } = database("prepared");
     const repeatable = "0013_expense_changed_code.sql";
-    await query(`${addSheet}; DELETE FROM d1_migrations WHERE name='${repeatable}'`);
+    change(`${addSheet}; DELETE FROM d1_migrations WHERE name='${repeatable}'`);
     const result = await staging("prepare");
     expect(result.status, result.stderr + result.stdout).toBe(0);
     expect(result.stdout).not.toContain("::warning::");
-    expect(await query(sheets)).toEqual([{ n: 4 }]);
-    expect(await query(`SELECT name FROM d1_migrations WHERE name='${repeatable}'`)).toEqual([{ name: repeatable }]);
+    expect(query(sheets)).toEqual([{ n: 4 }]);
+    expect(query(`SELECT name FROM d1_migrations WHERE name='${repeatable}'`)).toEqual([{ name: repeatable }]);
   });
   it("prepare starts over when staging has a database step that was replaced before release", async ({ expect }) => {
-    const { query, staging } = database("replaced");
-    await query("CREATE TABLE replaced_step(id integer); INSERT INTO d1_migrations(name) VALUES ('0099_replaced.sql')");
+    const { query, change, staging } = database("replaced");
+    change("CREATE TABLE replaced_step(id integer); INSERT INTO d1_migrations(name) VALUES ('0099_replaced.sql')");
     const result = await staging("prepare");
     expect(result.status, result.stderr + result.stdout).toBe(0);
     expect(result.stdout).toContain("::warning::");
-    expect(await query("SELECT name FROM sqlite_master WHERE name='replaced_step' UNION ALL SELECT name FROM d1_migrations WHERE name='0099_replaced.sql'")).toEqual([]);
-    expect(await query(sheets)).toEqual([{ n: 3 }]);
+    expect(query("SELECT name FROM sqlite_master WHERE name='replaced_step' UNION ALL SELECT name FROM d1_migrations WHERE name='0099_replaced.sql'")).toEqual([]);
+    expect(query(sheets)).toEqual([{ n: 3 }]);
   });
   it("prepare warns when an interrupted reset left nothing to rehearse on", async ({ expect }) => {
-    const { query, staging } = database("interrupted", { empty: true });
-    await query("CREATE TABLE staging_marker(id integer)");
+    const { query, change, staging } = database("interrupted", { empty: true });
+    change("CREATE TABLE staging_marker(id integer)");
     for (const left of ["only the marker", "empty tables"]) {
       const result = await staging("prepare");
       expect(result.status, result.stderr + result.stdout).toBe(0);
       expect(result.stdout, left).toContain("::warning::");
     }
-    expect(await query(sheets)).toEqual([{ n: 0 }]);
+    expect(query(sheets)).toEqual([{ n: 0 }]);
   });
   it("prepare warns when every Daily Sheet was deleted, even with the test logins present", async ({ expect }) => {
-    const { query, staging } = database("no-sheets");
-    await query("DELETE FROM daily_sheets");
+    const { change, staging } = database("no-sheets");
+    change("DELETE FROM daily_sheets");
     const result = await staging("prepare");
     expect(result.status, result.stderr + result.stdout).toBe(0);
     expect(result.stdout).toContain("::warning::");
@@ -116,7 +121,7 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
       const result = await staging(action);
       expect(result.status, result.stderr + result.stdout).toBe(0);
     }
-    expect(await query(sheets)).toEqual([{ n: 3 }]);
+    expect(query(sheets)).toEqual([{ n: 3 }]);
   });
   it("refuses a missing, malformed or not normalized owner email", async ({ expect }) => {
     const { staging } = database("owner");
@@ -129,14 +134,14 @@ describe.concurrent("on a local database", { timeout: 120000 }, () => {
   it.each([
     ["books and people", "DROP TABLE staging_marker"],
     ["books but no people", "DROP TABLE staging_marker; DELETE FROM user_emails; DELETE FROM users"],
-  ])("refuses to prepare or reset an unmarked database with %s", async (name, change) => {
-    const { query, staging } = database(name.replaceAll(/\W/g, "-"));
-    await query(change);
+  ])("refuses to prepare or reset an unmarked database with %s", async (name, sql) => {
+    const { query, change, staging } = database(name.replaceAll(/\W/g, "-"));
+    change(sql);
     for (const action of ["prepare", "reset"]) {
       const result = await staging(action);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain("not the staging database");
     }
-    expect(await query(sheets)).toEqual([{ n: 3 }]);
+    expect(query(sheets)).toEqual([{ n: 3 }]);
   });
 });
