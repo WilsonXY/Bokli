@@ -256,6 +256,8 @@ describe("the success message hides by itself", () => {
 });
 
 describe("Cash and TnG are not swapped between the Worker's reply, the screen and the save", () => {
+  const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+  const typeInto = (label: string, value: string) => fireEvent.change(input(label), { target: { value } });
   const reads = (page: string, reply: unknown) =>
     vi.stubGlobal("fetch", async (input: string | Request) => {
       if (typeof input === "string") return Response.json(input.includes(page) ? reply : { id: 7, role: "Operator" });
@@ -271,18 +273,41 @@ describe("Cash and TnG are not swapped between the Worker's reply, the screen an
       data: { sheet: { id: 1, cashSen: 45000, tngSen: 12050, updatedAt: "2026-05-15 10:00:00" }, costLines: [] },
     });
     open(React.createElement(DailySheetPage));
-    expect((await screen.findByDisplayValue("450")).id).toBe("cash-input");
-    expect(screen.getByDisplayValue("120.50").id).toBe("tng-input");
+    await screen.findByLabelText(t.cashRevenue);
+    expect({ cash: input(t.cashRevenue).value, tng: input(t.tngRevenue).value }).toEqual({ cash: "450", tng: "120.50" });
 
-    type("cash-input", "500");
+    typeInto(t.cashRevenue, "500");
+    typeInto(t.tngRevenue, "130.50");
     click(t.saveSheet);
     fireEvent.click(within(dialog(t.confirmSaveTitle)).getByRole("button", { name: t.confirmSaveBtn }));
     await screen.findByText(t.forbiddenError);
-    expect(requests).toMatchObject([{ sent: "POST /api/cloud-v1/sheets", body: { cashSen: 50000, tngSen: 12050 } }]);
+    expect(requests).toMatchObject([{ sent: "POST /api/cloud-v1/sheets", body: { cashSen: 50000, tngSen: 13050 } }]);
+  });
+
+  const figures = { revenueSen: 45500, dailyCostSen: 0, grossSen: 45500, operatingSen: 0, netSen: 45500 };
+
+  it("on an open Month Close", async () => {
+    reads("/close", {
+      activeMonth: "2026-05",
+      monthOptions: [{ month: "2026-05", status: "open" }],
+      financials: figures,
+      hasSheetsInMonth: true,
+      userRole: "Operator",
+      closeRecord: null,
+    });
+    Element.prototype.scrollIntoView = () => {};
+    open(React.createElement(MonthClosePage));
+    await screen.findByLabelText(t.cashOnHand);
+    typeInto(t.cashOnHand, "300");
+    typeInto(t.tngOnHand, "155");
+    expect({ cash: input(t.cashOnHand).value, tng: input(t.tngOnHand).value }).toEqual({ cash: "300", tng: "155" });
+
+    click(t.btnPerformClose);
+    await screen.findByText(t.forbiddenError);
+    expect(requests).toMatchObject([{ sent: "POST /api/cloud-v1/close", body: { cashOnHandSen: 30000, tngOnHandSen: 15500 } }]);
   });
 
   it("on a closed Month Close", async () => {
-    const figures = { revenueSen: 45500, dailyCostSen: 0, grossSen: 45500, operatingSen: 0, netSen: 45500 };
     reads("/close", {
       activeMonth: "2026-05",
       monthOptions: [{ month: "2026-05", status: "closed" }],

@@ -13,11 +13,11 @@ export const businessMonth = shaped<BusinessMonth>(/^\d{4}-\d{2}$/);
 export const flag: Kind<boolean> = value => value === 0 || value === 1 ? value === 1 : refuse();
 const decimal = shaped<string>(/^-?\d+$/);
 export const bigInteger: Kind<bigint> = value => sumSen([BigInt(decimal(value))]);
-export const sen: Kind<Sen> = value => Number(bigInteger(value));
 export const integer: Kind<number> = value => {
   const result = Number(decimal(value));
   return Number.isSafeInteger(result) ? result : Number(bigInteger(value));
 };
+export const sen: Kind<Sen> = value => integer(value) as Sen;
 export const id: Kind<number> = value => {
   const result = integer(value);
   return result > 0 ? result : refuse();

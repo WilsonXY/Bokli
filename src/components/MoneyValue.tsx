@@ -29,7 +29,7 @@ export function formatDisplayMyr(sen: bigint | Sen): string {
   return formatDisplayMyrParts(sen).plain;
 }
 
-export function formatCompactMyr(sen: bigint | number): string {
+export function formatCompactMyr(sen: bigint | Sen): string {
   const value = typeof sen === "bigint" ? Number(sen) : sen;
   const absRm = Math.abs(value) / 100;
   const sign = value < 0 ? "\u2212" : "";

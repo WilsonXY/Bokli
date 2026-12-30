@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { createD1Adapter,runD1SqlBatch } from "./d1";
 import { monthClosedSql, monthFigures, monthTotals, monthTotalsQuery } from "./month-figures";
 import { getTodayInKualaLumpur, monthOf } from "../src/lib/datetime";
-import { isValidDateStr, isValidMonthStr, sumSen, subSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
+import { isValidDateStr, isValidMonthStr, sumSen, subSen, toSen, computeProfit, evaluateReconciliation } from "../src/lib/money";
 import { resolveActiveMonthView } from "../src/lib/months";
 import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES, type CostCategory } from "../src/lib/vocab";
 import type { CloudReads, MonthCloseWithReconciliation, MonthTile, Wire } from "../src/lib/cloud-contract";
@@ -44,7 +44,7 @@ export async function readDailySheet(db: Db, requestedDate?: string): Promise<Cl
   const totalCostSen = sumSen(costLines.map(r=>BigInt(r.amountSen)));
   const totalRevenueSen = sumSen([BigInt(sheet.cashSen),BigInt(sheet.tngSen)]);
   const grossProfitSen = subSen(totalRevenueSen,totalCostSen);
-  return {date,todayKl,isClosed:state.isClosed,data:{sheet,costLines,totalCostSen:Number(totalCostSen),totalRevenueSen:Number(totalRevenueSen),grossProfitSen:Number(grossProfitSen)}};
+  return {date,todayKl,isClosed:state.isClosed,data:{sheet,costLines,totalCostSen:toSen(totalCostSen),totalRevenueSen:toSen(totalRevenueSen),grossProfitSen:toSen(grossProfitSen)}};
 }
 
 const closeJson = sql`json_object('id',CAST(c.id AS TEXT),'month',c.month,

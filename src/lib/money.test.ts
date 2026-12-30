@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { formatDisplayMyr } from "@/components/MoneyValue";
+import type { formatCompactMyr, formatDisplayMyr } from "@/components/MoneyValue";
 import type { SaveInput } from "./cloud-client";
 
 import {
@@ -11,6 +11,7 @@ import {
   isValidMonthStr,
   parseSen,
   sanitizeMoneyInput,
+  toSen,
   tryParseSen,
   subSen,
   sumSen,
@@ -283,11 +284,13 @@ describe("isValidMonthStr", () => {
 });
 
 it("takes only whole sen in typecheck where money is saved or shown, as every amount is MYR and no row names a currency", () => {
-  expectTypeOf(Number(parseSen("12.50"))).toEqualTypeOf<Sen>();
-  expectTypeOf(Number("12.50")).toEqualTypeOf<number>();
-  expectTypeOf(Number(parseSen("12.50")) / 100).toEqualTypeOf<number>();
+  expectTypeOf(toSen(parseSen("12.50"))).toEqualTypeOf<Sen>();
+  expectTypeOf(toSen).parameter(0).toEqualTypeOf<bigint | Sen>();
+  expectTypeOf(Number(parseSen("12.50"))).toEqualTypeOf<number>();
+  expectTypeOf(toSen(parseSen("12.50")) / 100).toEqualTypeOf<number>();
   expectTypeOf<number>().not.toExtend<Sen>();
   expectTypeOf<SaveInput<"expense.add">["amountSen"]>().toEqualTypeOf<Sen>();
   expectTypeOf<SaveInput<"month.close">["cashOnHandSen"]>().toEqualTypeOf<Sen>();
   expectTypeOf<Parameters<typeof formatDisplayMyr>[0]>().toEqualTypeOf<bigint | Sen>();
+  expectTypeOf<Parameters<typeof formatCompactMyr>[0]>().toEqualTypeOf<bigint | Sen>();
 });

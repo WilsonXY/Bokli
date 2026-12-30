@@ -43,9 +43,9 @@ export function trendValueSen(row: SerializedDailyTrendRow, metric: TrendMetric)
   return metric === "revenue" ? row.totalSen : row.costSen;
 }
 
-function axisMaxFor(trend: SerializedDailyTrendRow[], metric: TrendMetric): number {
+function axisMaxFor(trend: SerializedDailyTrendRow[], metric: TrendMetric): Sen {
   const highestSen = Math.max(1000, ...trend.map((row) => trendValueSen(row, metric)));
-  return Math.ceil((highestSen * 1.1) / 10000) * 10000;
+  return Math.ceil((highestSen * 1.1) / 10000) * 10000 as Sen;
 }
 
 export interface SerializedCostByCategory {
@@ -397,7 +397,7 @@ export function DashboardView({
   );
 
   const axisMaxSen = axisMaxFor(trend, trendMetric);
-  const axisMidSen = Math.round(axisMaxSen / 2);
+  const axisMidSen = Math.round(axisMaxSen / 2) as Sen;
   const otherTabAxisMaxSen = axisMaxFor(trend, trendMetric === "revenue" ? "cost" : "revenue");
 
   const dailyAvgSen =
@@ -851,7 +851,7 @@ export function DashboardView({
                       <span className="-mt-1 flex flex-col items-end">
                         {formatCompactMyr(axisMaxSen)}
                         <span className="invisible h-0">{formatCompactMyr(otherTabAxisMaxSen)}</span>
-                        <span className="invisible h-0">{formatCompactMyr(otherTabAxisMaxSen / 2)}</span>
+                        <span className="invisible h-0">{formatCompactMyr(otherTabAxisMaxSen / 2 as Sen)}</span>
                       </span>
                       <span>{formatCompactMyr(axisMidSen)}</span>
                       <span className="-mb-1">RM 0</span>

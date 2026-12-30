@@ -5,9 +5,9 @@ import { bigInteger,businessDate,businessMonth,flag,id,integer,nullable,oneOf,ro
 const first=(sql:string)=>env.BOKLI_DB.prepare(sql).first();
 const invalidRecord=expect.objectContaining({status:503,code:"invalidRecord"});
 it("gives each listed column its kind and leaves out the rest",async()=>{
-  const read=rowReader({id,total:bigInteger,sen,note:nullable(text),closed:flag,role:oneOf(["Operator","Admin"]),empty:nullable(integer)});
-  expect(read(await first("SELECT '7' AS id,CAST(9007199254740991 AS TEXT) AS total,'-5' AS sen,NULL AS note,1 AS closed,'Admin' AS role,NULL AS empty,'x' AS extra")))
-    .toEqual({id:7,total:9007199254740991n,sen:-5,note:null,closed:true,role:"Admin",empty:null});
+  const read=rowReader({id,total:bigInteger,sen,change:integer,note:nullable(text),closed:flag,role:oneOf(["Operator","Admin"]),empty:nullable(integer)});
+  expect(read(await first("SELECT '7' AS id,CAST(9007199254740991 AS TEXT) AS total,'-5' AS sen,'-6' AS change,NULL AS note,1 AS closed,'Admin' AS role,NULL AS empty,'x' AS extra")))
+    .toEqual({id:7,total:9007199254740991n,sen:-5,change:-6,note:null,closed:true,role:"Admin",empty:null});
 });
 it.each([["a required",text],["a nullable",nullable(text)]])("refuses a row without %s column, so a misspelled name in the SQL never reaches a screen as a blank",async(_name,kind)=>{
   const row=await first("SELECT 'rent' AS noet");

@@ -95,6 +95,16 @@ const eslintConfig = [
     },
   },
   {
+    files: ["src/**/*.{ts,tsx}", "workers/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{
+        regex: "(^|/)plain-sen$",
+        message: "plain-sen lets a test write amounts as plain numbers. App and Worker code must use Sen.",
+      }] }],
+    },
+  },
+  {
     // Tests stub modules and build loose fixtures; `any` there is test plumbing.
     files: ["**/*.test.ts", "scripts/__tests__/**"],
     rules: {

@@ -3,12 +3,7 @@ import type { BusinessDate, BusinessMonth } from "./datetime";
 declare const unit: unique symbol;
 export type Sen = (number & { readonly [unit]: "sen" }) | 0;
 
-declare global {
-  interface NumberConstructor {
-    (value: bigint | Sen | null): Sen;
-    (value?: unknown): number;
-  }
-}
+export const toSen = (amount: bigint | Sen): Sen => Number(amount) as Sen;
 
 const MAX_SEN = 9007199254740991n;
 

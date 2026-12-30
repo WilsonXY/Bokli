@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useNavigate } from "react-router";
-import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput, type Sen } from "@/lib/money";
+import { amountSizeClass, formatMyr, parseSen, sanitizeMoneyInput, toSen, type Sen } from "@/lib/money";
 import { checkUnconfirmed, save } from "@/lib/cloud-client";
 import { useI18n, translateApiError } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
@@ -405,7 +405,7 @@ export function ExpensesView({
       const reply = await save("expense.add", {
         month: currentMonth,
         type: newType,
-        amountSen: Number(parsedSen),
+        amountSen: toSen(parsedSen),
         note: noteInput.trim() || undefined,
       });
       if (!reply.saved) {

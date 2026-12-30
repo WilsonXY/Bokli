@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { sanitizeMoneyInput, tryParseSen, type Sen } from "@/lib/money";
+import { sanitizeMoneyInput, toSen, tryParseSen, type Sen } from "@/lib/money";
 import { save, READ_DEADLINE_MS } from "@/lib/cloud-client";
 import { useI18n, translateApiError, type TranslationMap } from "@/lib/i18n";
 import { rememberPressed, useUnsavedGuard } from "@/lib/unsaved-guard";
@@ -147,8 +147,8 @@ export async function submitMonthClose({
 
   const reply = await saveImpl("month.close", {
     month: currentMonth,
-    cashOnHandSen: Number(gating.cashOnHandSen),
-    tngOnHandSen: Number(gating.tngOnHandSen),
+    cashOnHandSen: toSen(gating.cashOnHandSen),
+    tngOnHandSen: toSen(gating.tngOnHandSen),
     note: closeNote.trim() || undefined,
     confirmEmpty,
   });

@@ -1,5 +1,5 @@
 import type { BusinessDate } from "@/lib/datetime";
-import type { Sen } from "@/lib/money";
+import { toSen, type Sen } from "@/lib/money";
 import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
 import {
   CostLineAmountOverflowError,
@@ -70,7 +70,7 @@ export function paidFromCashSen(lines: Pick<CostLineItem, "amountSen" | "paidFro
 }
 
 export function cashLeftInput(cashRevenueSen: Sen, lines: CostLineItem[]): string {
-  return senToDecimalStr(Number(BigInt(cashRevenueSen) - paidFromCashSen(lines)));
+  return senToDecimalStr(toSen(BigInt(cashRevenueSen) - paidFromCashSen(lines)));
 }
 
 function extractCostLineIds(line: CostLineItem): number[] {
