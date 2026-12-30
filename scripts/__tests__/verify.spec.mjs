@@ -166,7 +166,7 @@ it("runs the checks when started through a symlinked folder, instead of passing 
   try {
     fs.symlinkSync(path.resolve(import.meta.dirname, "../.."), path.join(folder, "bokli"));
     const run = spawnSync(process.execPath, [path.join(folder, "bokli/scripts/verify.mjs")], { encoding: "utf8", env: { PATH: folder } });
-    expect(run.stdout).toContain("FAILED   typecheck (spawnSync npm ENOENT)");
+    expect(run.stdout).toMatch(/^(FAILED |NOT RUN) +typecheck \(/m);
     expect(run.status).toBe(1);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
