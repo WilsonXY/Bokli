@@ -36,7 +36,7 @@ const close = (month: string, reopened = "NULL") => `INSERT INTO month_closes
 export function monthLockCases(getDb: () => LockDb) {
   beforeEach(async () => { await getDb().baseline(); });
 
-  it("normalizes historical empty reopen markers without changing snapshots or audit", async () => {
+  it("normalizes historical empty reopen markers without changing snapshots or audit, whose unknown actor stays NULL because nobody may guess it", async () => {
     const db = getDb();
     await db.run(close("2025-01", "''"));
     await db.run(close("2025-02", "'2025-03-01'"));
@@ -52,6 +52,27 @@ export function monthLockCases(getDb: () => LockDb) {
     await expect(db.run(close("2025-03", "''"))).rejects.toThrow("BOKLI_EMPTY_REOPENED_AT");
     await expect(db.run("UPDATE month_closes SET reopened_at='' WHERE month='2025-02'")).rejects.toThrow("BOKLI_EMPTY_REOPENED_AT");
   });
+
+  it("carries a closed month and the highest deleted IDs through every migration: a table rebuild must drop cost_lines before daily_sheets and put the month-lock triggers back last", async () => {
+    const db = getDb();
+    await db.run("INSERT INTO daily_sheets(id,date,cash_sen) VALUES(1,'2025-01-01',5),(40,'2025-01-02',0)");
+    await db.run("INSERT INTO cost_lines(id,daily_sheet_id,amount_sen,category) VALUES(1,1,2,'gas'),(50,1,3,'restock')");
+    await db.run("DELETE FROM daily_sheets WHERE id=40");
+    await db.run("DELETE FROM cost_lines WHERE id=50");
+    await db.run(close("2025-01"));
+    const tables = ["daily_sheets", "cost_lines", "month_closes"];
+    const read = async () => ({
+      rows: await Promise.all(tables.map(table => db.run(`SELECT * FROM ${table}`))),
+      sequences: await db.run("SELECT name,seq FROM sqlite_sequence WHERE name IN ('daily_sheets','cost_lines') ORDER BY name"),
+    });
+    const before = await read();
+    expect(before.sequences).toEqual([{ name: "cost_lines", seq: 50 }, { name: "daily_sheets", seq: 40 }]);
+    await db.expand();
+    expect(await read()).toMatchObject(before);
+    expect(await db.run("PRAGMA foreign_key_check")).toEqual([]);
+    for (const table of ["daily_sheets", "cost_lines"]) await expect(db.run(`DELETE FROM ${table}`)).rejects.toThrow("BOKLI_MONTH_LOCKED");
+  });
+
   const operations = [
     "INSERT INTO daily_sheets(date) VALUES ('2025-01-02')",
     "UPDATE daily_sheets SET cash_sen=9 WHERE id=1",

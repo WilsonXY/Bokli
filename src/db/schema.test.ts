@@ -407,7 +407,7 @@ describe("schema sanity", () => {
       ).toThrow(/chk_opex_other_note/);
     });
 
-    it("rejects negative on-hand amounts on month_closes, allows 0 and NULL", () => {
+    it("rejects negative on-hand amounts on month_closes, allows 0, and NULL for closes made before Reconciliation existed", () => {
       expect(() => insertClose("2024-01", -1, 0)).toThrow(
         /chk_month_closes_cash_on_hand_nonneg/,
       );
