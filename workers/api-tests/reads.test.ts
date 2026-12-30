@@ -135,7 +135,7 @@ it("refuses a month with an out-of-range total without blocking the Operating Ex
   expect(await (await read("dashboard?month=2026-02")).json()).toMatchObject({tile:{month:"2026-02",revenueSen:700},tiles:[{month:"2026-02"},{month:"2026-01",status:"closed",revenueSen:100}]});
 });
 it.each([
-  ["snapshot", "9007199254740992,0,0,0,0,0,0"],
+  ["snapshot", "9007199254740992,0,9007199254740992,0,0,0,0"],
   ["on-hand sum", "0,0,0,0,0,9007199254740991,1"],
   ["difference intermediate", "0,0,0,0,-9007199254740991,1,0"],
 ])("rejects Month Close %s overflow",async(_name,values)=>{

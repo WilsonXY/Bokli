@@ -3,6 +3,8 @@ import { computeProfit, sumSen } from "../src/lib/money";
 
 export interface MonthTotals { month: string; cash: string; tng: string; cost: string; operating: string; sheetCount: string }
 
+export const monthClosedSql = sql`reopened_at IS NULL`;
+
 export function monthTotalsQuery(month: SQL): SQL {
   // The month is bound once: as a subquery expression it may carry several parameters of its own.
   return sql`WITH m AS MATERIALIZED (SELECT ${month} AS month),
