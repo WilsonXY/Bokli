@@ -194,11 +194,11 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
 
       const mockProps = {
         tiles: [activeTile, prevTile],
-        activeMonth: "2026-05",
+        activeMonth: "2026-05" as const,
         activeTile,
         trend: [
-          { date: "2026-05-01", cashSen: 2000, tngSen: 3000, totalSen: 5000, costSen: 1500 },
-          { date: "2026-05-02", cashSen: 2500, tngSen: 3500, totalSen: 6000, costSen: 2500 },
+          { date: "2026-05-01" as const, cashSen: 2000, tngSen: 3000, totalSen: 5000, costSen: 1500 },
+          { date: "2026-05-02" as const, cashSen: 2500, tngSen: 3500, totalSen: 6000, costSen: 2500 },
         ],
         split: {
           cashSen: 4500,
@@ -320,7 +320,7 @@ describe("DashboardView deterministic analytics & hydration stability", () => {
   });
 
   describe("daily trend metric tabs", () => {
-    const row = { date: "2026-05-01", cashSen: 2000, tngSen: 3000, totalSen: 5000, costSen: 1500 };
+    const row = { date: "2026-05-01" as const, cashSen: 2000, tngSen: 3000, totalSen: 5000, costSen: 1500 };
 
     it("trendValueSen reads revenue from totalSen and Daily Cost from costSen", () => {
       expect(trendValueSen(row, "revenue")).toBe(5000);

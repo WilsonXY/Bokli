@@ -342,7 +342,7 @@ describe("submitMonthClose (Month Close submit handler)", () => {
     const deps = {
       submitting: overrides.submitting ?? false,
       gating,
-      currentMonth: "2026-05",
+      currentMonth: "2026-05" as const,
       closeNote,
       confirmEmpty,
       t,

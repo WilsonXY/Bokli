@@ -1199,12 +1199,12 @@ describe("shared merge rule in the form (Phase 7)", () => {
 
 describe("Delete Daily Sheet button and sticky summary bar", () => {
   const baseProps = {
-    date: "2026-05-15",
+    date: "2026-05-15" as const,
     initialCashSen: 5000,
     initialTngSen: 2000,
     initialCostLines: [] as CostLineItem[],
     isClosed: false,
-    todayKl: "2026-05-15",
+    todayKl: "2026-05-15" as const,
     onRefresh: () => {},
   };
   const SAVED = { id: 1, updatedAt: "2026-05-15T10:00:00.000Z" };

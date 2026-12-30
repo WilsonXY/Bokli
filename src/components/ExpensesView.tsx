@@ -9,15 +9,16 @@ import { Dialog } from "@/components/Dialog";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue, formatDisplayMyr } from "@/components/MoneyValue";
 import type { OperatingExpenseType } from "@/lib/vocab";
+import type { BusinessMonth } from "@/lib/datetime";
 import { scrollBehavior } from "@/lib/motion";
 
 const SUCCESS_BANNER_MS = 3000;
 
-type UnconfirmedAdds = Awaited<ReturnType<typeof checkUnconfirmed<"expense.add">>>;
+type UnconfirmedAdds = Awaited<ReturnType<typeof checkUnconfirmed>>;
 
 export interface OperatingExpenseItem {
   id: number;
-  month: string;
+  month: BusinessMonth;
   type: OperatingExpenseType;
   amountSen: number;
   note: string | null;
@@ -161,7 +162,7 @@ function SuccessBanner({
 interface ExpensesViewProps {
   /** Re-fetches the page data (the page is static, so router.refresh() would not). */
   onRefresh: () => void;
-  currentMonth: string;
+  currentMonth: BusinessMonth;
   initialExpenses: OperatingExpenseItem[];
   summary?: MonthSummary | null;
   isClosed: boolean;
@@ -263,7 +264,7 @@ export function ExpensesView({
   useEffect(() => {
     reportUnconfirmedAddsRef.current = ({ saved, notSaved, shown }) => {
       if (addAttemptedRef.current) return;
-      const describeStored = ({ type, amountSen }: { type: unknown; amountSen: unknown }) =>
+      const describeStored = ({ type, amountSen }: Record<string, unknown>) =>
         `${typeof type === "string" ? getCategoryLabel(type) : ""} ${Number.isSafeInteger(amountSen) ? formatMyr(BigInt(amountSen as number)) : ""}`.trim();
 
       shown();

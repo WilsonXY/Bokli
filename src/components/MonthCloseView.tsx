@@ -8,6 +8,7 @@ import { useSuccessMessage } from "@/lib/use-success-message";
 import { Dialog } from "@/components/Dialog";
 import { MonthSelectorDropdown, MonthOption } from "@/components/MonthSelectorDropdown";
 import { MoneyValue } from "@/components/MoneyValue";
+import type { BusinessMonth } from "@/lib/datetime";
 import { CashIcon, TngIcon } from "@/components/BokliIcons";
 import { scrollBehavior } from "@/lib/motion";
 
@@ -42,7 +43,7 @@ export interface MonthCloseViewProps {
    * not). `quiet`: this view reports a failed refresh itself.
    */
   onRefresh: (opts?: { quiet?: boolean }) => void | Promise<boolean | void>;
-  currentMonth: string;
+  currentMonth: BusinessMonth;
   financials?: FinancialSnapshot | null;
   closeRecord?: CloseRecordData | null;
   userRole?: string;
@@ -110,7 +111,7 @@ export function computeReconciliationGating(params: {
 export interface SubmitMonthCloseParams {
   submitting: boolean;
   gating: ReconciliationGatingResult;
-  currentMonth: string;
+  currentMonth: BusinessMonth;
   closeNote: string;
   confirmEmpty: boolean;
   t: TranslationMap;

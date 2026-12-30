@@ -1,21 +1,22 @@
 import type { MonthStatus, MonthTile } from "@/lib/cloud-contract";
+import type { BusinessMonth } from "@/lib/datetime";
 import { isValidMonthStr } from "@/lib/money";
 
 export interface MonthOption {
-  month: string;
+  month: BusinessMonth;
   status: MonthStatus;
 }
 
 export interface ActiveMonthView {
-  activeMonth: string;
-  availableMonths: string[];
+  activeMonth: BusinessMonth;
+  availableMonths: BusinessMonth[];
   monthOptions: MonthOption[];
 }
 
 export function resolveActiveMonthView(
   requestedMonth: string | undefined,
   rawTiles: MonthTile[],
-  currentMonthInKL: string,
+  currentMonthInKL: BusinessMonth,
 ): ActiveMonthView {
   let activeMonth =
     requestedMonth && isValidMonthStr(requestedMonth)
@@ -26,8 +27,8 @@ export function resolveActiveMonthView(
     activeMonth = currentMonthInKL;
   }
 
-  const monthSet = new Set<string>([currentMonthInKL, activeMonth]);
-  const tileStatusMap = new Map<string, MonthStatus>();
+  const monthSet = new Set<BusinessMonth>([currentMonthInKL, activeMonth]);
+  const tileStatusMap = new Map<BusinessMonth, MonthStatus>();
   for (const t of rawTiles) {
     if (t.month <= currentMonthInKL) {
       monthSet.add(t.month);

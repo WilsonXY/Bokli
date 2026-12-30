@@ -2,13 +2,14 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "reac
 import { useI18n } from "@/lib/i18n";
 import { acquireDocumentScrollLock } from "@/lib/use-modal-focus-trap";
 import { useSheetDates } from "@/lib/sheet-dates";
+import type { BusinessDate, BusinessMonth } from "@/lib/datetime";
 
 interface CalendarPopoverProps {
-  date: string;
-  todayKl: string;
+  date: BusinessDate;
+  todayKl: BusinessDate;
   isOpen: boolean;
   onClose: () => void;
-  onSelectDate: (date: string) => boolean | void;
+  onSelectDate: (date: BusinessDate) => boolean | void;
   triggerRef?: React.RefObject<HTMLElement | null>;
   suppressFocusRestore?: boolean;
 }
@@ -39,7 +40,7 @@ export function CalendarPopover({
     initialMonth !== undefined ? initialMonth - 1 : 8,
   );
   const [activeDay, setActiveDay] = useState<number>(initialDay || 1);
-  const savedDates = useSheetDates(`${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`, isOpen);
+  const savedDates = useSheetDates(`${viewYear}-${String(viewMonth + 1).padStart(2, "0")}` as BusinessMonth, isOpen);
   const savedHintId = useId();
 
   useEffect(() => {
@@ -430,7 +431,7 @@ export function CalendarPopover({
               const day = i + 1;
               const dayStr = String(day).padStart(2, "0");
               const monthStr = String(viewMonth + 1).padStart(2, "0");
-              const cellDate = `${viewYear}-${monthStr}-${dayStr}`;
+              const cellDate = `${viewYear}-${monthStr}-${dayStr}` as BusinessDate;
 
               const isSelected = cellDate === date;
               const isToday = cellDate === todayKl;

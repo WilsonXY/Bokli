@@ -1,3 +1,4 @@
+import type { BusinessDate } from "@/lib/datetime";
 import { isOtherNoteMissing, type CostCategory } from "@/lib/vocab";
 import {
   CostLineAmountOverflowError,
@@ -408,7 +409,7 @@ export interface CostLineError {
 }
 
 export interface DailySheetDraft extends DraftFigures, CostLinePointers {
-  date: string;
+  date: BusinessDate;
   baseline: DraftFigures;
   filledFrom: DraftFigures;
   unconfirmedKey: string | null;
@@ -432,13 +433,13 @@ export type DraftEvent =
   | { type: "saveChecked"; costLines?: CostLineItem[]; error: CostLineError | null }
   | { type: "saveStarted" }
   | { type: "saveEnded" }
-  | { type: "sent"; date: string; updatedAt: string | null; unconfirmedKey: string | null }
-  | { type: "saved"; date: string; snapshot: DraftFigures }
-  | { type: "deleted"; date: string }
-  | { type: "loaded"; date: string; snapshot: DraftFigures }
+  | { type: "sent"; date: BusinessDate; updatedAt: string | null; unconfirmedKey: string | null }
+  | { type: "saved"; date: BusinessDate; snapshot: DraftFigures }
+  | { type: "deleted"; date: BusinessDate }
+  | { type: "loaded"; date: BusinessDate; snapshot: DraftFigures }
   | { type: "reverted" };
 
-export function newDraft(date: string, snapshot: DraftFigures): DailySheetDraft {
+export function newDraft(date: BusinessDate, snapshot: DraftFigures): DailySheetDraft {
   return {
     date,
     ...snapshot,
@@ -487,7 +488,7 @@ function savedIndexOfOpenLine(draft: DailySheetDraft): number | null {
   return index === -1 ? null : index;
 }
 
-function loadKeepsDraft(draft: DailySheetDraft, date: string): boolean {
+function loadKeepsDraft(draft: DailySheetDraft, date: BusinessDate): boolean {
   return date === draft.date && (draft.touched || isDraftModified(draft));
 }
 

@@ -16,10 +16,10 @@ import {
   TngIcon,
   type CostCategoryKey,
 } from "@/components/BokliIcons";
-import { formatWeekday } from "@/lib/datetime";
+import { formatWeekday, type BusinessDate, type BusinessMonth } from "@/lib/datetime";
 
 export interface SerializedMonthTile {
-  month: string;
+  month: BusinessMonth;
   revenueSen: number;
   dailyCostSen: number;
   grossSen: number;
@@ -30,7 +30,7 @@ export interface SerializedMonthTile {
 }
 
 export interface SerializedDailyTrendRow {
-  date: string;
+  date: BusinessDate;
   cashSen: number;
   tngSen: number;
   totalSen: number;
@@ -64,14 +64,14 @@ export interface RankedCostCategory {
   exactShare: number;
 }
 
-export function previousCalendarMonth(month: string): string | null {
+export function previousCalendarMonth(month: string): BusinessMonth | null {
   const m = /^(\d{4})-(\d{2})$/.exec(month);
   if (!m) return null;
   const year = Number(m[1]);
   const mo = Number(m[2]);
   if (mo < 1 || mo > 12) return null;
   if (mo === 1) return `${year - 1}-12`;
-  return `${year}-${String(mo - 1).padStart(2, "0")}`;
+  return `${year}-${String(mo - 1).padStart(2, "0")}` as BusinessMonth;
 }
 
 export function buildRankedCostCategories(
@@ -96,12 +96,12 @@ export function buildRankedCostCategories(
 
 export interface CalendarBarSlot {
   day: number;
-  date: string;
+  date: BusinessDate;
   row: SerializedDailyTrendRow | null;
 }
 
 export function buildCalendarSlots(
-  activeMonth: string,
+  activeMonth: BusinessMonth,
   trend: SerializedDailyTrendRow[]
 ): CalendarBarSlot[] {
   if (trend.length === 0) return [];
@@ -128,7 +128,7 @@ export function buildCalendarSlots(
     const dayPad = String(d).padStart(2, "0");
     slots.push({
       day: d,
-      date: `${activeMonth}-${dayPad}`,
+      date: `${activeMonth}-${dayPad}` as BusinessDate,
       row: byDay.get(d) ?? null,
     });
   }
@@ -235,7 +235,7 @@ function formatSignedPercent(pct: number): string {
 
 interface DashboardViewProps {
   tiles: SerializedMonthTile[];
-  activeMonth: string;
+  activeMonth: BusinessMonth;
   activeTile: SerializedMonthTile | null;
   trend: SerializedDailyTrendRow[];
   split: {
@@ -267,7 +267,7 @@ export function DashboardView({
   const pressRef = useRef({ x: 0, y: 0, sliding: false });
   const suppressedHoverDateRef = useRef<string | null>(null);
 
-  const trendDateSet = useMemo(() => new Set(trend.map((r) => r.date)), [trend]);
+  const trendDateSet = useMemo(() => new Set<string>(trend.map((r) => r.date)), [trend]);
   const validPinnedDate = pinnedDate && trendDateSet.has(pinnedDate) ? pinnedDate : null;
   const validFocusedDate = focusedDate && trendDateSet.has(focusedDate) ? focusedDate : null;
   const validHoveredDate = hoveredDate && trendDateSet.has(hoveredDate) ? hoveredDate : null;

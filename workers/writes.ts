@@ -5,9 +5,9 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { ApiError } from "./api-error";
 import { normalizeEmail, type CloudIdentity, type WorkerEnv } from "./auth";
 import { id, integer, nullable, rowReader, text } from "./rows";
-import { getTodayInKualaLumpur } from "../src/lib/datetime";
+import { getTodayInKualaLumpur, type BusinessDate, type BusinessMonth } from "../src/lib/datetime";
 import { isValidDateStr, isValidMonthStr, sumSen, subSen, evaluateReconciliation } from "../src/lib/money";
-import { COST_CATEGORIES, OPERATING_EXPENSE_TYPES } from "../src/lib/vocab";
+import { isValidCostCategory, OPERATING_EXPENSE_TYPES, type CostCategory } from "../src/lib/vocab";
 import { groupCostLines, CostLineAmountOverflowError } from "../src/lib/cost-line-group";
 import { parseJsonBody, parsePositiveId } from "../src/lib/parse";
 import type { ApiErrorCode } from "../src/lib/cloud-contract";
@@ -33,12 +33,12 @@ export function operationId(value: unknown): string {
   if (typeof value !== "string" || !value.length || value.length > 200) invalid("Idempotency key must be a string of 1 to 200 characters");
   return value;
 }
-function date(value: unknown): string {
+function date(value: unknown): BusinessDate {
   if (typeof value !== "string" || !isValidDateStr(value)) invalid("Invalid date format, expected YYYY-MM-DD");
   if (value > getTodayInKualaLumpur()) invalid("Date is in the future", "futureDate");
   return value;
 }
-function month(value: unknown, futureCode: ApiErrorCode = "futureDate"): string {
+function month(value: unknown, futureCode: ApiErrorCode = "futureDate"): BusinessMonth {
   if (typeof value !== "string" || !isValidMonthStr(value)) invalid("Invalid month format, expected YYYY-MM");
   if (value > getTodayInKualaLumpur().slice(0,7)) invalid("Month is in the future", futureCode);
   return value;
@@ -189,13 +189,13 @@ const saveSheet: Run = async (db, {identity, email}, key, body) => {
     if (!line || typeof line !== "object" || Array.isArray(line)) invalid("Each Cost Line must be an object");
     const amountSen = amount(line.amountSen);
     if (!amountSen) invalid("Daily Cost amount must be greater than 0", "invalidAmount");
-    if (!COST_CATEGORIES.includes(line.category)) invalid("Invalid Cost Category");
+    if (!isValidCostCategory(line.category)) invalid("Invalid Cost Category");
     const trimmed = note(line.note);
     if (line.category === "other" && !trimmed) invalid("Note is required for other", "otherNoteRequired");
     if (![undefined,true,false].includes(line.paidFromCash)) invalid("paidFromCash must be true or false");
-    return { category: line.category as string, amountSen, note: trimmed, paidFromCash: line.paidFromCash as boolean | undefined };
+    return { category: line.category, amountSen, note: trimmed, paidFromCash: line.paidFromCash as boolean | undefined };
   });
-  let lines: {category:string;amountSen:number;note:string|null;paidFromCash?:true}[];
+  let lines: {category:CostCategory;amountSen:number;note:string|null;paidFromCash?:true}[];
   try { lines = groupCostLines(validated).map(({category,amountSen,note,paidFromCash}) => ({category,amountSen,note,...(paidFromCash && {paidFromCash})})); }
   catch(error) { if(error instanceof CostLineAmountOverflowError) invalid(error.message,"invalidAmount"); throw error; }
   if (lines.length > 30) invalid("Too many Cost Lines");

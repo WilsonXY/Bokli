@@ -272,7 +272,7 @@ describe("after a save whose reply was lost", () => {
   it("lets her correct the figures again after the first correction was refused", async () => {
     const { press } = await screen(await writeFixture());
     await press({ cashSen: 100 }, "reply lost");
-    const tooBig = { cashSen: Number.MAX_SAFE_INTEGER, tngSen: 1, costLines: [{ category: "gas", amountSen: 1, note: null }] };
+    const tooBig = { cashSen: Number.MAX_SAFE_INTEGER, tngSen: 1, costLines: [{ category: "gas" as const, amountSen: 1, note: null }] };
     expect(await press(tooBig)).toMatchObject(changed("moneyRange"));
     expect(await press({ cashSen: 200 })).toMatchObject({ saved: true });
   });

@@ -1,3 +1,8 @@
+export type BusinessMonth = `${number}-${number}`;
+export type BusinessDate = `${BusinessMonth}-${number}`;
+
+export const monthOf = (date: BusinessDate): BusinessMonth => date.slice(0, 7) as BusinessMonth;
+
 const KL_TIME_ZONE = "Asia/Kuala_Lumpur";
 
 const klDateTimeFormatter = new Intl.DateTimeFormat("en-US", {
@@ -48,17 +53,17 @@ export function formatKlDate(iso: string): string {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
-export function getTodayInKualaLumpur(now: Date = new Date()): string {
+export function getTodayInKualaLumpur(now: Date = new Date()): BusinessDate {
   const parts = klDateFormatter.formatToParts(now);
   const map: Record<string, string> = {};
   for (const part of parts) {
     map[part.type] = part.value;
   }
 
-  return `${map.year}-${map.month}-${map.day}`;
+  return `${map.year}-${map.month}-${map.day}` as BusinessDate;
 }
 
-export function isFutureDateInKL(date: string, now: Date = new Date()): boolean {
+export function isFutureDateInKL(date: BusinessDate, now: Date = new Date()): boolean {
   const today = getTodayInKualaLumpur(now);
   return date > today;
 }

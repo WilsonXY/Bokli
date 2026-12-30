@@ -16,7 +16,6 @@ import {
   CostCategoryIcon,
   TngIcon,
 } from "@/components/BokliIcons";
-import type { CostCategory } from "@/lib/vocab";
 import {
   cashLeftInput,
   consolidateCostLinesForSave,
@@ -34,18 +33,18 @@ import {
   type CostLineItem,
 } from "@/components/daily-sheet-draft";
 import type { CostLine } from "@/lib/cloud-contract";
-import { formatWeekday } from "@/lib/datetime";
+import { formatWeekday, monthOf, type BusinessDate } from "@/lib/datetime";
 import { scrollBehavior } from "@/lib/motion";
 
 export interface DailySheetFormProps {
   /** Re-fetches the page data (the page is static, so router.refresh() would not). */
   onRefresh: () => void;
-  date: string;
+  date: BusinessDate;
   initialCashSen: number;
   initialTngSen: number;
   initialCostLines: CostLineItem[];
   isClosed: boolean;
-  todayKl: string;
+  todayKl: BusinessDate;
   savedSheet?: { id: number; updatedAt: string } | null;
   initialCashInput?: string;
   initialTngInput?: string;
@@ -397,7 +396,7 @@ export function DailySheetForm({
         const savedCostLines: CostLineItem[] = mergeCostLines(
           data.costLines.map((l: CostLine) => ({
             id: l.id,
-            category: l.category as CostCategory,
+            category: l.category,
             amountSen: Number(l.amountSen),
             note: l.note || undefined,
             paidFromCash: l.paidFromCash,
@@ -428,7 +427,7 @@ export function DailySheetForm({
       showSaveError(t.saveError);
     } finally {
       // Even a refused or unknown outcome may have changed the day (stored before the reply was lost).
-      void refreshSheetDates(savedDate.slice(0, 7));
+      void refreshSheetDates(monthOf(savedDate));
       dispatch({ type: "saveEnded" });
       mutationInFlightRef.current = null;
       setSaving(false);
@@ -484,7 +483,7 @@ export function DailySheetForm({
         refresh();
       });
     } finally {
-      void refreshSheetDates(savedDate.slice(0, 7)); // even after a refused delete: a conflict means another device changed the day
+      void refreshSheetDates(monthOf(savedDate)); // even after a refused delete: a conflict means another device changed the day
       mutationInFlightRef.current = null;
       setDeletingSheet(false);
     }
@@ -525,7 +524,7 @@ export function DailySheetForm({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isModified]);
 
-  function requestNavigateToDate(targetDate: string, triggerEl?: HTMLElement | null): boolean {
+  function requestNavigateToDate(targetDate: BusinessDate, triggerEl?: HTMLElement | null): boolean {
     if (mutationInFlightRef.current !== null || saving || deletingSheet) return false;
     if (targetDate === date) return true;
     const targetHref = targetDate === todayKl ? "/" : `/?date=${targetDate}`;
@@ -537,7 +536,7 @@ export function DailySheetForm({
   function navigateDate(offsetDays: number, triggerEl?: HTMLElement | null) {
     const current = new Date(`${date}T00:00:00Z`);
     current.setUTCDate(current.getUTCDate() + offsetDays);
-    const targetDate = current.toISOString().slice(0, 10);
+    const targetDate = current.toISOString().slice(0, 10) as BusinessDate;
     requestNavigateToDate(targetDate, triggerEl);
   }
 

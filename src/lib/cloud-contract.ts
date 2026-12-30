@@ -1,35 +1,36 @@
 import type { CostCategory, OperatingExpenseType } from "./vocab";
 import type { CostLine, DailySheet, MonthClose, OperatingExpense, UserRole } from "../db/schema";
+import type { BusinessDate, BusinessMonth } from "./datetime";
 import type { MonthOption } from "./months";
 
 export type { CostLine, UserRole } from "../db/schema";
 
 export type MonthStatus = "open" | "closed" | "reopened";
 export interface MonthTile {
-  month: string; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint;
+  month: BusinessMonth; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint;
   status: MonthStatus; balanced?: boolean;
 }
-export interface DailyTrendRow { date: string; cashSen: bigint; tngSen: bigint; totalSen: bigint; costSen: bigint }
+export interface DailyTrendRow { date: BusinessDate; cashSen: bigint; tngSen: bigint; totalSen: bigint; costSen: bigint }
 export interface DashboardMonthData {
   tile: MonthTile; trend: DailyTrendRow[]; split: { cashSen: bigint; tngSen: bigint; totalSen: bigint };
   costByCategory: Record<CostCategory, bigint>;
 }
 export interface DailySheetWithCosts { sheet: DailySheet; costLines: CostLine[]; totalCostSen: bigint; totalRevenueSen: bigint; grossProfitSen: bigint }
-export interface MonthPreview { month: string; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint }
+export interface MonthPreview { month: BusinessMonth; revenueSen: bigint; dailyCostSen: bigint; grossSen: bigint; operatingSen: bigint; netSen: bigint }
 export interface MonthCloseHistoryItem extends MonthClose { expectedSen: bigint; actualSen: bigint; differenceSen: bigint; balanced: boolean }
 export interface MonthCloseWithReconciliation extends MonthCloseHistoryItem { warning?: string }
-export type AddOperatingExpenseResult = OperatingExpense & { type: OperatingExpenseType; merged: boolean; alreadySaved: boolean };
+export type AddOperatingExpenseResult = OperatingExpense & { merged: boolean; alreadySaved: boolean };
 
 export const CLOUD_API_PREFIX = "/api/cloud-v1";
 export type Wire<T> = T extends bigint ? number : T extends readonly (infer U)[] ? Wire<U>[] : T extends object ? { [K in keyof T]: Wire<T[K]> } : T;
 export interface CloudReads {
   identity: { id: number; role: UserRole };
-  dashboard: Wire<DashboardMonthData> & { activeMonth: string; tiles: Wire<MonthTile>[] };
-  sheets: { date: string; todayKl: string; isClosed: boolean; data: Wire<DailySheetWithCosts> | null };
-  expenses: { activeMonth: string; availableMonths: string[]; monthOptions: MonthOption[]; expenses: OperatingExpense[]; summary: Wire<MonthPreview>; isClosed: boolean };
-  close: { activeMonth: string; availableMonths: string[]; monthOptions: MonthOption[]; financials: Wire<MonthPreview>; closeRecord: Wire<MonthCloseWithReconciliation> | null; hasSheetsInMonth: boolean; userRole: UserRole };
+  dashboard: Wire<DashboardMonthData> & { activeMonth: BusinessMonth; tiles: Wire<MonthTile>[] };
+  sheets: { date: BusinessDate; todayKl: BusinessDate; isClosed: boolean; data: Wire<DailySheetWithCosts> | null };
+  expenses: { activeMonth: BusinessMonth; availableMonths: BusinessMonth[]; monthOptions: MonthOption[]; expenses: OperatingExpense[]; summary: Wire<MonthPreview>; isClosed: boolean };
+  close: { activeMonth: BusinessMonth; availableMonths: BusinessMonth[]; monthOptions: MonthOption[]; financials: Wire<MonthPreview>; closeRecord: Wire<MonthCloseWithReconciliation> | null; hasSheetsInMonth: boolean; userRole: UserRole };
   history: Wire<MonthCloseHistoryItem>[];
-  "sheet-dates": { month: string; dates: string[] };
+  "sheet-dates": { month: BusinessMonth; dates: BusinessDate[] };
 }
 export interface CloudFailure { code: string }
 export type ApiErrorCode =
@@ -39,12 +40,12 @@ export type ApiErrorCode =
   | "outcomeUnknown" | "readUnavailable" | "reopenReasonRequired" | "saveError" | "sheetChanged" | "unknownIdentity"
   | "varianceNoteRequired";
 export type CloudMutation =
-  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: string; updatedAt: string | null; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: string; note?: string | null; paidFromCash?: boolean }[] }; result: Wire<DailySheetWithCosts> }
-  | { method: "DELETE"; path: "/api/cloud-v1/sheets"; query: { date: string; id: number; updatedAt: string }; result: { deleted: true; date: string } }
-  | { method: "POST"; path: "/api/cloud-v1/expenses"; body: { month: string; type: string; amountSen: number; note?: string | null }; result: { expense: AddOperatingExpenseResult; merged: boolean; alreadySaved: boolean } }
+  | { method: "POST"; path: "/api/cloud-v1/sheets"; body: { date: BusinessDate; updatedAt: string | null; cashSen?: number; tngSen?: number; costLines: { amountSen: number; category: CostCategory; note?: string | null; paidFromCash?: boolean }[] }; result: Wire<DailySheetWithCosts> }
+  | { method: "DELETE"; path: "/api/cloud-v1/sheets"; query: { date: BusinessDate; id: number; updatedAt: string }; result: { deleted: true; date: BusinessDate } }
+  | { method: "POST"; path: "/api/cloud-v1/expenses"; body: { month: BusinessMonth; type: OperatingExpenseType; amountSen: number; note?: string | null }; result: { expense: AddOperatingExpenseResult; merged: boolean; alreadySaved: boolean } }
   | { method: "DELETE"; path: "/api/cloud-v1/expenses"; body: { expenses: { id: number; amountSen: number }[] }; result: { deleted: number } }
-  | { method: "POST"; path: "/api/cloud-v1/close"; body: { month: string; cashOnHandSen: number; tngOnHandSen: number; note?: string | null; confirmEmpty?: boolean }; result: { close: MonthClose; balanced: boolean; differenceSen: number; expectedSen: number; actualSen: number; warning?: string } }
-  | { method: "POST"; path: "/api/cloud-v1/close/reopen"; body: { month: string; reason: string }; result: { close: MonthClose; message: string } };
+  | { method: "POST"; path: "/api/cloud-v1/close"; body: { month: BusinessMonth; cashOnHandSen: number; tngOnHandSen: number; note?: string | null; confirmEmpty?: boolean }; result: { close: MonthClose; balanced: boolean; differenceSen: number; expectedSen: number; actualSen: number; warning?: string } }
+  | { method: "POST"; path: "/api/cloud-v1/close/reopen"; body: { month: BusinessMonth; reason: string }; result: { close: MonthClose; message: string } };
 export interface CloudMutationHeaders {
   "X-Bokli-Actor-Id"?: string;
   "Idempotency-Key": string;

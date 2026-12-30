@@ -2,7 +2,6 @@ import { CloudPage } from "@/components/CloudPage";
 import { DailySheetForm } from "@/components/DailySheetForm";
 import { DailySheetSkeleton } from "@/components/Skeletons";
 import { cloudRead } from "@/lib/cloud-client";
-import type { CostCategory } from "@/lib/vocab";
 
 async function load(query: string) {
   const { date, todayKl, isClosed, data } = await cloudRead("sheets", query);
@@ -14,7 +13,7 @@ async function load(query: string) {
     initialTngSen: data?.sheet.tngSen ?? 0,
     initialCostLines: (data?.costLines ?? []).map((l) => ({
       id: l.id,
-      category: l.category as CostCategory,
+      category: l.category,
       amountSen: l.amountSen,
       note: l.note,
       paidFromCash: l.paidFromCash,

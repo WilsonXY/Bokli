@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   formatKlDate,
   formatKlDateTime,
   getTodayInKualaLumpur,
   isFutureDateInKL,
+  monthOf,
+  type BusinessDate,
+  type BusinessMonth,
 } from "./datetime";
 
 describe("formatKlDateTime", () => {
@@ -82,4 +85,11 @@ describe("formatWeekday", () => {
     expect(formatWeekday("2026-11", "en")).toBe("");
     expect(formatWeekday("not-a-date", "zh")).toBe("");
   });
+});
+
+it("keeps a business date and a month apart in typecheck, where monthOf makes one from the other", () => {
+  expectTypeOf<BusinessDate>().not.toExtend<BusinessMonth>();
+  expectTypeOf<BusinessMonth>().not.toExtend<BusinessDate>();
+  expectTypeOf<string>().not.toExtend<BusinessMonth>();
+  expect(monthOf("2026-05-15")).toBe("2026-05");
 });

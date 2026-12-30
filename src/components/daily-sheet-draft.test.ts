@@ -1,3 +1,4 @@
+import type { BusinessDate } from "@/lib/datetime";
 import { describe, expect, it } from "vitest";
 import { cashLeftInput, consolidateCostLines, createNewCostLine, draftReducer, isDraftModified, newDraft, paidFromCashSen, rebaseCostLinesAfterSave, toggleCostLineExpansion, type CostLineItem, type DailySheetDraft, type DraftEvent } from "./daily-sheet-draft";
 
@@ -251,7 +252,7 @@ describe("the question, the open row and the error markers", () => {
   const pointingAt = (index: number): DailySheetDraft =>
     ({ ...newDraft(day, three), pendingDeleteIndex: index, expandedIndex: index, noteErrorIndex: index, costAmountErrorIndex: index });
   const from = (draft: DailySheetDraft, ...events: DraftEvent[]) => events.reduce(draftReducer, draft);
-  const load = (costLines: CostLineItem[], cash = "100", date = day): DraftEvent => ({ type: "loaded", date, snapshot: snapshot(cash, "20", costLines) });
+  const load = (costLines: CostLineItem[], cash = "100", date: BusinessDate = day): DraftEvent => ({ type: "loaded", date, snapshot: snapshot(cash, "20", costLines) });
 
   it("let go of the line when a refresh brings different rows", () => {
     expect(from(pointingAt(0), load([gas, other]))).toMatchObject({ ...nothing, costLines: [gas, other] });
