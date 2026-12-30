@@ -33,6 +33,8 @@ UI or user-visible changes also need proof of the changed interaction:
 the local Worker with fake data and test logins on a free 127.0.0.1 port, and stops
 it itself (not a preview, so the dev-server ban below does not apply). It records
 video + screenshots under `.evidence/<sha>/`; `scripts/cloud-flows/` has examples.
+For several flows on one commit, run `node scripts/cloud-local.mjs --test-identity --prepare-in <new folder outside the repo>`
+once and pass each flow `--prepared-in=<that folder>`; without it every flow builds everything again.
 Run it on the final commit (after review fixes) and attach the files to the PR:
 `gh pr edit <n> --attach <file>`.
 

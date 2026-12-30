@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import http from "node:http";
 import net from "node:net";
 import { signTestJwt, startCloudLocal, TEST_EMAILS } from "../cloud-local.mjs";
+import { preparedIn } from "./build-app.mjs";
 
 let server;
 
@@ -11,7 +12,7 @@ afterEach(() => {
   server = undefined;
 });
 
-const start = (options) => startCloudLocal({ testIdentity: true, build: false, ...options });
+const start = (options) => startCloudLocal({ testIdentity: true, preparedIn, build: false, ...options });
 
 const save = (baseURL) => new Promise((resolve) => {
   http.request(`${baseURL}/api/cloud-v1/sheets`, { method: "POST", agent: false, timeout: 5000 }, (res) => {
